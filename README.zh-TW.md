@@ -2,51 +2,60 @@
 
 # 手繪圖註（Handraw Mark）
 
-專為製作**軟體操作教學與介面說明圖**打造的桌面工具。
+專為 **AI Agent** 量身打造的截圖管理與標註軟體。
 
-可透過內建 MCP 讓 AI 自動擷取畫面與繪製標註初稿，即時同步至畫布，再由人工審核、拖曳微調並批次匯出；亦可全程手動截圖、標註與簡報展示。
+可透過桌面懸浮球以多種方式手動收圖，或直接交由 AI 自動截圖，截完後再讓 AI 自動標註，並透過 **PPT 單圖瀏覽模式** 或 **無限畫布** 管理與瀏覽所有截圖——同時保留人工微調控制權。
 
-![單張手繪標註與微調介面](docs/screenshots/zh-TW/01-hero-focus.webp)
+![手繪圖註 AI 截圖管理與標註工作台](docs/screenshots/zh-TW/01-hero-focus.webp)
 
 ---
 
-## 常見使用情境
+## 核心工作流
 
-### 1. AI 產出教學初稿，人工把關微調
+### 1. 截圖與收圖：桌面懸浮球多種收納 / AI 自動截圖
 
-在 Claude Code、Cursor 或 Codex 輸入一句指令，AI 會呼叫 `handraw-mark mcp` 開啟目標畫面、依步驟連拍擷取，並依照元件座標繪製手繪箭頭與步驟編號，即時推送到桌面畫布。
+<img src="docs/screenshots/zh-TW/05-orb-bar.webp" alt="桌面懸浮球" width="320">
 
-在畫布上一次檢視所有步驟，拖曳避開遮擋文字的箭頭、修改說明文字或補上機密遮罩，確認後即可批次匯出編號 PNG。
+- **桌面懸浮球（支援 4 種手動收圖方式）**：
+  - 滑鼠懸停自動吸附視窗、單擊截視窗或拖曳框選截圖（`Alt+Shift+A`）
+  - 一鍵將剪貼簿中的圖片或複製的檔案貼圖入庫（`Alt+Shift+W`）
+  - 跨應用（瀏覽器 / 聊天軟體 / 任意桌面視窗）捲動長截圖並自動拼接（`Alt+Shift+F`）
+  - 直接將網頁圖片、本機檔案或對話圖片拖放到懸浮球上即自動收錄
+- **AI 自動截圖**：透過內建 `handraw-mark mcp` 串接 Claude Code、Cursor 或 Codex，讓 AI 自動開啟本機應用或網頁，依步驟單張擷取或連續截圖。
 
-![3 步驟軟體教學分鏡畫布](docs/screenshots/zh-TW/02-ai-board.webp)
+### 2. 截完圖後讓 AI 自動標註
 
-### 2. 介面改版後直接翻修舊教學圖（可逆 PNG）
+截圖收錄後，AI 可自動辨識元件座標、避讓文字並繪製手繪箭頭、步驟編號、螢光標示與敏感資料遮罩，即時同步至桌面視窗。
 
-匯出的高解析度 PNG 會無損內嵌完整向量標註資料。
+所有標註皆為可隨時拖曳微調的向量圖層；匯出的高畫質 PNG 無損內嵌向量原始資料，拖回軟體即可繼續編修，不必重截重畫。
 
-日後軟體改版或需要修改文字與箭頭時，只要將舊 PNG 拖回手繪圖註即可繼續編輯，不必重新截圖重畫。
+### 3. 兩種截圖管理與瀏覽方式
 
-### 3. 多圖教學彙整與現場直接簡報
+#### 1）PPT 模式單圖瀏覽
 
-在無限畫布上透過表格統一管理每個步驟的截圖、操作說明、文件連結與審核狀態（支援匯入 Markdown/CSV，亦可指定欄位由 AI 批次生圖）。
+可在左側投影片欄單張切換瀏覽、拖曳調整順序，並支援多圖以 PPT 模式輪播展示。
 
-![教學步驟審核總表](docs/screenshots/zh-TW/03-table-review.webp)
+![PPT 模式單圖瀏覽與輪播展示](docs/screenshots/zh-TW/04-ppt-present.webp)
 
-支援多圖以 PPT 模式輪播展示。
+#### 2）無限畫布管理與瀏覽
 
-![全螢幕簡報與雷射筆模式](docs/screenshots/zh-TW/04-ppt-present.webp)
+將多張截圖平鋪在同一張無限畫布上統籌，結合區域框分群、便利貼與富媒體表格統一管理截圖、操作說明、文件連結與審核狀態。
+
+![無限畫布管理與瀏覽多步截圖](docs/screenshots/zh-TW/02-ai-board.webp)
+
+![無限畫布表格管理截圖與說明](docs/screenshots/zh-TW/03-table-review.webp)
 
 ---
 
 ## 串接 AI Agent（MCP）
 
-於支援 MCP 的用戶端（Claude Code / Cursor / Codex / Windsurf）加入設定：
+在支援 MCP 的用戶端（Claude Code / Cursor / Codex / Windsurf）加入設定：
 
 ```json
 {
   "mcpServers": {
     "handraw-mark": {
-      "command": "E:\\path\\to\\handraw-mark.exe",
+      "command": "C:\\path\\to\\handraw-mark.exe",
       "args": ["mcp"]
     }
   }
@@ -55,7 +64,7 @@
 
 指令範例：
 
-> 開啟本機控制台，依序連拍設定參數、選擇發佈策略、檢查日誌 3 個畫面，以紅色箭頭標出重點按鈕並將 API Key 打碼，同步到畫布待我審核。
+> 開啟本機控制台，依序連拍設定、發佈策略與日誌 3 個畫面，截完圖後用紅色手繪箭頭標出主要按鈕並將 API Key 打碼，同步到畫布。
 
 <details>
 <summary>檢視內建的 15 個 MCP 工具</summary>
@@ -63,10 +72,10 @@
 | 分類 | 工具 | 說明 |
 | :--- | :--- | :--- |
 | 專案管理 | `list_projects` / `create_project` / `switch_project` / `get_project` | 管理並讀取專案畫布 |
-| 目標探索 | `discover_target` / `list_windows` | 探索本機應用程式、視窗與網址 |
-| 自動擷取 | `capture_and_annotate` / `capture_sequence` | 單張擷取或單次工作階段多步連拍並自動標註 |
-| 審核匯出 | `annotate_item` / `crop_item` / `delete_item` / `export_project` | 原地微調標註、裁切並批次匯出 PNG |
-| 畫布協作 | `add_note` / `add_table` / `generate_image` | 即時於畫布新增便利貼、表格或 AI 配圖 |
+| 目標探索 | `discover_target` / `list_windows` | 探索本機應用、視窗與網址 |
+| 自動截圖 | `capture_and_annotate` / `capture_sequence` | 單張擷取或單次工作階段多步連拍並自動標註 |
+| 標註匯出 | `annotate_item` / `crop_item` / `delete_item` / `export_project` | AI 原地更新標註、裁切並批次匯出 PNG |
+| 畫布管理 | `add_note` / `add_table` / `generate_image` | 即時於畫布新增便利貼、表格或 AI 配圖 |
 
 </details>
 
@@ -74,16 +83,12 @@
 
 ## 快速上手
 
-- **免安裝執行**：雙擊 `handraw-mark.exe` 即可離線使用，自動記憶視窗尺寸、上次模式與專案路徑。
+- **免安裝執行**：自 [Releases](https://github.com/yang0/handraw-mark/releases) 下載單檔 `handraw-mark.exe` 雙擊即可離線使用，自動記憶視窗與上次檢視模式，並支援 GitHub 呼吸燈圖示一鍵更新。
 - **從原始碼建置**（Go 1.26+）：
 
 ```bash
 go build -o handraw-mark.exe ./cmd/handraw-mark
 ```
-
-- **桌面懸浮球與全域快速鍵**：支援拖圖入庫與單鍵觸發
-
-<img src="docs/screenshots/zh-TW/05-orb-bar.webp" alt="桌面懸浮球" width="320">
 
 | 快速鍵 | 功能 |
 | :--- | :--- |

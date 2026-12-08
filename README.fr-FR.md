@@ -2,39 +2,48 @@
 
 # Handraw Mark
 
-Un outil de bureau conçu pour réaliser des **tutoriels logiciels et des guides visuels annotés**.
+Un logiciel de **gestion et d'annotation de captures d'écran conçu sur mesure pour les agents IA**.
 
-Confiez la capture et le premier jet d'annotations dessinées à la main à votre agent IA via MCP, recevez le tout en direct sur votre tableau, puis vérifiez, ajustez et exportez en un clic — ou travaillez entièrement à la main.
+Collectez vos images manuellement via la barre flottante ou laissez l'IA prendre les captures, confiez-lui ensuite l'annotation automatique, puis parcourez et organisez le tout en **mode diaporama PPT** ou sur un **canevas infini** — tout en gardant la main pour ajuster chaque détail.
 
-![Éditeur d'annotation manuscrite sur une capture](docs/screenshots/fr-FR/01-hero-focus.webp)
+![Espace de gestion et d'annotation de captures conçu pour les agents IA](docs/screenshots/fr-FR/01-hero-focus.webp)
 
 ---
 
-## Cas d'usage concrets
+## Workflow principal
 
-### 1. L'IA prépare le brouillon, vous gardez le dernier mot
+### 1. Capturer & collecter : barre flottante (4 modes) ou capture IA
 
-Envoyez une instruction dans Claude Code, Cursor ou Codex. Via `handraw-mark mcp`, l'agent ouvre l'interface cible, capture chaque étape, place des flèches et numéros autour des boutons et synchronise le résultat en temps réel sur votre tableau.
+<img src="docs/screenshots/fr-FR/05-orb-bar.webp" alt="Barre flottante sur le bureau" width="320">
 
-Passez l'ensemble en revue sur un seul espace, déplacez une flèche qui gêne un libellé, corrigez un texte, floutez une clé sensible puis exportez toute la série en PNG numérotés.
+- **Barre flottante de bureau (4 façons manuelles de collecter des images)** :
+  - Capture de fenêtre aimantée au clic ou sélection libre (`Alt+Shift+A`)
+  - Collage en un clic depuis le presse-papiers — images ou fichiers copiés (`Alt+Shift+W`)
+  - Capture longue par défilement inter-applications avec assemblage auto (`Alt+Shift+F`)
+  - Glisser-déposer direct d'images web, locales ou issues de messageries sur la barre
+- **Capture par l'IA** : connectez Claude Code, Cursor ou Codex via `handraw-mark mcp` pour que l'agent ouvre votre application ou page web et capture automatiquement un écran ou une séquence d'actions.
 
-![Storyboard du tutoriel en 3 étapes sur le tableau infini](docs/screenshots/fr-FR/02-ai-board.webp)
+### 2. Annoter automatiquement les captures avec l'IA
 
-### 2. Mettre à jour un ancien tutoriel après une refonte (PNG réversible)
+Une fois les captures ajoutées, l'IA repère les boutons et zones clés, évite les libellés et trace des flèches manuscrites, numéros d'étapes, surlignages et floutages de clés sensibles, en direct sur votre tableau.
 
-Chaque PNG exporté embarque sans perte toutes les annotations vectorielles.
+Toutes les annotations restent des vecteurs modifiables au sein de PNG réversibles : déplacez une flèche à tout moment ou réimportez un ancien PNG pour l'éditer sans refaire de capture.
 
-Si votre interface évolue, glissez simplement l'ancien PNG dans Handraw Mark pour déplacer les flèches et modifier les textes sans refaire de capture.
+### 3. Deux modes de gestion et de consultation des captures
 
-### 3. Structurer plusieurs écrans et présenter directement
+#### 1) Navigation vue par vue en mode PPT
 
-Centralisez captures, consignes, liens de doc et statuts de relecture dans des tableaux sur le canevas (import Markdown/CSV et génération d'images IA par colonne inclus).
+Parcourez vos captures une par une dans la pellicule latérale, réordonnez-les par glisser-déposer ou faites défiler toute la série en mode diaporama PPT plein écran.
 
-![Tableau de relecture des étapes du guide](docs/screenshots/fr-FR/03-table-review.webp)
+![Consultation vue par vue en mode PPT](docs/screenshots/fr-FR/04-ppt-present.webp)
 
-Affichez vos écrans en mode diaporama PPT plein écran.
+#### 2) Gestion et vue d'ensemble sur le canevas infini
 
-![Présentation plein écran avec pointeur laser](docs/screenshots/fr-FR/04-ppt-present.webp)
+Disposez vos captures côte à côte sur un tableau infini, regroupez-les en sections, ajoutez des notes adhésives et centralisez visuels, textes, liens et statuts dans des tableaux riches.
+
+![Gestion multi-captures sur le canevas infini](docs/screenshots/fr-FR/02-ai-board.webp)
+
+![Tableau de suivi des captures sur le canevas](docs/screenshots/fr-FR/03-table-review.webp)
 
 ---
 
@@ -46,7 +55,7 @@ Ajoutez Handraw Mark dans votre client compatible MCP (Claude Code, Cursor, Code
 {
   "mcpServers": {
     "handraw-mark": {
-      "command": "E:\\path\\to\\handraw-mark.exe",
+      "command": "C:\\path\\to\\handraw-mark.exe",
       "args": ["mcp"]
     }
   }
@@ -55,7 +64,7 @@ Ajoutez Handraw Mark dans votre client compatible MCP (Claude Code, Cursor, Code
 
 Exemple de prompt :
 
-> Ouvre la console locale, capture à la suite les écrans Configuration, Stratégie et Journaux, pointe les boutons clés avec des flèches rouges, floute la clé API et synchronise le tout sur mon tableau pour relecture.
+> Ouvre la console locale, capture à la suite Configuration, Stratégie et Journaux, puis annote les boutons principaux avec des flèches rouges, floute la clé API et organise le tout sur mon tableau.
 
 <details>
 <summary>Voir les 15 outils MCP intégrés</summary>
@@ -64,9 +73,9 @@ Exemple de prompt :
 | :--- | :--- | :--- |
 | Projets | `list_projects` / `create_project` / `switch_project` / `get_project` | Créer, changer et lire les projets |
 | Détection | `discover_target` / `list_windows` | Repérer applications locales, fenêtres et URL |
-| Capture auto | `capture_and_annotate` / `capture_sequence` | Capture simple ou séquence interactive avec placement intelligent |
-| Relecture & Export | `annotate_item` / `crop_item` / `delete_item` / `export_project` | Modifier les vecteurs sur place, recadrer et exporter en lot |
-| Tableau & IA | `add_note` / `add_table` / `generate_image` | Ajouter notes adhésives, tableaux ou visuels générés par IA |
+| Capture auto | `capture_and_annotate` / `capture_sequence` | Capture simple ou séquence interactive avec annotation intelligente |
+| Annotation & Export | `annotate_item` / `crop_item` / `delete_item` / `export_project` | Annoter sur place, recadrer et exporter en PNG |
+| Canevas & IA | `add_note` / `add_table` / `generate_image` | Ajouter notes, tableaux ou visuels IA en direct |
 
 </details>
 
@@ -74,16 +83,12 @@ Exemple de prompt :
 
 ## Démarrage rapide
 
-- **Exécution directe** : double-cliquez sur `handraw-mark.exe` — fonctionne hors ligne et mémorise la taille de fenêtre, la vue et le dernier projet.
+- **Exécution directe** : téléchargez `handraw-mark.exe` depuis les [Releases](https://github.com/yang0/handraw-mark/releases) et double-cliquez pour lancer — fonctionne hors ligne, mémorise l'état de la fenêtre et signale les mises à jour GitHub via une icône pulsante.
 - **Compiler depuis les sources** (Go 1.26+) :
 
 ```bash
 go build -o handraw-mark.exe ./cmd/handraw-mark
 ```
-
-- **Barre flottante & raccourcis globaux** : déposez vos images dessus ou capturez au clavier
-
-<img src="docs/screenshots/fr-FR/05-orb-bar.webp" alt="Barre flottante sur le bureau" width="320">
 
 | Raccourci | Action |
 | :--- | :--- |

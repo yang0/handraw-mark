@@ -1,40 +1,49 @@
 [English (US)](README.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · **日本語** · [한국어](README.ko-KR.md) · [Deutsch](README.de-DE.md) · [Français](README.fr-FR.md) · [Español](README.es-ES.md) · [Português](README.pt-BR.md) · [Русский](README.ru-RU.md) · [Italiano](README.it-IT.md) · [العربية](README.ar-SA.md)
 
-# Handraw Mark（手書き注釈スタジオ）
+# Handraw Mark
 
-**ソフトウェア操作マニュアルや画面解説図**を作成するためのデスクトップツールです。
+**AI Agent のために作られたスクリーンショット管理・注釈ソフト**です。
 
-内蔵 MCP 経由で AI エージェントに画面撮影と手書き風注釈の下書きを任せ、無限ボードへリアルタイム同期したうえで人間が確認・微調整・一括書き出しできます。もちろん手動での撮影・注釈・プレゼンにも対応します。
+フローティングバーで多彩な方法から手動取り込みするか AI に自動撮影を任せ、撮影後は AI に手書き注釈を付けさせ、**PPT 単票スライド表示** または **無限ボード** の 2 通りの方法で管理・閲覧できます（いつでも人の手で微調整可能）。
 
-![単一画面の手書き注釈・微調整エディタ](docs/screenshots/ja-JP/01-hero-focus.webp)
+![AI Agent 向けスクリーンショット管理・手書き注釈ワークスペース](docs/screenshots/ja-JP/01-hero-focus.webp)
 
 ---
 
-## 主な活用シーン
+## 基本ワークフロー
 
-### 1. AI が手順書の下書きを作成し、人間が仕上げる
+### 1. 撮影・取り込み：フローティングバー（4 通りの方法）／ AI 自動撮影
 
-Claude Code / Cursor / Codex から指示を出すだけで、`handraw-mark mcp` が対象画面を開き、操作ステップごとに連続撮影して UI 要素に合わせた手書き矢印と番号バッジをボードへリアルタイム配置します。
+<img src="docs/screenshots/ja-JP/05-orb-bar.webp" alt="デスクトップフローティングバー" width="320">
 
-ボード上で全体構成を確認しながら、文字に被った矢印を動かしたり、注釈文やモザイクを微調整して連番 PNG を一括書き出しできます。
+- **デスクトップフローティングバー（手動での 4 通りの取り込み方法）**：
+  - ウィンドウ吸着・範囲指定キャプチャ（`Alt+Shift+A`）
+  - クリップボード内の画像やコピー済みファイルをワンクリック取込（`Alt+Shift+W`）
+  - ブラウザやチャットアプリなどのスクロール長尺キャプチャ・自動結合（`Alt+Shift+F`）
+  - Web 画像・ローカルファイル・チャット画像をバー上へドラッグ＆ドロップして即登録
+- **AI 自動撮影**：内蔵 `handraw-mark mcp` 経由で Claude Code・Cursor・Codex に指示するだけで、ローカルアプリや Web 画面を開いて単発または連続ステップ撮影を行います。
 
-![3 ステップの操作マニュアル構成ボード](docs/screenshots/ja-JP/02-ai-board.webp)
+### 2. 撮影後に AI が自動で手書き注釈を付与
 
-### 2. UI 変更時も古い解説画像をそのまま修正（可逆 PNG）
+取り込んだスクリーンショットに対し、AI が UI 要素の位置を認識して文字を避けながら手書き風矢印・番号バッジ・ハイライト・機密モザイクを配置し、開いているボードへ即座に同期します。
 
-書き出した PNG にはベクター注釈データがロスレスで埋め込まれます。
+すべての注釈はいつでもドラッグで微調整できるベクター情報として保存され、書き出した可逆 PNG をアプリに戻せば再撮影なしで再編集できます。
 
-後日アプリの画面や文言が変わっても、その PNG をアプリへドラッグ＆ドロップし直すだけで矢印やテキストを再編集できます。
+### 3. 2 通りのスクリーンショット管理・閲覧スタイル
 
-### 3. 複数画面の整理とそのままプレゼン発表
+#### 1）PPT モードによる単票閲覧・プレゼン
 
-無限ボード上のリッチテーブルで各ステップの画面・解説・ドキュメントリンク・レビュー状態をまとめて管理できます（Markdown/CSV 取り込みや AI 一括画像生成にも対応）。
+左側のスライド一覧から 1 枚ずつ切り替えて確認したりドラッグで順番を入れ替えたりでき、複数枚をそのまま PPT モードでスライドショー表示できます。
 
-![マニュアル手順レビューテーブル](docs/screenshots/ja-JP/03-table-review.webp)
+![PPT モードでの単票閲覧・スライドショー](docs/screenshots/ja-JP/04-ppt-present.webp)
 
-複数画面を PPT スライドショー形式で切り替えながら提示できます。
+#### 2）無限ボードによる俯瞰管理・閲覧
 
-![全画面スライドショーとレーザーポインター](docs/screenshots/ja-JP/04-ppt-present.webp)
+無限ボード上にスクリーンショットを並べてセクションで整理し、付箋メモやリッチテーブルを使って画面・説明文・関連リンク・確認ステータスを一元管理できます。
+
+![無限ボードでの複数スクリーンショット管理](docs/screenshots/ja-JP/02-ai-board.webp)
+
+![無限ボード上の表による手順・状態管理](docs/screenshots/ja-JP/03-table-review.webp)
 
 ---
 
@@ -46,7 +55,7 @@ MCP 対応クライアント（Claude Code / Cursor / Codex / Windsurf）に以�
 {
   "mcpServers": {
     "handraw-mark": {
-      "command": "E:\\path\\to\\handraw-mark.exe",
+      "command": "C:\\path\\to\\handraw-mark.exe",
       "args": ["mcp"]
     }
   }
@@ -55,7 +64,7 @@ MCP 対応クライアント（Claude Code / Cursor / Codex / Windsurf）に以�
 
 プロンプト例：
 
-> ローカルの開発画面を開き、設定確認・配信方式選択・実行ログの 3 ステップを連続撮影して、主要ボタンを赤い手書き矢印で指し、API キーをモザイク処理してボードへ同期してください。
+> ローカルの管理画面を開き、設定・ロールアウト方式・ログの 3 画面を順に撮影してから、主要ボタンへ赤い手書き矢印を付け API キーをモザイク処理してボードへ同期してください。
 
 <details>
 <summary>内蔵 15 個の MCP ツール一覧を見る</summary>
@@ -65,8 +74,8 @@ MCP 対応クライアント（Claude Code / Cursor / Codex / Windsurf）に以�
 | プロジェクト | `list_projects` / `create_project` / `switch_project` / `get_project` | プロジェクト作成・切替・状態取得 |
 | ターゲット検出 | `discover_target` / `list_windows` | ローカルアプリ・ウィンドウ・URL の自動検出 |
 | 自動撮影 | `capture_and_annotate` / `capture_sequence` | 単発撮影およびマルチステップ操作の連続撮影・自動注釈 |
-| 編集・書き出し | `annotate_item` / `crop_item` / `delete_item` / `export_project` | 既存画像の注釈更新・切り抜き・PNG 一括書き出し |
-| ボード連携 | `add_note` / `add_table` / `generate_image` | 付箋メモ・表・AI 生成画像のリアルタイム追加 |
+| 注釈・書き出し | `annotate_item` / `crop_item` / `delete_item` / `export_project` | 既存画像の注釈更新・切り抜き・PNG 一括書き出し |
+| ボード管理 | `add_note` / `add_table` / `generate_image` | 付箋メモ・表・AI 生成画像のリアルタイム追加 |
 
 </details>
 
@@ -74,16 +83,12 @@ MCP 対応クライアント（Claude Code / Cursor / Codex / Windsurf）に以�
 
 ## クイックスタート
 
-- **単体実行**：`handraw-mark.exe` をダブルクリックするだけですぐ起動します。完全オフラインで動作し、ウィンドウ位置・表示モード・直前のプロジェクトを自動記憶します。
+- **単体実行**：[Releases](https://github.com/yang0/handraw-mark/releases) から `handraw-mark.exe` をダウンロードしてダブルクリックするだけですぐ起動します。オフライン動作でウィンドウ配置を記憶し、GitHub の新版を検知すると呼吸アニメーション付きアイコンで通知します。
 - **ソースからビルド**（Go 1.26 以上）：
 
 ```bash
 go build -o handraw-mark.exe ./cmd/handraw-mark
 ```
-
-- **フローティングバー＆ショートカット**：画像ドロップで即取り込み、1 キーで撮影
-
-<img src="docs/screenshots/ja-JP/05-orb-bar.webp" alt="デスクトップフローティングバー" width="320">
 
 | ショートカット | 機能 |
 | :--- | :--- |

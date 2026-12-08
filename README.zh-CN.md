@@ -2,39 +2,48 @@
 
 # 手绘图注（Handraw Mark）
 
-用于制作**软件使用教程和界面说明图**的桌面工具。
+专为 **AI Agent** 量身定制的截图管理与标注软件。
 
-你可以让 AI 通过内置 MCP 自动完成抓图与手绘标注初稿，实时推送到画布，再由人工审核、拖动微调和批量导出；也可以全程手动截屏、标注和演示。
+可以通过桌面悬浮球用多种方式手动收图，也可以让 AI 自动截图，截完图后交给 AI 自动标注，再通过 **PPT 单图浏览模式** 或 **无限画布** 管理与浏览全部截图——人工随时保留微调控制权。
 
-![单图手绘标注与微调界面](docs/screenshots/zh-CN/01-hero-focus.webp)
+![手绘图注 AI 截图管理与标注工作台](docs/screenshots/zh-CN/01-hero-focus.webp)
 
 ---
 
-## 典型使用场景
+## 核心工作流
 
-### 1. AI 生成软件教程初稿，人来审核微调
+### 1. 截屏与收图：桌面悬浮球多种收纳 / AI 自动截图
 
-在 Claude Code、Cursor 或 Codex 中发一句话，AI 调用 `handraw-mark mcp` 自动打开目标界面、连拍多步操作、按控件位置画好手绘箭头与序号，并实时同步到你打开的画布。
+<img src="docs/screenshots/zh-CN/05-orb-bar.webp" alt="桌面悬浮球" width="320">
 
-你在画布上通览全部步骤，拖动调整挡住文字的箭头、修改批注、补充敏感信息打码，确认无误后一键批量导出编号 PNG。
+- **桌面悬浮球（支持 4 种手动收图方式）**：
+  - 悬停自动吸附窗口、单击截窗口或拖拽框选截屏（`Alt+Shift+A`）
+  - 一键将剪贴板里的图片或复制的文件贴图入库（`Alt+Shift+W`）
+  - 跨应用（浏览器 / 微信 / 任意桌面窗口）滚动截长图并自动拼接（`Alt+Shift+F`）
+  - 直接把网页图片、本地文件或聊天图片拖到悬浮球上即自动收录
+- **AI 自动截图**：通过内置 `handraw-mark mcp` 接入 Claude Code、Cursor 或 Codex，让 AI 自动打开本地应用或网页，按步骤单张抓拍或连续截屏。
 
-![3 步软件教程分镜画布](docs/screenshots/zh-CN/02-ai-board.webp)
+### 2. 截完图后让 AI 自动标注
 
-### 2. 软件改版后直接翻修旧教程图（可逆 PNG）
+截图进入项目后，AI 可自动识别界面控件位置、避让文字并画好手绘弯曲箭头、步骤序号、荧光高亮和敏感信息马赛克，实时同步到桌面窗口。
 
-导出的高清 PNG 会无损内嵌完整矢量标注数据。
+所有标注均为可随时拖动微调的矢量元素；导出的高清 PNG 无损内嵌矢量源码，拖回软件就能继续修改，不用重新截图。
 
-后续软件界面改版或需要修改箭头与文字时，把旧 PNG 拖回手绘图注，所有标注都能继续拖动和编辑，不用重新截图重画。
+### 3. 两种截图管理与浏览方式
 
-### 3. 多图教程整理与会议直接演示
+#### 1）PPT 模式单图浏览
 
-在无限画布上用表格统一管理每一步的界面截图、文字说明、文档链接和审核状态（支持导入 Markdown/CSV，也支持按列调用 AI 批量生图）。
+可在左侧幻灯片栏逐张切换查看、拖拽调整页序，支持多图用 PPT 模式轮播展示。
 
-![教程步骤审核表格](docs/screenshots/zh-CN/03-table-review.webp)
+![PPT 模式单图浏览与轮播展示](docs/screenshots/zh-CN/04-ppt-present.webp)
 
-支持多图用 PPT 模式轮播展示。
+#### 2）无限画布管理与浏览
 
-![全屏演示与激光笔模式](docs/screenshots/zh-CN/04-ppt-present.webp)
+将多张截图平铺在同一张无限画布上统筹，配合区域框分组、便签贴纸和富媒体表格统一管理截图、操作说明、文档链接与审核状态。
+
+![无限画布统筹与浏览多步截图](docs/screenshots/zh-CN/02-ai-board.webp)
+
+![无限画布富媒体表格管理截图](docs/screenshots/zh-CN/03-table-review.webp)
 
 ---
 
@@ -46,7 +55,7 @@
 {
   "mcpServers": {
     "handraw-mark": {
-      "command": "E:\\path\\to\\handraw-mark.exe",
+      "command": "C:\\path\\to\\handraw-mark.exe",
       "args": ["mcp"]
     }
   }
@@ -55,7 +64,7 @@
 
 示例指令：
 
-> 打开本地工作台，按步骤连拍配置、选择发布策略、查看日志 3 个页面，用红色箭头标出关键按钮并打码 API Key，同步到画布等我审核。
+> 打开本地工作台，按步骤连拍配置、选择发布策略、查看日志 3 个页面，截完图后用红色手绘箭头标出关键按钮并打码 API Key，同步到画布。
 
 <details>
 <summary>查看内置的 15 个 MCP 工具</summary>
@@ -65,8 +74,8 @@
 | 项目管理 | `list_projects` / `create_project` / `switch_project` / `get_project` | 管理并读取项目画布 |
 | 目标发现 | `discover_target` / `list_windows` | 发现本地应用、窗口与网页 |
 | 自动抓图 | `capture_and_annotate` / `capture_sequence` | 单步抓图或单会话多步交互连拍并自动标注 |
-| 审核导出 | `annotate_item` / `crop_item` / `delete_item` / `export_project` | 原地修改标注、裁剪并批量导出 PNG |
-| 画布协同 | `add_note` / `add_table` / `generate_image` | 向画布添加便签、表格或 AI 生成配图 |
+| 标注导出 | `annotate_item` / `crop_item` / `delete_item` / `export_project` | AI 原地更新标注、裁剪并批量导出 PNG |
+| 画布管理 | `add_note` / `add_table` / `generate_image` | 向画布添加便签、表格或 AI 生成配图 |
 
 </details>
 
@@ -74,16 +83,12 @@
 
 ## 快速上手
 
-- **直接运行**：双击单文件 `handraw-mark.exe` 即可使用，离线运行，自动记忆窗口大小、上次模式与项目目录。
+- **直接运行**：前往 [Releases](https://github.com/yang0/handraw-mark/releases) 下载单文件 `handraw-mark.exe` 双击即可使用，离线运行，自动记忆窗口与上次状态，并支持从 GitHub 检测更新（呼吸灯图标提示一键升级）。
 - **源码编译**（Go 1.26+）：
 
 ```bash
 go build -o handraw-mark.exe ./cmd/handraw-mark
 ```
-
-- **桌面悬浮球与全局快捷键**：支持拖图入库和单键调用
-
-<img src="docs/screenshots/zh-CN/05-orb-bar.webp" alt="桌面悬浮球" width="320">
 
 | 快捷键 | 功能 |
 | :--- | :--- |

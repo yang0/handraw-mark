@@ -2,39 +2,48 @@
 
 # Handraw Mark
 
-**소프트웨어 사용 가이드 및 화면 설명 이미지** 제작을 위한 데스크톱 도구입니다.
+**AI 에이전트에 맞춰 설계된 스크린샷 관리 및 주석 소프트웨어**입니다.
 
-내장 MCP를 통해 AI 에이전트가 화면 캡처와 손글씨 스타일 주석 초안을 자동으로 만들고 보드에 실시간 동기화하면, 사람이 검토·미세 조정 후 일괄 내보낼 수 있습니다. 물론 모든 과정을 직접 수동으로 캡처하고 꾸밀 수도 있습니다.
+데스크톱 플로팅 바로 다양한 방법으로 직접 이미지를 수집하거나 AI에게 자동 캡처를 맡긴 뒤, 찍은 스크린샷에 AI가 자동으로 주석을 달게 하고 **PPT 단일 슬라이드 보기** 또는 **무한 캔버스** 두 가지 방식으로 관리·탐색할 수 있습니다.
 
-![단일 화면 손그림 주석 및 미세 조정 에디터](docs/screenshots/ko-KR/01-hero-focus.webp)
+![AI 에이전트용 스크린샷 관리 및 손그림 주석 워크스페이스](docs/screenshots/ko-KR/01-hero-focus.webp)
 
 ---
 
-## 주요 활용 시나리오
+## 핵심 워크플로
 
-### 1. AI가 튜토리얼 초안을 잡고, 사람이 검토·수정
+### 1. 캡처 및 수집: 데스크톱 플로팅 바(4가지 방식) / AI 자동 캡처
 
-Claude Code, Cursor, Codex에서 한 줄만 지시하면 `handraw-mark mcp`가 대상 화면을 열어 단계별로 연속 캡처하고 컨트롤 좌표에 맞춰 손그림 화살표와 번호 배지를 보드에 실시간 추가합니다.
+<img src="docs/screenshots/ko-KR/05-orb-bar.webp" alt="데스크톱 플로팅 바" width="320">
 
-무한 보드에서 전체 흐름을 확인하며 글자를 가리는 화살표를 드래그해 옮기고, 설명 문구 수정 및 민감 정보 모자이크 후 번호가 매겨진 PNG로 한 번에 내보내세요.
+- **데스크톱 플로팅 바(4가지 수동 이미지 수집 방식)**:
+  - 창 자동 스냅 클릭 또는 드래그 영역 지정 캡처 (`Alt+Shift+A`)
+  - 클립보드의 이미지나 복사한 파일을 한 번에 붙여넣기 (`Alt+Shift+W`)
+  - 브라우저·메신저·데스크톱 앱 스크롤 긴 화면 자동 이어붙이기 (`Alt+Shift+F`)
+  - 웹 이미지·로컬 파일·채팅 이미지를 플로팅 바 위로 끌어다 놓아 즉시 등록
+- **AI 자동 캡처**: 내장 `handraw-mark mcp`로 Claude Code, Cursor, Codex를 연결하면 AI가 로컬 앱이나 웹페이지를 열어 단일 화면 또는 다단계 흐름을 자동으로 촬영합니다.
 
-![3단계 소프트웨어 가이드 스토리보드](docs/screenshots/ko-KR/02-ai-board.webp)
+### 2. 캡처 후 AI 자동 주석 달기
 
-### 2. UI가 바뀌어도 기존 가이드 이미지를 바로 수정 (가역 PNG)
+스크린샷이 추가되면 AI가 UI 컨트롤 좌표를 파악해 글자를 가리지 않도록 손그림 화살표, 순서 배지, 형광펜, 민감 정보 모자이크를 자동 배치하고 화면에 실시간 반영합니다.
 
-내보낸 PNG 파일에는 전체 벡터 주석 데이터가 무손실로 포함됩니다.
+모든 주석은 언제든 드래그로 미세 조정할 수 있는 벡터 데이터로 저장되며, 내보낸 가역 PNG를 다시 끌어다 놓으면 재촬영 없이 바로 수정할 수 있습니다.
 
-추후 앱 화면이 업데이트되거나 문구를 고쳐야 할 때 기존 PNG를 다시 불러오면 새로 캡처할 필요 없이 화살표와 텍스트를 그대로 편집할 수 있습니다.
+### 3. 두 가지 스크린샷 관리 및 탐색 방식
 
-### 3. 다중 화면 정리 및 바로 프레젠테이션
+#### 1) PPT 모드 단일 화면 탐색
 
-무한 보드 위 리치 테이블에서 단계별 캡처 이미지, 설명, 문서 링크, 검수 상태를 한곳에서 관리합니다(Markdown/CSV 가져오기 및 열 단위 AI 이미지 일괄 생성 지원).
+왼쪽 슬라이드 목록에서 한 장씩 넘겨 보거나 드래그로 순서를 바꿀 수 있으며, 여러 이미지를 PPT 슬라이드쇼 모드로 바로 전환해 발표할 수 있습니다.
 
-![가이드 단계 검수 테이블](docs/screenshots/ko-KR/03-table-review.webp)
+![PPT 모드 단일 화면 탐색 및 슬라이드쇼](docs/screenshots/ko-KR/04-ppt-present.webp)
 
-여러 화면을 PPT 슬라이드쇼 모드로 넘기며 바로 발표할 수 있습니다.
+#### 2) 무한 캔버스 관리 및 탐색
 
-![전체 화면 PPT 발표 및 레이저 포인터](docs/screenshots/ko-KR/04-ppt-present.webp)
+여러 스크린샷을 무한 캔버스에 한눈에 펼쳐 두고 섹션으로 묶거나, 스티커 메모와 캔버스 테이블로 이미지·설명·문서 링크·검수 상태를 통합 관리합니다.
+
+![무한 캔버스로 여러 스크린샷 통합 관리](docs/screenshots/ko-KR/02-ai-board.webp)
+
+![캔버스 테이블 기반 스크린샷 및 설명 관리](docs/screenshots/ko-KR/03-table-review.webp)
 
 ---
 
@@ -46,7 +55,7 @@ MCP 지원 클라이언트(Claude Code / Cursor / Codex / Windsurf)에 아래 �
 {
   "mcpServers": {
     "handraw-mark": {
-      "command": "E:\\path\\to\\handraw-mark.exe",
+      "command": "C:\\path\\to\\handraw-mark.exe",
       "args": ["mcp"]
     }
   }
@@ -55,7 +64,7 @@ MCP 지원 클라이언트(Claude Code / Cursor / Codex / Windsurf)에 아래 �
 
 프롬프트 예시:
 
-> 로컬 콘솔을 열어 설정·배포 전략·실행 로그 3개 화면을 순서대로 캡처하고, 주요 버튼에 빨간 손그림 화살표를 달고 API 키를 모자이크 처리해 내 보드로 동기화해 줘.
+> 로컬 콘솔을 열어 설정·배포 전략·실행 로그 3개 화면을 캡처한 다음, 주요 버튼에 빨간 손그림 화살표를 달고 API 키를 모자이크 처리해 보드에 정리해 줘.
 
 <details>
 <summary>내장된 15개 MCP 도구 보기</summary>
@@ -65,8 +74,8 @@ MCP 지원 클라이언트(Claude Code / Cursor / Codex / Windsurf)에 아래 �
 | 프로젝트 | `list_projects` / `create_project` / `switch_project` / `get_project` | 프로젝트 생성·전환 및 보드 상태 조회 |
 | 대상 탐색 | `discover_target` / `list_windows` | 로컬 데스크톱 앱, 창, URL 자동 탐색 |
 | 자동 캡처 | `capture_and_annotate` / `capture_sequence` | 단일 캡처 또는 다단계 인터랙션 연속 촬영 및 자동 주석 |
-| 편집·내보내기 | `annotate_item` / `crop_item` / `delete_item` / `export_project` | 제자리 주석 수정, 자르기 및 PNG 일괄 내보내기 |
-| 보드 협업 | `add_note` / `add_table` / `generate_image` | 스티커 메모, 테이블, AI 생성 이미지 실시간 추가 |
+| 주석·내보내기 | `annotate_item` / `crop_item` / `delete_item` / `export_project` | AI 제자리 주석 수정, 자르기 및 PNG 일괄 내보내기 |
+| 캔버스 관리 | `add_note` / `add_table` / `generate_image` | 스티커 메모, 테이블, AI 생성 이미지 실시간 추가 |
 
 </details>
 
@@ -74,16 +83,12 @@ MCP 지원 클라이언트(Claude Code / Cursor / Codex / Windsurf)에 아래 �
 
 ## 빠른 시작
 
-- **단독 실행**: `handraw-mark.exe`를 더블클릭하면 오프라인에서 바로 실행되며 창 크기, 마지막 보기 모드, 최근 프로젝트를 자동 기억합니다.
+- **단독 실행**: [Releases](https://github.com/yang0/handraw-mark/releases)에서 `handraw-mark.exe`를 받아 더블클릭하면 오프라인으로 실행되며, 창 상태 기억 및 GitHub 새 버전 알림(숨쉬는 아이콘)을 지원합니다.
 - **소스에서 빌드** (Go 1.26+):
 
 ```bash
 go build -o handraw-mark.exe ./cmd/handraw-mark
 ```
-
-- **플로팅 바 & 전역 단축키**: 이미지를 바로 드래그해 담거나 단축키로 즉시 실행
-
-<img src="docs/screenshots/ko-KR/05-orb-bar.webp" alt="데스크톱 플로팅 바" width="320">
 
 | 단축키 | 기능 |
 | :--- | :--- |

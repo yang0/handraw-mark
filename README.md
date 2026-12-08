@@ -2,39 +2,48 @@
 
 # Handraw Mark
 
-A desktop tool for creating **software tutorials and annotated UI guides**.
+A **screenshot management and annotation tool built for AI Agents**.
 
-Let an AI agent capture screens and draft hand-drawn annotations via built-in MCP, sync them straight to your board, then review, tweak, and batch-export—or capture and annotate everything manually.
+Collect screenshots manually via the desktop Floating Bar or let an AI agent capture them for you, have the AI auto-annotate the shots, then manage and browse everything in **PPT single-slide view** or on an **infinite canvas**—while keeping full control to fine-tune any detail.
 
-![Single-image hand-drawn annotation editor](docs/screenshots/en-US/01-hero-focus.webp)
+![Handraw Mark AI-ready screenshot annotation and slide manager](docs/screenshots/en-US/01-hero-focus.webp)
 
 ---
 
-## Common Workflows
+## Core Workflow
 
-### 1. AI drafts the tutorial, you review and polish
+### 1. Capture & Collect: Floating Bar (4 Ways) or AI Auto-Capture
 
-Send a prompt in Claude Code, Cursor, or Codex. Through `handraw-mark mcp`, the agent opens your app or webpage, captures each step, and places hand-drawn arrows and step numbers around UI controls—streaming live onto your board.
+<img src="docs/screenshots/en-US/05-orb-bar.webp" alt="Desktop Floating Bar" width="320">
 
-Review the full sequence on one canvas, drag any arrow that overlaps text, edit callouts, blur sensitive keys, and batch-export numbered PNGs.
+- **Desktop Floating Bar (4 ways to collect images manually)**:
+  - Window-snap & region snip (`Alt+Shift+A`)
+  - One-click paste from system clipboard images or copied files (`Alt+Shift+W`)
+  - Cross-app scrolling capture for browsers, chat apps, and desktop windows (`Alt+Shift+F`)
+  - Drag and drop any web image, local file, or chat image directly onto the bar
+- **AI auto-capture**: Connect via `handraw-mark mcp` and let Claude Code, Cursor, or Codex open your app or webpage and capture single screens or multi-step flows automatically.
 
-![3-step software tutorial storyboard on the infinite board](docs/screenshots/en-US/02-ai-board.webp)
+### 2. Annotate: Let AI Mark Up Your Screenshots (Editable Anytime)
 
-### 2. Update old tutorial images when your UI ships changes (Reversible PNG)
+Once screenshots enter a project, the AI detects UI control bounds, avoids covering text, and adds hand-drawn curved arrows, step badges, highlights, and sensitive-data redactions—syncing live to your window.
 
-Exported PNGs embed the full vector annotation scene losslessly.
+Every mark remains an editable vector inside reversible PNGs: drag any arrow to adjust, edit labels, or drop an exported PNG back in later without retaking screenshots.
 
-When your interface changes later, drop an old PNG back into Handraw Mark to move arrows and edit labels without retaking screenshots.
+### 3. Manage & Browse Screenshots in Two Ways
 
-### 3. Organize multi-screen guides and present right from the app
+#### 1) Single-Image PPT Slideshow Mode
 
-Track screenshots, step notes, doc links, and review status in board tables (supports Markdown/CSV import and batch AI image generation).
+Browse screenshots one slide at a time from the left filmstrip, reorder pages by dragging, or cycle through multi-screen decks in PPT slideshow mode.
 
-![Tutorial step review table on the canvas](docs/screenshots/en-US/03-table-review.webp)
+![PPT slideshow mode for browsing screenshots](docs/screenshots/en-US/04-ppt-present.webp)
 
-Present multiple screens in PPT slideshow mode.
+#### 2) Infinite Canvas Management & Review
 
-![Fullscreen slideshow presentation with laser pointer](docs/screenshots/en-US/04-ppt-present.webp)
+Lay out all screenshots side by side on an infinite board—group steps into sections, attach sticky notes, and organize screenshots, notes, links, and status tags in canvas tables.
+
+![Infinite canvas organizing multi-step screenshots](docs/screenshots/en-US/02-ai-board.webp)
+
+![Rich canvas table managing screenshots and review notes](docs/screenshots/en-US/03-table-review.webp)
 
 ---
 
@@ -46,7 +55,7 @@ Add Handraw Mark to any MCP-compatible client (Claude Code, Cursor, Codex, or Wi
 {
   "mcpServers": {
     "handraw-mark": {
-      "command": "E:\\path\\to\\handraw-mark.exe",
+      "command": "C:\\path\\to\\handraw-mark.exe",
       "args": ["mcp"]
     }
   }
@@ -55,7 +64,7 @@ Add Handraw Mark to any MCP-compatible client (Claude Code, Cursor, Codex, or Wi
 
 Example prompt:
 
-> Open the local dashboard, capture the Configure, Rollout, and Logs screens in sequence, highlight the primary buttons with red hand-drawn arrows, redact the API key, and sync everything to my board for review.
+> Open the local dashboard, capture the Configure, Rollout, and Logs screens in sequence, annotate the primary buttons with red hand-drawn arrows, redact the API key, and organize them on my board.
 
 <details>
 <summary>View all 15 built-in MCP tools</summary>
@@ -65,7 +74,7 @@ Example prompt:
 | Projects | `list_projects` / `create_project` / `switch_project` / `get_project` | Create, switch, and read board projects |
 | Discovery | `discover_target` / `list_windows` | Detect local desktop apps, windows, and URLs |
 | Capture | `capture_and_annotate` / `capture_sequence` | Single capture or multi-step interactive capture with smart annotation placement |
-| Edit & Export | `annotate_item` / `crop_item` / `delete_item` / `export_project` | Update annotations in place, crop, and batch-export PNGs |
+| Annotate & Export | `annotate_item` / `crop_item` / `delete_item` / `export_project` | Annotate in place, crop, and batch-export PNGs |
 | Canvas & AI | `add_note` / `add_table` / `generate_image` | Add sticky notes, rich tables, or AI-generated visuals live to the board |
 
 </details>
@@ -74,16 +83,12 @@ Example prompt:
 
 ## Quick Start
 
-- **Run standalone**: Double-click `handraw-mark.exe`—works 100% offline and remembers window size, view mode, and your last project.
+- **Run standalone**: Download `handraw-mark.exe` from [Releases](https://github.com/yang0/handraw-mark/releases) and double-click to launch—runs offline, remembers window layout/mode, and auto-checks GitHub for updates with a subtle breathing icon.
 - **Build from source** (Go 1.26+):
 
 ```bash
 go build -o handraw-mark.exe ./cmd/handraw-mark
 ```
-
-- **Floating Bar & global hotkeys**: drop images straight onto the pill bar or trigger captures anywhere
-
-<img src="docs/screenshots/en-US/05-orb-bar.webp" alt="Desktop Floating Bar" width="320">
 
 | Shortcut | Action |
 | :--- | :--- |

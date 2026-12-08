@@ -2,39 +2,48 @@
 
 # Handraw Mark
 
-Ein Desktop-Werkzeug für **Software-Anleitungen und kommentierte UI-Screenshots**.
+Eine **Screenshot-Verwaltungs- und Annotationssoftware, maßgeschneidert für KI-Agenten**.
 
-Lassen Sie KI-Agenten über das integrierte MCP automatisch Screenshots aufnehmen und handgezeichnete Hinweise entwerfen, alles live auf Ihr Board synchronisieren – und behalten Sie beim Prüfen, Feintuning und Export die volle Kontrolle.
+Sammeln Sie Bilder auf vielfältige Weise manuell über die schwebende Floating Bar oder lassen Sie eine KI Screenshots aufnehmen, beauftragen Sie die KI anschließend mit den Anmerkungen und verwalten Sie alles wahlweise in der **Einzelbild-PPT-Ansicht** oder auf einem **unendlichen Canvas**.
 
-![Einzelbild-Editor mit handgezeichneten Anmerkungen](docs/screenshots/de-DE/01-hero-focus.webp)
+![Screenshot-Verwaltung und Hand-Annotation für KI-Agenten](docs/screenshots/de-DE/01-hero-focus.webp)
 
 ---
 
-## Typische Einsatzszenarien
+## Zentraler Workflow
 
-### 1. KI erstellt den Entwurf, Sie prüfen und korrigieren
+### 1. Aufnehmen & Sammeln: Floating Bar (4 Wege) oder KI-Capture
 
-Geben Sie in Claude Code, Cursor oder Codex eine kurze Anweisung ein. Über `handraw-mark mcp` öffnet die KI Ihre Anwendung, fotografiert jeden Schritt, setzt handgezeichnete Pfeile sowie Schrittnummern an die UI-Elemente und streamt alles live auf Ihr Board.
+<img src="docs/screenshots/de-DE/05-orb-bar.webp" alt="Desktop Floating Bar" width="320">
 
-Auf dem endlosen Board sehen Sie den gesamten Ablauf, verschieben überlappende Pfeile per Drag-and-drop, passen Texte an, verpixeln sensible Keys und exportieren alle Folien durchnummeriert als PNG.
+- **Desktop Floating Bar (4 manuelle Wege zur Bildaufnahme)**:
+  - Fenster-Snap per Klick oder freie Bereichsauswahl (`Alt+Shift+A`)
+  - Ein-Klick-Einfügen aus der Zwischenablage – Bilder oder kopierte Dateien (`Alt+Shift+W`)
+  - App-übergreifende Scroll-Aufnahme mit automatischem Stitching (`Alt+Shift+F`)
+  - Webbilder, lokale Dateien oder Chat-Bilder direkt auf die Leiste ziehen und ablegen
+- **KI-Aufnahme**: Verbinden Sie Claude Code, Cursor oder Codex über `handraw-mark mcp` – der Agent öffnet Ihre App oder Webseite und nimmt Einzelschritte oder ganze Klickfolgen selbstständig auf.
 
-![3-Schritte-Tutorial auf dem unendlichen Board](docs/screenshots/de-DE/02-ai-board.webp)
+### 2. Nach der Aufnahme automatisch von der KI beschriften lassen
 
-### 2. Alte Doku-Bilder nach UI-Updates direkt nachbessern (Reversibles PNG)
+Nach dem Capture erkennt die KI UI-Elemente, weicht Texten aus und setzt handgezeichnete Pfeile, Schrittnummern, Markierungen sowie API-Key-Verpixelungen – live synchronisiert ins Board.
 
-Exportierte PNG-Dateien betten die komplette Vektor-Szene verlustfrei ein.
+Jede Markierung bleibt als editierbarer Vektor im reversiblen PNG erhalten: Sie können Pfeile jederzeit verschieben oder alte exportierte PNGs später ohne Neuaufnahme direkt weiterbearbeiten.
 
-Ändert sich später die Oberfläche oder ein Hinweis, ziehen Sie einfach die alte PNG zurück in Handraw Mark und passen Pfeile sowie Beschriftungen direkt neu an.
+### 3. Zwei Wege zur Screenshot-Verwaltung und Ansicht
 
-### 3. Mehrteilige Guides strukturieren und direkt präsentieren
+#### 1) Einzelbild-Ansicht im PPT-Modus
 
-Verwalten Sie Screenshots, Erklärungen, Doku-Links und Freigabestatus in Board-Tabellen (inkl. Markdown/CSV-Import und KI-Batch-Bildgenerierung).
+Blättern Sie links Bild für Bild durch alle Screenshots, sortieren Sie Folien per Drag-and-drop oder präsentieren Sie die Serie direkt im Vollbild-PPT-Modus.
 
-![Prüftabelle für Tutorial-Schritte](docs/screenshots/de-DE/03-table-review.webp)
+![Einzelbild-Ansicht und Präsentation im PPT-Modus](docs/screenshots/de-DE/04-ppt-present.webp)
 
-Mehrere Screenshots lassen sich direkt im PPT-Präsentationsmodus vorführen.
+#### 2) Verwaltung und Überblick auf dem unendlichen Canvas
 
-![Vollbild-Präsentation mit Laserpointer](docs/screenshots/de-DE/04-ppt-present.webp)
+Ordnen Sie Screenshots nebeneinander in Bereichen, ergänzen Sie Haftnotizen und verwalten Sie Bilder, Erklärungen, Links und Status-Tags strukturiert in Canvas-Tabellen.
+
+![Unendliches Board zur Organisation mehrerer Screenshots](docs/screenshots/de-DE/02-ai-board.webp)
+
+![Canvas-Tabelle zur Verwaltung von Screenshots und Notizen](docs/screenshots/de-DE/03-table-review.webp)
 
 ---
 
@@ -46,7 +55,7 @@ Fügen Sie Handraw Mark in Ihrem MCP-Client (Claude Code, Cursor, Codex oder Win
 {
   "mcpServers": {
     "handraw-mark": {
-      "command": "E:\\path\\to\\handraw-mark.exe",
+      "command": "C:\\path\\to\\handraw-mark.exe",
       "args": ["mcp"]
     }
   }
@@ -55,7 +64,7 @@ Fügen Sie Handraw Mark in Ihrem MCP-Client (Claude Code, Cursor, Codex oder Win
 
 Beispiel-Prompt:
 
-> Öffne das lokale Dashboard, erfasse nacheinander die Ansichten Konfiguration, Rollout-Strategie und Protokoll, markiere die Haupt-Buttons mit roten Hand-Pfeilen, verpixele den API-Key und synchronisiere alles auf mein Board.
+> Öffne das lokale Dashboard, nimm nacheinander die Ansichten Konfiguration, Strategie und Protokoll auf, beschrifte danach die Haupt-Buttons mit roten Pfeilen, verpixele den API-Key und ordne alles auf dem Board an.
 
 <details>
 <summary>Alle 15 integrierten MCP-Tools anzeigen</summary>
@@ -65,8 +74,8 @@ Beispiel-Prompt:
 | Projekte | `list_projects` / `create_project` / `switch_project` / `get_project` | Board-Projekte verwalten und auslesen |
 | Erkennung | `discover_target` / `list_windows` | Lokale Desktop-Apps, Fenster und URLs erkennen |
 | Aufnahme | `capture_and_annotate` / `capture_sequence` | Einzelaufnahme oder mehrstufige Klick-Sequenz mit Auto-Annotation |
-| Pflege & Export | `annotate_item` / `crop_item` / `delete_item` / `export_project` | Vektoren aktualisieren, zuschneiden und als PNG-Serie exportieren |
-| Board & KI | `add_note` / `add_table` / `generate_image` | Haftnotizen, Tabellen oder KI-Grafiken live aufs Board setzen |
+| Annotation & Export | `annotate_item` / `crop_item` / `delete_item` / `export_project` | KI-Markierungen vor Ort anpassen, zuschneiden und als PNG exportieren |
+| Canvas & KI | `add_note` / `add_table` / `generate_image` | Haftnotizen, Tabellen oder KI-Grafiken live aufs Board setzen |
 
 </details>
 
@@ -74,16 +83,12 @@ Beispiel-Prompt:
 
 ## Schnellstart
 
-- **Direkt starten**: `handraw-mark.exe` per Doppelklick öffnen – 100 % offline, merkt sich Fenstergröße, Ansichtsmodus und letztes Projekt.
+- **Direkt starten**: Laden Sie `handraw-mark.exe` aus den [Releases](https://github.com/yang0/handraw-mark/releases) herunter und starten Sie per Doppelklick – 100 % offline, mit Fensterspeicher und pulsierendem GitHub-Update-Symbol.
 - **Aus Quellcode kompilieren** (Go 1.26+):
 
 ```bash
 go build -o handraw-mark.exe ./cmd/handraw-mark
 ```
-
-- **Floating Bar & Hotkeys**: Bilder direkt auf die Leiste ziehen oder per Taste aufnehmen
-
-<img src="docs/screenshots/de-DE/05-orb-bar.webp" alt="Desktop Floating Bar" width="320">
 
 | Tastenkürzel | Aktion |
 | :--- | :--- |

@@ -2,39 +2,48 @@
 
 # Handraw Mark
 
-Uno strumento desktop per creare **tutorial software e guide visive annotate**.
+Un software di **gestione e annotazione degli screenshot progettato su misura per gli agenti IA**.
 
-Affida al tuo agente IA tramite MCP la cattura degli schermi e la bozza delle annotazioni a mano libera in tempo reale sulla lavagna, mantenendo il controllo per rivedere, rifinire ed esportare tutto in blocco — oppure gestisci tutto manualmente.
+Raccogli schermate manualmente in vari modi tramite la barra flottante oppure lascia che sia l'IA a scattare le immagini, fai aggiungere le annotazioni all'IA e gestisci o consulta tutto in **modalità presentazione PPT** o su una **lavagna infinita**, mantenendo sempre il controllo per ritoccare ogni dettaglio.
 
-![Editor a schermata singola con annotazioni a mano](docs/screenshots/it-IT/01-hero-focus.webp)
+![Gestione e annotazione screenshot pensata per agenti IA](docs/screenshots/it-IT/01-hero-focus.webp)
 
 ---
 
-## Casi d'uso principali
+## Flusso di lavoro principale
 
-### 1. L'IA prepara la bozza del tutorial, tu rivedi e rifinisci
+### 1. Cattura e raccolta: barra flottante (4 modi) o cattura con IA
 
-Invia un prompt in Claude Code, Cursor o Codex. Con `handraw-mark mcp`, l'IA apre l'app o la pagina, cattura ogni passaggio, posiziona frecce e numeri sui pulsanti e aggiorna la tua lavagna in diretta.
+<img src="docs/screenshots/it-IT/05-orb-bar.webp" alt="Barra flottante desktop" width="320">
 
-Controlla l'intera sequenza su un'unica lavagna, sposta le frecce che coprono il testo, correggi le etichette, oscura le chiavi sensibili ed esporta i PNG numerati in un clic.
+- **Barra flottante sul desktop (4 modi manuali per raccogliere immagini)**:
+  - Aggancio automatico alle finestre o selezione libera dell'area (`Alt+Shift+A`)
+  - Incollaggio rapido dagli appunti di immagini o file copiati (`Alt+Shift+W`)
+  - Cattura lunga a scorrimento per browser e app desktop (`Alt+Shift+F`)
+  - Trascinamento diretto di immagini web, file locali o immagini di chat sulla barra
+- **Cattura con IA**: collega Claude Code, Cursor o Codex tramite `handraw-mark mcp` per far aprire all'agente la tua app o pagina web e catturare singole viste o sequenze passo passo.
 
-![Storyboard di 3 passaggi sulla lavagna infinita](docs/screenshots/it-IT/02-ai-board.webp)
+### 2. Fai annotare gli screenshot all'IA subito dopo la cattura
 
-### 2. Aggiorna le vecchie guide quando cambia la UI (PNG reversibile)
+Una volta acquisite le immagini, l'IA individua i controlli UI, evita di coprire i testi e disegna frecce a mano, numeri progressivi, evidenziatori e oscuramento di dati sensibili in tempo reale.
 
-Ogni PNG esportato conserva al suo interno l'intera scena vettoriale senza perdite.
+Ogni annotazione resta un vettore modificabile dentro PNG reversibili: sposta qualsiasi freccia quando vuoi o trascina di nuovo un vecchio PNG nell'app per aggiornarlo senza rifare gli screenshot.
 
-Se l'interfaccia cambia o devi correggere una nota, trascina il vecchio PNG in Handraw Mark per modificare frecce e testi senza rifare gli screenshot.
+### 3. Due modi per gestire e sfogliare gli screenshot
 
-### 3. Organizza guide complete e presentale subito
+#### 1) Visualizzazione singola in modalità PPT
 
-Raccogli schermate, descrizioni, link alla documentazione e stato di revisione nelle tabelle sulla lavagna (con importazione Markdown/CSV e generazione immagini IA).
+Sfoglia gli screenshot uno alla volta dalla barra laterale, riordina le diapositive trascinando oppure presenta l'intera sequenza in modalità presentazione PPT.
 
-![Tabella di revisione dei passaggi](docs/screenshots/it-IT/03-table-review.webp)
+![Consultazione singola in modalità presentazione PPT](docs/screenshots/it-IT/04-ppt-present.webp)
 
-Mostra più schermate in sequenza con la modalità presentazione PPT.
+#### 2) Gestione e panoramica sulla lavagna infinita
 
-![Presentazione a schermo intero con puntatore laser](docs/screenshots/it-IT/04-ppt-present.webp)
+Disponi tutte le schermate su una lavagna infinita divise in sezioni, aggiungi note adesive e organizza immagini, spiegazioni, link e stati di revisione in tabelle ricche.
+
+![Organizzazione di più schermate sulla lavagna infinita](docs/screenshots/it-IT/02-ai-board.webp)
+
+![Tabella sulla lavagna per gestire schermate e note](docs/screenshots/it-IT/03-table-review.webp)
 
 ---
 
@@ -46,7 +55,7 @@ Aggiungi Handraw Mark a qualsiasi client compatibile MCP (Claude Code, Cursor, C
 {
   "mcpServers": {
     "handraw-mark": {
-      "command": "E:\\path\\to\\handraw-mark.exe",
+      "command": "C:\\path\\to\\handraw-mark.exe",
       "args": ["mcp"]
     }
   }
@@ -55,7 +64,7 @@ Aggiungi Handraw Mark a qualsiasi client compatibile MCP (Claude Code, Cursor, C
 
 Esempio di prompt:
 
-> Apri la console locale, cattura in sequenza le viste Configurazione, Strategia e Log, indica i pulsanti principali con frecce rosse, oscura la chiave API e sincronizza sulla lavagna per la revisione.
+> Apri la console locale, cattura in sequenza Configurazione, Strategia e Log, poi annota i pulsanti principali con frecce rosse, oscura la chiave API e organizza tutto sulla lavagna.
 
 <details>
 <summary>Mostra tutti i 15 strumenti MCP integrati</summary>
@@ -65,7 +74,7 @@ Esempio di prompt:
 | Progetti | `list_projects` / `create_project` / `switch_project` / `get_project` | Creare, cambiare e leggere i progetti |
 | Rilevamento | `discover_target` / `list_windows` | Rilevare app locali, finestre e URL |
 | Cattura auto | `capture_and_annotate` / `capture_sequence` | Cattura singola o sequenza interattiva con annotazione automatica |
-| Modifica & Export | `annotate_item` / `crop_item` / `delete_item` / `export_project` | Aggiornare vettori sul posto, ritagliare ed esportare PNG |
+| Annotazione & Export | `annotate_item` / `crop_item` / `delete_item` / `export_project` | Aggiornare vettori sul posto, ritagliare ed esportare PNG |
 | Lavagna & IA | `add_note` / `add_table` / `generate_image` | Aggiungere note, tabelle o immagini IA in tempo reale |
 
 </details>
@@ -74,16 +83,12 @@ Esempio di prompt:
 
 ## Avvio rapido
 
-- **Esecuzione diretta**: fai doppio clic su `handraw-mark.exe` — funziona offline e ricorda dimensioni finestra, modalità e ultimo progetto.
+- **Esecuzione diretta**: scarica `handraw-mark.exe` da [Releases](https://github.com/yang0/handraw-mark/releases) e fai doppio clic — funziona offline, ricorda finestra e modalità e segnala gli aggiornamenti GitHub con un'icona pulsante.
 - **Compilazione da sorgenti** (Go 1.26+):
 
 ```bash
 go build -o handraw-mark.exe ./cmd/handraw-mark
 ```
-
-- **Barra flottante e scorciatoie globali**: trascina le immagini sulla barra o cattura da tastiera
-
-<img src="docs/screenshots/it-IT/05-orb-bar.webp" alt="Barra flottante desktop" width="320">
 
 | Scorciatoia | Azione |
 | :--- | :--- |

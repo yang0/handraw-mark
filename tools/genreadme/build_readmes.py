@@ -1,4 +1,4 @@
-"""Render all 12 localized README files referencing crisp per-locale .webp screenshots."""
+"""Render all 12 localized README files in the AI-Agent screenshot management & annotation flow."""
 from pathlib import Path
 
 from readme_texts_1 import READMES_PART1
@@ -37,6 +37,7 @@ def render_readme(code: str, data: dict) -> str:
     shot_dir = f"docs/screenshots/{code}"
     nav = render_nav(code)
 
+    orb_bullets = "\n".join(f"  - {b}" for b in data["s1_orb_bullets"])
     tools_rows = "\n".join(
         f"| {cat} | {tools} | {desc} |" for cat, tools, desc in data["mcp_tools"]
     )
@@ -56,15 +57,15 @@ def render_readme(code: str, data: dict) -> str:
 
 ---
 
-## {data["h_scenarios"]}
+## {data["h_flow"]}
 
 ### {data["s1_h"]}
 
-{data["s1_p1"]}
+<img src="{shot_dir}/05-orb-bar.webp" alt="{data["alt_orb"]}" width="320">
 
-{data["s1_p2"]}
-
-![{data["alt_board"]}]({shot_dir}/02-ai-board.webp)
+- {data["s1_orb_title"]}
+{orb_bullets}
+- {data["s1_ai"]}
 
 ### {data["s2_h"]}
 
@@ -74,13 +75,19 @@ def render_readme(code: str, data: dict) -> str:
 
 ### {data["s3_h"]}
 
-{data["s3_p1"]}
+#### {data["s3_ppt_h"]}
 
-![{data["alt_table"]}]({shot_dir}/03-table-review.webp)
-
-{data["s3_p2"]}
+{data["s3_ppt_p"]}
 
 ![{data["alt_ppt"]}]({shot_dir}/04-ppt-present.webp)
+
+#### {data["s3_board_h"]}
+
+{data["s3_board_p"]}
+
+![{data["alt_board"]}]({shot_dir}/02-ai-board.webp)
+
+![{data["alt_table"]}]({shot_dir}/03-table-review.webp)
 
 ---
 
@@ -92,7 +99,7 @@ def render_readme(code: str, data: dict) -> str:
 {{
   "mcpServers": {{
     "handraw-mark": {{
-      "command": "E:\\\\path\\\\to\\\\handraw-mark.exe",
+      "command": "C:\\\\path\\\\to\\\\handraw-mark.exe",
       "args": ["mcp"]
     }}
   }}
@@ -122,10 +129,6 @@ def render_readme(code: str, data: dict) -> str:
 ```bash
 go build -o handraw-mark.exe ./cmd/handraw-mark
 ```
-
-- {data["start_orb"]}
-
-<img src="{shot_dir}/05-orb-bar.webp" alt="{data["alt_orb"]}" width="320">
 
 | {data["hk_th"][0]} | {data["hk_th"][1]} |
 | :--- | :--- |
