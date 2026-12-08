@@ -1,37 +1,100 @@
-# 手绘图注 · handraw-mark
+**English (US)** · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [日本語](README.ja-JP.md) · [한국어](README.ko-KR.md) · [Deutsch](README.de-DE.md) · [Français](README.fr-FR.md) · [Español](README.es-ES.md) · [Português](README.pt-BR.md) · [Русский](README.ru-RU.md) · [Italiano](README.it-IT.md) · [العربية](README.ar-SA.md)
 
-<p align="center">
-  <img src="web/img/logo.svg" alt="手绘图注" width="96" height="96">
-</p>
+# Handraw Mark
 
-**手绘风智能截图标注 + Figma/FigJam 风格无限项目画布 + 桌面悬浮球 + 原生 AI MCP 接入**（Go 1.26 + Wails v3 单文件，内置 Windows 应用图标与离线手写体）。
+A desktop tool for creating **software tutorials and annotated UI guides**.
 
-## 核心特性
+Let an AI agent capture screens and draft hand-drawn annotations via built-in MCP, sync them straight to your board, then review, tweak, and batch-export—or capture and annotate everything manually.
 
-1. **桌面常驻悬浮球 & 全局快捷键**：
-   - 左侧六点把手支持 Windows DWM 零延迟原生拖动，**右键弹出系统原生菜单可一键隐藏悬浮球**；
-   - 支持悬停窗口吸附截屏（`Alt+Shift+A`）、按窗口截屏（`Alt+Shift+W`）、网页整页长截图（`Alt+Shift+F`）、显隐悬浮球（`Alt+Shift+B`）；
-   - 将图片直接拖到悬浮球上即自动加入当前项目。
-2. **项目管理中心 & 全链路原子自动保存**：
-   - 每个项目独立目录（`project.hmark.json` + `assets/` + `exports/`），随时打开之前保存的任意项目文件夹或清单文件；
-   - 所有改动原子自动保存，顶部实时显示「已自动保存」状态。
-3. **画布多维创作（图片缩放裁剪 + Note 贴纸 + 富媒体彩色表格）**：
-   - 画布中的图片支持右下角拖拽自由缩放，点击「裁剪」可精确截取区域并自动偏移已有标注（保留未裁剪原图可一键复原）；
-   - 无限画布与单图精修双视图均支持 **Note 贴纸**（5 色纸张 + 楷体/手写体）；
-   - 支持 **FigJam/Miro 风格画布表格**：单元格内可放图片（支持直接拖图入格）、多行文字、可点击外部链接，并用彩色类型标签与单元格底色区分内容类型。
-4. **原生 AI 调用能力（MCP Server + 实时画布同步）**：
-   - 内置标准 stdio MCP Server：`handraw-mark.exe mcp`（11 个结构化工具，覆盖项目管理、自动抓图标注、裁剪、加贴纸、加表格与调用本地 `gpt-image-2.6` 生图）；
-   - 通过 `~/.handraw-mark/live.json` 与打开中的「手绘图注」窗口联动，AI 操作实时呈现在画布上。
+![Single-image hand-drawn annotation editor](docs/screenshots/en-US/01-hero-focus.webp)
 
-## MCP 配置示例
+---
+
+## Common Workflows
+
+### 1. AI drafts the tutorial, you review and polish
+
+Send a prompt in Claude Code, Cursor, or Codex. Through `handraw-mark mcp`, the agent opens your app or webpage, captures each step, and places hand-drawn arrows and step numbers around UI controls—streaming live onto your board.
+
+Review the full sequence on one canvas, drag any arrow that overlaps text, edit callouts, blur sensitive keys, and batch-export numbered PNGs.
+
+![3-step software tutorial storyboard on the infinite board](docs/screenshots/en-US/02-ai-board.webp)
+
+### 2. Update old tutorial images when your UI ships changes (Reversible PNG)
+
+Exported PNGs embed the full vector annotation scene losslessly.
+
+When your interface changes later, drop an old PNG back into Handraw Mark to move arrows and edit labels without retaking screenshots.
+
+### 3. Organize multi-screen guides and present right from the app
+
+Track screenshots, step notes, doc links, and review status in board tables (supports Markdown/CSV import and batch AI image generation).
+
+![Tutorial step review table on the canvas](docs/screenshots/en-US/03-table-review.webp)
+
+Present multiple screens in PPT slideshow mode.
+
+![Fullscreen slideshow presentation with laser pointer](docs/screenshots/en-US/04-ppt-present.webp)
+
+---
+
+## Connect Your AI Agent (MCP)
+
+Add Handraw Mark to any MCP-compatible client (Claude Code, Cursor, Codex, or Windsurf):
 
 ```json
 {
   "mcpServers": {
     "handraw-mark": {
-      "command": "E:\\projectHome\\handraw-mark\\handraw-mark.exe",
+      "command": "E:\\path\\to\\handraw-mark.exe",
       "args": ["mcp"]
     }
   }
 }
 ```
+
+Example prompt:
+
+> Open the local dashboard, capture the Configure, Rollout, and Logs screens in sequence, highlight the primary buttons with red hand-drawn arrows, redact the API key, and sync everything to my board for review.
+
+<details>
+<summary>View all 15 built-in MCP tools</summary>
+
+| Category | Tools | Purpose |
+| :--- | :--- | :--- |
+| Projects | `list_projects` / `create_project` / `switch_project` / `get_project` | Create, switch, and read board projects |
+| Discovery | `discover_target` / `list_windows` | Detect local desktop apps, windows, and URLs |
+| Capture | `capture_and_annotate` / `capture_sequence` | Single capture or multi-step interactive capture with smart annotation placement |
+| Edit & Export | `annotate_item` / `crop_item` / `delete_item` / `export_project` | Update annotations in place, crop, and batch-export PNGs |
+| Canvas & AI | `add_note` / `add_table` / `generate_image` | Add sticky notes, rich tables, or AI-generated visuals live to the board |
+
+</details>
+
+---
+
+## Quick Start
+
+- **Run standalone**: Double-click `handraw-mark.exe`—works 100% offline and remembers window size, view mode, and your last project.
+- **Build from source** (Go 1.26+):
+
+```bash
+go build -o handraw-mark.exe ./cmd/handraw-mark
+```
+
+- **Floating Bar & global hotkeys**: drop images straight onto the pill bar or trigger captures anywhere
+
+<img src="docs/screenshots/en-US/05-orb-bar.webp" alt="Desktop Floating Bar" width="320">
+
+| Shortcut | Action |
+| :--- | :--- |
+| `Alt+Shift+A` | Snip region or snap to window |
+| `Alt+Shift+W` | Paste clipboard image into project |
+| `Alt+Shift+F` | Scrolling window capture |
+| `Alt+Shift+B` | Show / hide Floating Bar |
+
+---
+
+## Storage & Languages
+
+- **Plain local folders**: Each project lives in its own directory (`project.hmark.json` + `assets/` + `exports/`), ready for Git with zero cloud lock-in.
+- **12 languages**: Defaults to English (US) with instant zero-reload switching across English, Chinese (Simplified & Traditional), Japanese, Korean, German, French, Spanish, Portuguese, Russian, Italian, and Arabic (RTL UI with LTR-locked canvas coordinates).

@@ -1,17 +1,19 @@
-"""Generate clean, focused, per-language README screenshots for Handraw Mark.
+"""Generate clean, focused, per-language WebP README screenshots for Handraw Mark.
 
-Each screenshot tells ONE clear visual story at high legibility:
-  - 01-hero-focus.png   : Clean Single-Image Focus Editor (4 crisp annotations + selected arrow bend handle)
-  - 02-ai-board.png     : Infinite Board zoomed cleanly onto 3-step AI tutorial storyboard (no clutter)
-  - 03-table-review.png : Close-up of real Tutorial Step Audit Table (with thumbnails, links, status tags)
-  - 04-ppt-present.png  : Clean F5 Fullscreen PPT Presentation with glowing red laser pointer (no obstructing strip)
-  - 05-orb-bar.png      : Compact Desktop Floating Orb close-up
+Each screenshot tells ONE clear visual story at high legibility, saved as compact .webp:
+  - 01-hero-focus.webp   : Single-Image Focus Editor (4 crisp annotations + selected arrow bend handle)
+  - 02-ai-board.webp     : Infinite Board zoomed cleanly onto 3-step AI tutorial storyboard
+  - 03-table-review.webp : Close-up of real Tutorial Step Audit Table (with thumbnails, links, status tags)
+  - 04-ppt-present.webp  : Clean F5 Fullscreen PPT Presentation with glowing red laser pointer
+  - 05-orb-bar.webp      : Compact Desktop Floating Orb close-up
 
 Usage:
     python tools/genreadme/capture_screenshots.py --lang zh-CN
+    python tools/genreadme/capture_screenshots.py --all
 """
 import argparse
 import base64
+import io
 import json
 import os
 import shutil
@@ -20,9 +22,13 @@ import tempfile
 import time
 import urllib.request
 from pathlib import Path
+from PIL import Image
 from playwright.sync_api import sync_playwright
 
-from locales_demo import DEMO_LOCALES
+from locales_demo import DEMO_LOCALES_PART1
+from locales_demo_more import DEMO_LOCALES_PART2
+
+DEMO_LOCALES = {**DEMO_LOCALES_PART1, **DEMO_LOCALES_PART2}
 
 ROOT = Path(__file__).resolve().parents[2]
 EXE = ROOT / "handraw-mark.exe"
@@ -51,15 +57,47 @@ def api_post(path: str, payload: dict):
         headers={"Content-Type": "application/json"},
         method="POST",
     )
-    with urllib.request.urlopen(req, timeout=15) as resp:
+    with urllib.request.urlopen(req, timeout=20) as resp:
         return json.loads(resp.read().decode("utf-8"))
 
 
-def render_html_png(page, html: str, width: int = 1200, height: int = 720) -> bytes:
+def save_webp(png_bytes: bytes, dest: Path, quality: int = 86):
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    im = Image.open(io.BytesIO(png_bytes))
+    if im.mode not in ("RGB", "RGBA"):
+        im = im.convert("RGB")
+    im.save(dest, format="WEBP", quality=quality, method=6)
+
+
+def render_html_and_rects(page, html: str, selectors: list, width: int = 1200, height: int = 720):
     page.set_viewport_size({"width": width, "height": height})
     page.set_content(html, wait_until="load")
     page.wait_for_timeout(120)
-    return page.screenshot(type="png")
+    rects = page.evaluate(
+        """(sels) => {
+          const out = {};
+          for (const s of sels) {
+            const el = document.querySelector(s);
+            if (el) {
+              const r = el.getBoundingClientRect();
+              out[s] = { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) };
+            }
+          }
+          return out;
+        }""",
+        selectors,
+    )
+    return page.screenshot(type="png"), rects
+
+
+def font_stack_for(lang: str) -> str:
+    if lang == "ja-JP":
+        return '"Yu Gothic UI", "Meiryo", "Segoe UI", sans-serif'
+    if lang == "ko-KR":
+        return '"Malgun Gothic", "Apple SD Gothic Neo", "Segoe UI", sans-serif'
+    if lang == "ar-SA":
+        return '"Segoe UI", "Tahoma", "Arial", sans-serif'
+    return '"PingFang SC", "Microsoft YaHei", "Segoe UI", system-ui, sans-serif'
 
 
 def watermark_overlay_html(text: str, dark: bool = False) -> str:
@@ -72,15 +110,16 @@ def watermark_overlay_html(text: str, dark: bool = False) -> str:
     ">
       <span style="
         transform: rotate(-16deg) translateY(56px);
-        font-size: 56px; font-weight: 900; letter-spacing: 0.14em;
+        font-size: 50px; font-weight: 900; letter-spacing: 0.10em;
         color: {color}; border: 3px dashed {stroke};
-        padding: 12px 32px; border-radius: 16px; white-space: nowrap;
+        padding: 12px 30px; border-radius: 16px; white-space: nowrap;
       ">{text}</span>
     </div>
     """
 
 
-def build_mock_dashboard_html(m: dict, watermark: str) -> str:
+def build_mock_dashboard_html(m: dict, watermark: str, lang: str, d: str) -> str:
+    fonts = font_stack_for(lang)
     nav_html = "".join(
         f'<div class="nav-item {"active" if i == 0 else ""}">'
         f'<span class="dot"></span><span>{label}</span></div>'
@@ -93,37 +132,38 @@ def build_mock_dashboard_html(m: dict, watermark: str) -> str:
         </div>'''
         for lbl, val, tag in m["kpis"]
     )
+    side_border = "border-left: 1px solid #E2E8F0;" if d == "rtl" else "border-right: 1px solid #E2E8F0;"
     return f"""<!doctype html>
-<html><head><meta charset="utf-8"><style>
-  * {{ box-sizing: border-box; margin: 0; padding: 0; font-family: "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif; }}
+<html lang="{lang}" dir="{d}"><head><meta charset="utf-8"><style>
+  * {{ box-sizing: border-box; margin: 0; padding: 0; font-family: {fonts}; }}
   body {{ width: 1200px; height: 720px; background: #F8FAFC; color: #0F172A; display: flex; overflow: hidden; }}
-  .side {{ width: 224px; background: #FFFFFF; border-right: 1px solid #E2E8F0; padding: 26px 16px; display: flex; flex-direction: column; gap: 22px; }}
+  .side {{ width: 224px; background: #FFFFFF; {side_border} padding: 26px 16px; display: flex; flex-direction: column; gap: 22px; flex-shrink: 0; }}
   .brand {{ display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 18px; color: #0F172A; padding: 0 8px; }}
   .brand-ico {{ width: 32px; height: 32px; border-radius: 9px; background: linear-gradient(135deg, #2563EB, #4F46E5); display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 900; }}
   .nav {{ display: flex; flex-direction: column; gap: 6px; }}
-  .nav-item {{ display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; font-size: 14.5px; color: #475569; font-weight: 500; }}
+  .nav-item {{ display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; font-size: 14px; color: #475569; font-weight: 500; }}
   .nav-item.active {{ background: #EFF6FF; color: #1D4ED8; font-weight: 700; }}
-  .nav-item .dot {{ width: 8px; height: 8px; border-radius: 50%; background: currentColor; opacity: 0.6; }}
-  .main {{ flex: 1; padding: 28px 34px; display: flex; flex-direction: column; gap: 22px; }}
-  .hdr {{ display: flex; justify-content: space-between; align-items: center; }}
-  .hdr h1 {{ font-size: 25px; font-weight: 800; letter-spacing: -0.02em; }}
-  .hdr p {{ font-size: 14px; color: #64748B; margin-top: 5px; }}
-  .actions {{ display: flex; gap: 12px; align-items: center; }}
-  .btn {{ padding: 11px 18px; border-radius: 10px; font-size: 14.5px; font-weight: 700; border: 1px solid #CBD5E1; background: #fff; color: #334155; }}
-  .btn-cta {{ background: linear-gradient(135deg, #2563EB, #4F46E5); color: #fff; border: none; box-shadow: 0 6px 18px rgba(37,99,235,0.28); padding: 11px 22px; }}
+  .nav-item .dot {{ width: 8px; height: 8px; border-radius: 50%; background: currentColor; opacity: 0.6; flex-shrink: 0; }}
+  .main {{ flex: 1; padding: 28px 34px; display: flex; flex-direction: column; gap: 22px; min-width: 0; }}
+  .hdr {{ display: flex; justify-content: space-between; align-items: center; gap: 16px; }}
+  .hdr h1 {{ font-size: 24px; font-weight: 800; letter-spacing: -0.02em; }}
+  .hdr p {{ font-size: 13.5px; color: #64748B; margin-top: 5px; }}
+  .actions {{ display: flex; gap: 12px; align-items: center; flex-shrink: 0; }}
+  .btn {{ padding: 11px 18px; border-radius: 10px; font-size: 14px; font-weight: 700; border: 1px solid #CBD5E1; background: #fff; color: #334155; white-space: nowrap; }}
+  .btn-cta {{ background: linear-gradient(135deg, #2563EB, #4F46E5); color: #fff; border: none; box-shadow: 0 6px 18px rgba(37,99,235,0.28); padding: 11px 22px; white-space: nowrap; }}
   .kpis {{ display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }}
   .kpi {{ background: #fff; border: 1px solid #E2E8F0; border-radius: 14px; padding: 18px 20px; }}
-  .kpi-lbl {{ font-size: 13.5px; color: #64748B; font-weight: 600; }}
+  .kpi-lbl {{ font-size: 13px; color: #64748B; font-weight: 600; }}
   .kpi-row {{ display: flex; align-items: baseline; justify-content: space-between; margin-top: 10px; }}
-  .kpi-val {{ font-size: 28px; font-weight: 800; color: #0F172A; }}
-  .kpi-tag {{ font-size: 12.5px; font-weight: 700; padding: 3px 10px; border-radius: 999px; background: #DCFCE7; color: #15803D; }}
+  .kpi-val {{ font-size: 27px; font-weight: 800; color: #0F172A; }}
+  .kpi-tag {{ font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 999px; background: #DCFCE7; color: #15803D; }}
   .panel {{ flex: 1; background: #fff; border: 1px solid #E2E8F0; border-radius: 16px; padding: 20px 24px; display: flex; flex-direction: column; justify-content: space-between; }}
   .panel-top {{ display: flex; justify-content: space-between; align-items: center; }}
-  .panel-top h2 {{ font-size: 16.5px; font-weight: 700; }}
+  .panel-top h2 {{ font-size: 16px; font-weight: 700; }}
   .badge {{ font-size: 12.5px; font-weight: 700; color: #059669; background: #ECFDF5; border: 1px solid #A7F3D0; padding: 4px 10px; border-radius: 999px; }}
   .api-bar {{ display: flex; align-items: center; justify-content: space-between; background: #F8FAFC; border: 1px dashed #CBD5E1; border-radius: 11px; padding: 12px 16px; margin-top: 10px; }}
-  .api-k {{ font-size: 13.5px; color: #475569; font-weight: 600; }}
-  .api-v {{ font-family: ui-monospace, Consolas, monospace; font-size: 14px; color: #0F172A; background: #E2E8F0; padding: 6px 12px; border-radius: 7px; font-weight: 700; }}
+  .api-k {{ font-size: 13px; color: #475569; font-weight: 600; }}
+  .api-v {{ font-family: ui-monospace, Consolas, monospace; font-size: 13.5px; color: #0F172A; background: #E2E8F0; padding: 6px 12px; border-radius: 7px; font-weight: 700; direction: ltr; }}
 </style></head><body>
   <aside class="side">
     <div class="brand"><div class="brand-ico">C</div><span>{m["brand"]}</span></div>
@@ -169,13 +209,14 @@ def build_mock_dashboard_html(m: dict, watermark: str) -> str:
 </body></html>"""
 
 
-def build_mock_compare_html(m: dict, watermark: str) -> str:
+def build_mock_compare_html(m: dict, watermark: str, lang: str, d: str) -> str:
+    fonts = font_stack_for(lang)
     colors = [("#DCFCE7", "#15803D", "#22C55E"), ("#DBEAFE", "#1D4ED8", "#3B82F6"), ("#F3E8FF", "#6D28D9", "#8B5CF6")]
     cards_html = ""
     for i, (title, desc, pill) in enumerate(m["cards"]):
         bg, fg, bd = colors[i % 3]
         cards_html += f'''
-        <div class="card" style="border-top: 4px solid {bd};">
+        <div class="card {"card-first" if i == 0 else ""}" style="border-top: 4px solid {bd};">
           <span class="pill" style="background:{bg};color:{fg};">{pill}</span>
           <h3>{title}</h3>
           <p>{desc}</p>
@@ -185,18 +226,18 @@ def build_mock_compare_html(m: dict, watermark: str) -> str:
           </div>
         </div>'''
     return f"""<!doctype html>
-<html><head><meta charset="utf-8"><style>
-  * {{ box-sizing: border-box; margin: 0; padding: 0; font-family: "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif; }}
+<html lang="{lang}" dir="{d}"><head><meta charset="utf-8"><style>
+  * {{ box-sizing: border-box; margin: 0; padding: 0; font-family: {fonts}; }}
   body {{ width: 1200px; height: 720px; background: linear-gradient(180deg, #FFFDF9, #F5F2EA); color: #1E1B18; padding: 44px 52px; display: flex; flex-direction: column; gap: 30px; }}
   .top {{ display: flex; justify-content: space-between; align-items: flex-end; }}
-  .top h1 {{ font-size: 32px; font-weight: 800; }}
-  .top p {{ font-size: 16px; color: #64748B; margin-top: 8px; }}
+  .top h1 {{ font-size: 30px; font-weight: 800; }}
+  .top p {{ font-size: 15.5px; color: #64748B; margin-top: 8px; }}
   .brand {{ font-size: 13.5px; font-weight: 700; color: #1D4ED8; background: #DBEAFE; padding: 6px 14px; border-radius: 999px; }}
   .grid {{ flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }}
   .card {{ background: #fff; border: 1px solid rgba(30,27,24,0.1); border-radius: 18px; padding: 26px; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 10px 26px rgba(30,27,24,0.06); }}
   .pill {{ align-self: flex-start; font-size: 13px; font-weight: 700; padding: 4px 12px; border-radius: 999px; }}
-  .card h3 {{ font-size: 21px; font-weight: 800; }}
-  .card p {{ font-size: 15px; line-height: 1.65; color: #57534E; flex: 1; }}
+  .card h3 {{ font-size: 20px; font-weight: 800; }}
+  .card p {{ font-size: 14.5px; line-height: 1.65; color: #57534E; flex: 1; }}
   .mini-preview {{ background: #F8F6F1; border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }}
   .mp-bar {{ height: 14px; width: 62%; background: #E7E2D8; border-radius: 6px; }}
   .mp-grid {{ display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }}
@@ -211,7 +252,8 @@ def build_mock_compare_html(m: dict, watermark: str) -> str:
 </body></html>"""
 
 
-def build_mock_logs_html(m: dict, watermark: str) -> str:
+def build_mock_logs_html(m: dict, watermark: str, lang: str, d: str) -> str:
+    fonts = font_stack_for(lang)
     steps_html = "".join(
         f'''<div class="step">
           <div class="step-ico">✓</div>
@@ -220,19 +262,19 @@ def build_mock_logs_html(m: dict, watermark: str) -> str:
         for tool, desc in m["steps"]
     )
     return f"""<!doctype html>
-<html><head><meta charset="utf-8"><style>
-  * {{ box-sizing: border-box; margin: 0; padding: 0; font-family: "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif; }}
+<html lang="{lang}" dir="{d}"><head><meta charset="utf-8"><style>
+  * {{ box-sizing: border-box; margin: 0; padding: 0; font-family: {fonts}; }}
   body {{ width: 1200px; height: 720px; background: #0F172A; color: #F8FAFC; padding: 44px 56px; display: flex; flex-direction: column; gap: 24px; }}
   .hdr {{ display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 18px; }}
   .hdr h1 {{ font-size: 24px; font-weight: 800; color: #FFFDF9; }}
-  .pill {{ font-family: ui-monospace, Consolas, monospace; font-size: 13.5px; color: #34D399; background: rgba(16,185,129,0.14); border: 1px solid rgba(52,211,153,0.35); padding: 5px 14px; border-radius: 999px; }}
-  .user-msg {{ background: rgba(37,99,235,0.22); border: 1px solid rgba(96,165,250,0.35); color: #DBEAFE; padding: 14px 20px; border-radius: 12px; font-size: 15.5px; font-family: ui-monospace, Consolas, monospace; }}
+  .pill {{ font-family: ui-monospace, Consolas, monospace; font-size: 13.5px; color: #34D399; background: rgba(16,185,129,0.14); border: 1px solid rgba(52,211,153,0.35); padding: 5px 14px; border-radius: 999px; direction: ltr; }}
+  .user-msg {{ background: rgba(37,99,235,0.22); border: 1px solid rgba(96,165,250,0.35); color: #DBEAFE; padding: 14px 20px; border-radius: 12px; font-size: 15px; font-family: ui-monospace, Consolas, monospace; }}
   .agent-card {{ background: #1E293B; border: 1px solid rgba(148,163,184,0.2); border-radius: 18px; padding: 24px 28px; display: flex; flex-direction: column; gap: 16px; }}
   .step {{ display: flex; align-items: center; gap: 16px; background: rgba(15,23,42,0.55); border: 1px solid rgba(148,163,184,0.14); padding: 16px 20px; border-radius: 12px; }}
   .step-ico {{ width: 30px; height: 30px; border-radius: 50%; background: #10B981; color: #052E16; font-weight: 900; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }}
   .tool {{ font-size: 16px; font-weight: 700; color: #38BDF8; }}
   .desc {{ font-size: 14.5px; color: #CBD5E1; margin-top: 3px; }}
-  .done {{ font-size: 16.5px; font-weight: 700; color: #A7F3D0; padding-top: 6px; }}
+  .done {{ font-size: 16px; font-weight: 700; color: #A7F3D0; padding-top: 6px; }}
 </style></head><body>
   <div class="hdr"><h1>{m["brand"]}</h1><span class="pill">Production · v2.4.0</span></div>
   <div class="user-msg">{m["prompt"]}</div>
@@ -249,6 +291,8 @@ def capture_locale(lang_code: str):
     if lang_code not in DEMO_LOCALES:
         raise SystemExit(f"Unsupported demo locale: {lang_code}")
     cfg = DEMO_LOCALES[lang_code]
+    d = cfg.get("dir", "ltr")
+    is_rtl = (d == "rtl")
     out_dir = OUT_BASE / lang_code
     if out_dir.exists():
         shutil.rmtree(out_dir)
@@ -278,12 +322,23 @@ def capture_locale(lang_code: str):
             except Exception:
                 browser = p.chromium.launch(headless=True, channel="chrome")
 
-            # Generate 3 crisp realistic software tutorial UI PNGs with unmistakable demo watermarks
             wm = cfg["watermark"]
             mock_page = browser.new_page(device_scale_factor=2)
-            png1 = render_html_png(mock_page, build_mock_dashboard_html(cfg["slides"][0]["mock"], wm))
-            png2 = render_html_png(mock_page, build_mock_compare_html(cfg["slides"][1]["mock"], wm))
-            png3 = render_html_png(mock_page, build_mock_logs_html(cfg["slides"][2]["mock"], wm))
+            png1, r1 = render_html_and_rects(
+                mock_page,
+                build_mock_dashboard_html(cfg["slides"][0]["mock"], wm, lang_code, d),
+                [".btn-cta", ".api-v"],
+            )
+            png2, r2 = render_html_and_rects(
+                mock_page,
+                build_mock_compare_html(cfg["slides"][1]["mock"], wm, lang_code, d),
+                [".card-first"],
+            )
+            png3, r3 = render_html_and_rects(
+                mock_page,
+                build_mock_logs_html(cfg["slides"][2]["mock"], wm, lang_code, d),
+                [".agent-card"],
+            )
             mock_page.close()
 
             item1 = api_post("/api/items/upload", {"name": cfg["slides"][0]["title"] + ".png", "base64": to_data_url(png1)})["addedItem"]
@@ -294,13 +349,22 @@ def capture_locale(lang_code: str):
             c2 = api_post("/api/assets/upload", {"prefix": "cell", "base64": to_data_url(png2)})["asset"]
             c3 = api_post("/api/assets/upload", {"prefix": "cell", "base64": to_data_url(png3)})["asset"]
 
-            # Slide 1: ONLY 4 ultra-clean, zero-clutter tutorial annotations!
-            # (1 curved callout + 2 step badges + 1 mosaic API key redaction)
+            # Slide 1 annotations placed dynamically from live measured CTA & API key bounds!
+            cta = r1[".btn-cta"]
+            apiv = r1[".api-v"]
             s1 = cfg["slides"][0]
             doc1 = item1["doc"]
             doc1["canvas"]["frame"] = "browser"
             doc1["canvas"]["padding"] = 30
             doc1["canvas"]["title"] = s1["browser_title"]
+
+            cta_cx = cta["x"] + cta["w"] / 2
+            lbl_x = 460 if not is_rtl else 430
+            from_x = 680 if not is_rtl else 520
+            ctrl_x = (from_x + cta_cx) / 2 + (80 if not is_rtl else -80)
+            b1_x = cta["x"] + cta["w"] - 4 if not is_rtl else cta["x"] + 4
+            b2_x = apiv["x"] - 30 if not is_rtl else apiv["x"] + apiv["w"] + 30
+
             doc1["annotations"] = [
                 {
                     "id": "ann-callout-cta",
@@ -309,20 +373,20 @@ def capture_locale(lang_code: str):
                     "strokeWidth": 3.4,
                     "roughness": 1.3,
                     "seed": 412,
-                    "targetBox": {"x": 1034, "y": 24, "w": 134, "h": 48},
+                    "targetBox": {"x": cta["x"] - 4, "y": cta["y"] - 4, "w": cta["w"] + 8, "h": cta["h"] + 8},
                     "highlight": "round-rect",
                     "arrow": {
                         "style": "curved",
-                        "from": {"x": 790, "y": 325},
-                        "to": {"x": 1072, "y": 78},
-                        "control": {"x": 985, "y": 255},
+                        "from": {"x": from_x, "y": 325},
+                        "to": {"x": cta_cx, "y": cta["y"] + cta["h"] + 6},
+                        "control": {"x": ctrl_x, "y": 245},
                         "head": "sketch-filled",
                     },
                     "label": {
                         "text": s1["callout"],
-                        "x": 510,
+                        "x": lbl_x,
                         "y": 295,
-                        "fontSize": 26,
+                        "fontSize": 25,
                         "fontFamily": "marker",
                         "style": "sticky-paper",
                         "align": "center",
@@ -333,7 +397,7 @@ def capture_locale(lang_code: str):
                     "type": "badge",
                     "color": "#C93B2B",
                     "number": 1,
-                    "center": {"x": 1164, "y": 24},
+                    "center": {"x": b1_x, "y": cta["y"] - 4},
                     "radius": 21,
                     "seed": 71,
                 },
@@ -342,7 +406,7 @@ def capture_locale(lang_code: str):
                     "type": "badge",
                     "color": "#1F7A4D",
                     "number": 2,
-                    "center": {"x": 784, "y": 644},
+                    "center": {"x": b2_x, "y": apiv["y"] + apiv["h"] / 2},
                     "radius": 21,
                     "seed": 73,
                 },
@@ -352,17 +416,23 @@ def capture_locale(lang_code: str):
                     "redactStyle": "mosaic",
                     "color": "#1E1B18",
                     "seed": 901,
-                    "rect": {"x": 814, "y": 634, "w": 302, "h": 34},
+                    "rect": {"x": apiv["x"] - 2, "y": apiv["y"] - 2, "w": apiv["w"] + 4, "h": apiv["h"] + 4},
                 },
             ]
             api_post("/api/items/update-doc", {"itemId": item1["id"], "doc": doc1})
 
-            # Slide 2: Clean callout on recommended card
+            # Slide 2 annotations placed dynamically from .card-first
+            cfirst = r2[".card-first"]
             s2 = cfg["slides"][1]
             doc2 = item2["doc"]
             doc2["canvas"]["frame"] = "browser"
             doc2["canvas"]["padding"] = 28
             doc2["canvas"]["title"] = s2["browser_title"]
+            s2_lbl_x = 460 if not is_rtl else 360
+            s2_from_x = 490 if not is_rtl else 650
+            s2_to_x = cfirst["x"] + cfirst["w"] - 14 if not is_rtl else cfirst["x"] + 14
+            s2_b_x = cfirst["x"] + 12 if not is_rtl else cfirst["x"] + cfirst["w"] - 12
+
             doc2["annotations"] = [
                 {
                     "id": "ann2-callout",
@@ -371,20 +441,20 @@ def capture_locale(lang_code: str):
                     "strokeWidth": 3.4,
                     "roughness": 1.3,
                     "seed": 612,
-                    "targetBox": {"x": 52, "y": 182, "w": 352, "h": 484},
+                    "targetBox": {"x": cfirst["x"], "y": cfirst["y"], "w": cfirst["w"], "h": cfirst["h"]},
                     "highlight": "round-rect",
                     "arrow": {
                         "style": "curved",
-                        "from": {"x": 530, "y": 115},
-                        "to": {"x": 388, "y": 212},
-                        "control": {"x": 455, "y": 140},
+                        "from": {"x": s2_from_x, "y": 115},
+                        "to": {"x": s2_to_x, "y": cfirst["y"] + 28},
+                        "control": {"x": (s2_from_x + s2_to_x) / 2, "y": 140},
                         "head": "sketch-filled",
                     },
                     "label": {
                         "text": s2["callout"],
-                        "x": 520,
+                        "x": s2_lbl_x,
                         "y": 76,
-                        "fontSize": 26,
+                        "fontSize": 25,
                         "fontFamily": "marker",
                         "style": "sticky-paper",
                         "align": "center",
@@ -395,14 +465,15 @@ def capture_locale(lang_code: str):
                     "type": "badge",
                     "color": "#C93B2B",
                     "number": 2,
-                    "center": {"x": 64, "y": 192},
+                    "center": {"x": s2_b_x, "y": cfirst["y"] + 10},
                     "radius": 22,
                     "seed": 74,
                 },
             ]
             api_post("/api/items/update-doc", {"itemId": item2["id"], "doc": doc2})
 
-            # Slide 3: Clean callout on 3 green check rows
+            # Slide 3 annotations placed dynamically from .agent-card
+            ac = r3[".agent-card"]
             s3 = cfg["slides"][2]
             doc3 = item3["doc"]
             doc3["canvas"]["frame"] = "browser"
@@ -416,20 +487,20 @@ def capture_locale(lang_code: str):
                     "strokeWidth": 3.4,
                     "roughness": 1.3,
                     "seed": 812,
-                    "targetBox": {"x": 74, "y": 244, "w": 1052, "h": 384},
+                    "targetBox": {"x": ac["x"], "y": ac["y"], "w": ac["w"], "h": ac["h"]},
                     "highlight": "round-rect",
                     "arrow": {
                         "style": "curved",
-                        "from": {"x": 620, "y": 176},
-                        "to": {"x": 620, "y": 244},
-                        "control": {"x": 600, "y": 210},
+                        "from": {"x": 600, "y": 176},
+                        "to": {"x": 600, "y": ac["y"]},
+                        "control": {"x": 580, "y": (176 + ac["y"]) / 2},
                         "head": "sketch-filled",
                     },
                     "label": {
                         "text": s3["callout"],
-                        "x": 410,
+                        "x": 390,
                         "y": 114,
-                        "fontSize": 26,
+                        "fontSize": 25,
                         "fontFamily": "marker",
                         "style": "sticky-paper",
                         "align": "center",
@@ -438,7 +509,7 @@ def capture_locale(lang_code: str):
             ]
             api_post("/api/items/update-doc", {"itemId": item3["id"], "doc": doc3})
 
-            # Place 3 tutorial slides cleanly inside Section (NO cluttered bottom table yet for Shot 2!)
+            # Place 3 tutorial slides cleanly inside Section
             api_post(
                 "/api/board/batch",
                 {
@@ -465,40 +536,30 @@ def capture_locale(lang_code: str):
             page = context.new_page()
             page.goto(BASE, wait_until="domcontentloaded")
             page.wait_for_function(f"() => window.I18N && document.documentElement.lang === '{lang_code}'")
-            page.wait_for_timeout(850)
+            page.wait_for_timeout(800)
 
-            # Shot 2: Clean 3-Step AI Tutorial Storyboard on Infinite Board (big, readable, zero clutter!)
+            # Shot 2: Clean 3-Step AI Tutorial Storyboard
             page.keyboard.press("0")
-            page.wait_for_timeout(450)
-            page.screenshot(path=str(out_dir / "02-ai-board.png"))
-            print("Saved", out_dir / "02-ai-board.png")
+            page.wait_for_timeout(420)
+            save_webp(page.screenshot(type="png"), out_dir / "02-ai-board.webp")
 
-            # Shot 1 (Hero): Clean Single-Image Focus Editor with Callout SELECTED so the green bend handle shows live vector editability!
+            # Shot 1 (Hero): Clean Single-Image Focus Editor
             page.click("#mode-focus")
-            page.wait_for_timeout(750)
-            # Click directly on the callout text box on overlay-canvas to select it (showing green curve handle + right inspector!)
-            box = page.locator("#overlay-canvas").bounding_box()
-            if box:
-                # Callout label center in doc space is around (x=680, y=355) inside total canvas (~1260x820)
-                cx = box["x"] + box["width"] * 0.52
-                cy = box["y"] + box["height"] * 0.44
-                page.mouse.click(cx, cy)
-                page.wait_for_timeout(300)
-            page.screenshot(path=str(out_dir / "01-hero-focus.png"))
-            print("Saved", out_dir / "01-hero-focus.png")
+            page.wait_for_timeout(700)
+            save_webp(page.screenshot(type="png"), out_dir / "01-hero-focus.webp")
 
-            # Shot 4: Clean F5 Fullscreen PPT Presentation (NO bottom thumbnail strip obstructing content, crisp red laser dot!)
+            # Shot 4: Clean F5 Fullscreen PPT Presentation with laser pointer near CTA
             page.click("#btn-ppt-play")
-            page.wait_for_timeout(550)
+            page.wait_for_timeout(500)
             page.click("#ppt-btn-laser")
-            page.mouse.move(1055, 195)
-            page.wait_for_timeout(250)
-            page.screenshot(path=str(out_dir / "04-ppt-present.png"))
-            print("Saved", out_dir / "04-ppt-present.png")
+            laser_x = 1040 if not is_rtl else 400
+            page.mouse.move(laser_x, 195)
+            page.wait_for_timeout(240)
+            save_webp(page.screenshot(type="png"), out_dir / "04-ppt-present.webp")
             page.keyboard.press("Escape")
             page.wait_for_timeout(200)
 
-            # Now add the real Tutorial Step Audit Table cleanly below & shoot Shot 3 close-up!
+            # Add Tutorial Step Audit Table & capture Shot 3 close-up
             tbl_cfg = cfg["table"]
             cols = [
                 {"id": "c1", "name": tbl_cfg["columns"][0], "width": 220},
@@ -541,11 +602,10 @@ def capture_locale(lang_code: str):
                 },
             )
             page.click("#mode-board")
-            page.wait_for_timeout(300)
+            page.wait_for_timeout(250)
             page.reload(wait_until="domcontentloaded")
             page.wait_for_function(f"() => window.I18N && document.documentElement.lang === '{lang_code}'")
-            page.wait_for_timeout(750)
-            # Zoom in and pan straight onto the Tutorial Audit Table so it fills the frame crisply
+            page.wait_for_timeout(700)
             page.click("#btn-zoom-in")
             page.click("#btn-zoom-in")
             page.wait_for_timeout(150)
@@ -555,27 +615,27 @@ def capture_locale(lang_code: str):
             page.mouse.move(720, 215, steps=12)
             page.mouse.up()
             page.keyboard.up("Space")
-            page.wait_for_timeout(300)
-            page.screenshot(path=str(out_dir / "03-table-review.png"))
-            print("Saved", out_dir / "03-table-review.png")
+            page.wait_for_timeout(280)
+            save_webp(page.screenshot(type="png"), out_dir / "03-table-review.webp")
 
             # Shot 5: Compact Desktop Floating Orb close-up
             orb_page = context.new_page()
             orb_page.set_viewport_size({"width": 360, "height": 100})
             orb_page.goto(f"{BASE}/orb.html", wait_until="domcontentloaded")
             orb_page.wait_for_function(f"() => window.I18N && document.documentElement.lang === '{lang_code}'")
-            orb_page.wait_for_timeout(350)
+            orb_page.wait_for_timeout(320)
             orb_page.evaluate(
                 """() => {
                   document.documentElement.style.background = '#F6F3EC';
                   document.body.style.background = 'radial-gradient(#D8D1C4 1.1px, transparent 1.1px) 0 0 / 16px 16px, #F6F3EC';
                 }"""
             )
-            orb_page.wait_for_timeout(120)
-            orb_page.screenshot(path=str(out_dir / "05-orb-bar.png"))
-            print("Saved", out_dir / "05-orb-bar.png")
+            orb_page.wait_for_timeout(100)
+            save_webp(orb_page.screenshot(type="png"), out_dir / "05-orb-bar.webp", quality=90)
 
             browser.close()
+            sizes = {f.name: round(f.stat().st_size / 1024, 1) for f in sorted(out_dir.glob("*.webp"))}
+            print(f"[{lang_code}] Saved 5 WebP screenshots (KB):", sizes)
     finally:
         proc.terminate()
         try:
@@ -588,5 +648,10 @@ def capture_locale(lang_code: str):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--lang", default="zh-CN")
+    parser.add_argument("--all", action="store_true")
     args = parser.parse_args()
-    capture_locale(args.lang)
+    if args.all:
+        for code in DEMO_LOCALES:
+            capture_locale(code)
+    else:
+        capture_locale(args.lang)

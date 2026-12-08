@@ -6,7 +6,7 @@
 
 你可以让 AI 通过内置 MCP 自动完成抓图与手绘标注初稿，实时推送到画布，再由人工审核、拖动微调和批量导出；也可以全程手动截屏、标注和演示。
 
-![单图手绘标注与微调界面](docs/screenshots/zh-CN/01-hero-focus.png)
+![单图手绘标注与微调界面](docs/screenshots/zh-CN/01-hero-focus.webp)
 
 ---
 
@@ -18,7 +18,7 @@
 
 你在画布上通览全部步骤，拖动调整挡住文字的箭头、修改批注、补充敏感信息打码，确认无误后一键批量导出编号 PNG。
 
-![3 步软件教程分镜画布](docs/screenshots/zh-CN/02-ai-board.png)
+![3 步软件教程分镜画布](docs/screenshots/zh-CN/02-ai-board.webp)
 
 ### 2. 软件改版后直接翻修旧教程图（可逆 PNG）
 
@@ -30,11 +30,11 @@
 
 在无限画布上用表格统一管理每一步的界面截图、文字说明、文档链接和审核状态（支持导入 Markdown/CSV，也支持按列调用 AI 批量生图）。
 
-![教程步骤审核表格](docs/screenshots/zh-CN/03-table-review.png)
+![教程步骤审核表格](docs/screenshots/zh-CN/03-table-review.webp)
 
 支持多图用 PPT 模式轮播展示。
 
-![全屏演示与激光笔模式](docs/screenshots/zh-CN/04-ppt-present.png)
+![全屏演示与激光笔模式](docs/screenshots/zh-CN/04-ppt-present.webp)
 
 ---
 
@@ -83,7 +83,7 @@ go build -o handraw-mark.exe ./cmd/handraw-mark
 
 - **桌面悬浮球与全局快捷键**：支持拖图入库和单键调用
 
-<img src="docs/screenshots/zh-CN/05-orb-bar.png" alt="桌面悬浮球" width="320">
+<img src="docs/screenshots/zh-CN/05-orb-bar.webp" alt="桌面悬浮球" width="320">
 
 | 快捷键 | 功能 |
 | :--- | :--- |
