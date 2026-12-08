@@ -32,7 +32,7 @@
 
 ![教程步骤审核表格](docs/screenshots/zh-CN/03-table-review.png)
 
-左侧拖拽调好页序后，按 `F5` 直接进入全屏暗色演示模式，支持激光笔（`L`）和黑屏暂停（`B`），不用再把截图粘贴到 PPT 里。
+支持多图用 PPT 模式轮播展示。
 
 ![全屏演示与激光笔模式](docs/screenshots/zh-CN/04-ppt-present.png)
 
