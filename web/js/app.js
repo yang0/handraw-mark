@@ -2322,9 +2322,9 @@
   function getAIConfig() {
     const c = workspace.aiConfig || {};
     return {
-      baseUrl: c.baseUrl || 'http://127.0.0.1:3425/v1',
-      apiKey: c.apiKey !== undefined ? c.apiKey : 'magpie',
-      model: c.model || 'gpt-image-2.6',
+      baseUrl: c.baseUrl || 'https://api.openai.com/v1',
+      apiKey: c.apiKey !== undefined ? c.apiKey : '',
+      model: c.model || 'gpt-image-1',
       defaultSize: c.defaultSize || '1024x1024',
       styleSuffix: c.styleSuffix || '',
       timeoutSec: c.timeoutSec || 120,
@@ -3295,9 +3295,9 @@
       ch.onclick = () => { $('ai-cfg-model').value = ch.dataset.m || ''; };
     });
     $('ai-cfg-reset').onclick = () => {
-      $('ai-cfg-url').value = 'http://127.0.0.1:3425/v1';
-      $('ai-cfg-key').value = 'magpie';
-      $('ai-cfg-model').value = 'gpt-image-2.6';
+      $('ai-cfg-url').value = 'https://api.openai.com/v1';
+      $('ai-cfg-key').value = '';
+      $('ai-cfg-model').value = 'gpt-image-1';
       $('ai-cfg-size').value = '1024x1024';
       $('ai-cfg-timeout').value = '120';
       $('ai-cfg-suffix').value = '';

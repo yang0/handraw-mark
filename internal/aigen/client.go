@@ -15,9 +15,9 @@ import (
 )
 
 const (
-	DefaultBaseURL = "http://127.0.0.1:3425/v1"
-	DefaultAPIKey  = "magpie"
-	DefaultModel   = "gpt-image-2.6"
+	DefaultBaseURL = "https://api.openai.com/v1"
+	DefaultAPIKey  = ""
+	DefaultModel   = "gpt-image-1"
 	DefaultSize    = "1024x1024"
 )
 

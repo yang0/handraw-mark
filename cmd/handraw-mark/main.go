@@ -109,7 +109,7 @@ func printUsage() {
   handraw-mark project <list|new|use|add|delete-item|export> [...]  管理标注项目与批量导出
   handraw-mark note add --title ... --text ...                      向当前项目画布添加 Note 贴纸并实时同步
   handraw-mark table add --title ...                                向当前项目画布添加富媒体表格并实时同步
-  handraw-mark ai-image --prompt ...                                调用本地 gpt-image-2.6 生成配图并加入画布
+  handraw-mark ai-image --prompt ...                                调用 OpenAI 兼容生图接口生成配图并加入画布
   handraw-mark discover <应用名或URL>                               自动发现本地客户端/窗口/URL
   handraw-mark capture / render / shoot / inspect                   抓图、多步连拍、手绘标注与可逆 PNG 检查
 `, Version)

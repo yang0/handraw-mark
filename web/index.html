@@ -880,7 +880,6 @@
       <div class="field">
         <label>快速预设（OpenAI 兼容 <code>/v1/images/generations</code> 协议）</label>
         <div class="chip-list" id="ai-cfg-presets">
-          <button class="chip" data-url="http://127.0.0.1:3425/v1" data-key="magpie" data-model="gpt-image-2.6">本地 Magpie · gpt-image-2.6</button>
           <button class="chip" data-url="https://api.openai.com/v1" data-key="" data-model="gpt-image-1">OpenAI 官方 · gpt-image-1</button>
           <button class="chip" data-url="http://127.0.0.1:3000/v1" data-key="" data-model="dall-e-3">本地中转 · dall-e-3</button>
         </div>
@@ -888,25 +887,24 @@
 
       <div class="field">
         <label for="ai-cfg-url">接口地址 (Base URL)</label>
-        <input id="ai-cfg-url" class="input" placeholder="http://127.0.0.1:3425/v1">
+        <input id="ai-cfg-url" class="input" placeholder="https://api.openai.com/v1">
       </div>
 
       <div class="field-row" style="gap:12px;">
         <div class="field" style="flex:1.2;">
           <label for="ai-cfg-key">API Key</label>
           <div style="display:flex;gap:6px;">
-            <input id="ai-cfg-key" class="input" type="password" placeholder="sk-... 或 magpie" style="flex:1;">
+            <input id="ai-cfg-key" class="input" type="password" placeholder="sk-..." style="flex:1;">
             <button class="btn btn-outline" id="ai-cfg-toggle-key" type="button" style="white-space:nowrap;">显示</button>
           </div>
         </div>
         <div class="field" style="flex:1;">
           <label for="ai-cfg-model">模型名称 (Model)</label>
-          <input id="ai-cfg-model" class="input" placeholder="gpt-image-2.6">
+          <input id="ai-cfg-model" class="input" placeholder="gpt-image-1">
         </div>
       </div>
 
       <div class="chip-list" id="ai-cfg-model-chips">
-        <button class="chip" data-m="gpt-image-2.6">gpt-image-2.6</button>
         <button class="chip" data-m="gpt-image-1">gpt-image-1</button>
         <button class="chip" data-m="dall-e-3">dall-e-3</button>
         <button class="chip" data-m="flux-pro">flux-pro</button>
@@ -1023,7 +1021,7 @@
       <div class="modal-head">
         <div style="display:flex;align-items:center;gap:10px;min-width:0;">
           <h3 id="bg-modal-title" style="white-space:nowrap;">表格多单元拼接 · 批量 AI 生图</h3>
-          <span class="bg-endpoint-pill" id="bg-endpoint-pill">gpt-image-2.6</span>
+          <span class="bg-endpoint-pill" id="bg-endpoint-pill">gpt-image-1</span>
           <button class="btn btn-outline" id="bg-open-ai-cfg" type="button" style="padding:4px 9px;font-size:12px;">接口设置</button>
         </div>
         <div class="bar-group">

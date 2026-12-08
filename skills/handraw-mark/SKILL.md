@@ -10,7 +10,7 @@ description: 手绘图注（handraw-mark）智能截图标注与项目画布 Ski
 ## 二进制位置
 
 1. PATH 中的 `handraw-mark`（或 `handraw-mark.exe`）
-2. `E:\projectHome\handraw-mark\handraw-mark.exe`
+2. 本地解压目录中的 `handraw-mark.exe`
 
 ---
 
@@ -21,7 +21,7 @@ description: 手绘图注（handraw-mark）智能截图标注与项目画布 Ski
 {
   "mcpServers": {
     "handraw-mark": {
-      "command": "E:\\projectHome\\handraw-mark\\handraw-mark.exe",
+      "command": "C:\\path\\to\\handraw-mark.exe",
       "args": ["mcp"]
     }
   }
@@ -30,7 +30,7 @@ description: 手绘图注（handraw-mark）智能截图标注与项目画布 Ski
 已暴露 **15 个标准 MCP 工具**：
 - 项目管理：`list_projects`、`create_project`、`switch_project`、`get_project`、`delete_item`、`export_project`（一键批量高清导出项目全部画板）
 - 发现与抓图：`discover_target`、`list_windows`、`capture_and_annotate`（支持多步 `steps`、`box:`/`css:`、方向提示、打码与原地更新）、`capture_sequence`（单会话多步交互连拍整套教学分镜）
-- 标注与编辑：`annotate_item`（原地更新已有画板标注，避免重复卡片）、`crop_item`、`add_note`、`add_table`、`generate_image`（对接本地 `http://127.0.0.1:3425/v1` `gpt-image-2.6`）
+- 标注与编辑：`annotate_item`（原地更新已有画板标注，避免重复卡片）、`crop_item`、`add_note`、`add_table`、`generate_image`（对接 OpenAI 兼容图像生成接口）
 
 ---
 

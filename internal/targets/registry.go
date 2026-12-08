@@ -59,7 +59,6 @@ func BuiltinTargets() []Target {
 			WindowTitle: "手绘风",
 			ProcessName: "handraw.exe",
 			ExePaths: []string{
-				`E:\projectHome\handraw-client\handraw.exe`,
 				`C:\Program Files\Handraw\handraw.exe`,
 			},
 			LaunchWebCmd: []string{"{exe}", "web", "--no-open", "--port", "0"},

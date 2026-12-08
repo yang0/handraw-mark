@@ -242,9 +242,11 @@ for code, meta, data in PACKS:
     dst.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"Wrote {dst.name}: {len(payload['phrases'])} phrases, {len(payload['patterns'])} patterns")
 
-# Audit en-US against extracted HTML texts and HTML attrs
-ext_path = Path(r"C:\Users\yang0\.gemini\antigravity\brain\ea70482e-fd8b-4bed-9ac1-d5612ea7aa79\scratch\extracted_strings.json")
-if ext_path.exists():
+# Optional audit when AUDIT_STRINGS_JSON env var points to an extracted-strings JSON file
+import os
+ext_env = os.environ.get("AUDIT_STRINGS_JSON", "").strip()
+ext_path = Path(ext_env) if ext_env else None
+if ext_path and ext_path.exists():
     ext = json.loads(ext_path.read_text(encoding="utf-8"))
     en_phrases = EN_US["phrases"]
     en_pats = [re.compile(p["re"]) for p in EN_US["patterns"]]
