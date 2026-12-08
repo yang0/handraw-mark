@@ -4,11 +4,12 @@ DEMO_LOCALES = {
     "zh-CN": {
         "lang_code": "zh-CN",
         "project_name": "软件教程示例",
+        "watermark": "示例软件截图 · 标注演示",
         "section_title": "新手入门教程 · 3 步分镜（AI 自动初稿）",
         "slides": [
             {
                 "title": "01 配置参数并一键发布",
-                "browser_title": "app.example.com / 工作流发布台",
+                "browser_title": "示例软件截图 · demo.example.com / 工作流发布台",
                 "callout": "第 1 步：点这里一键发布",
                 "mock": {
                     "brand": "CloudFlow",
@@ -30,7 +31,7 @@ DEMO_LOCALES = {
             },
             {
                 "title": "02 选择发布模式与环境",
-                "browser_title": "app.example.com / 环境选择",
+                "browser_title": "示例软件截图 · demo.example.com / 环境选择",
                 "callout": "第 2 步：勾选灰度发布",
                 "mock": {
                     "brand": "CloudFlow",
@@ -45,7 +46,7 @@ DEMO_LOCALES = {
             },
             {
                 "title": "03 查看执行日志与结果",
-                "browser_title": "app.example.com / 发布日志",
+                "browser_title": "示例软件截图 · demo.example.com / 发布日志",
                 "callout": "第 3 步：确认 3 项检查全部通过",
                 "mock": {
                     "brand": "CloudFlow · 发布日志",

@@ -62,7 +62,25 @@ def render_html_png(page, html: str, width: int = 1200, height: int = 720) -> by
     return page.screenshot(type="png")
 
 
-def build_mock_dashboard_html(m: dict) -> str:
+def watermark_overlay_html(text: str, dark: bool = False) -> str:
+    color = "rgba(255, 255, 255, 0.18)" if dark else "rgba(15, 23, 42, 0.14)"
+    stroke = "rgba(255, 255, 255, 0.28)" if dark else "rgba(15, 23, 42, 0.20)"
+    return f"""
+    <div style="
+      position: fixed; inset: 0; pointer-events: none; z-index: 9999; overflow: hidden;
+      display: flex; align-items: center; justify-content: center;
+    ">
+      <span style="
+        transform: rotate(-16deg) translateY(56px);
+        font-size: 56px; font-weight: 900; letter-spacing: 0.14em;
+        color: {color}; border: 3px dashed {stroke};
+        padding: 12px 32px; border-radius: 16px; white-space: nowrap;
+      ">{text}</span>
+    </div>
+    """
+
+
+def build_mock_dashboard_html(m: dict, watermark: str) -> str:
     nav_html = "".join(
         f'<div class="nav-item {"active" if i == 0 else ""}">'
         f'<span class="dot"></span><span>{label}</span></div>'
@@ -147,10 +165,11 @@ def build_mock_dashboard_html(m: dict) -> str:
       </div>
     </div>
   </main>
+  {watermark_overlay_html(watermark, dark=False)}
 </body></html>"""
 
 
-def build_mock_compare_html(m: dict) -> str:
+def build_mock_compare_html(m: dict, watermark: str) -> str:
     colors = [("#DCFCE7", "#15803D", "#22C55E"), ("#DBEAFE", "#1D4ED8", "#3B82F6"), ("#F3E8FF", "#6D28D9", "#8B5CF6")]
     cards_html = ""
     for i, (title, desc, pill) in enumerate(m["cards"]):
@@ -188,10 +207,11 @@ def build_mock_compare_html(m: dict) -> str:
     <span class="brand">{m["brand"]}</span>
   </div>
   <div class="grid">{cards_html}</div>
+  {watermark_overlay_html(watermark, dark=False)}
 </body></html>"""
 
 
-def build_mock_logs_html(m: dict) -> str:
+def build_mock_logs_html(m: dict, watermark: str) -> str:
     steps_html = "".join(
         f'''<div class="step">
           <div class="step-ico">✓</div>
@@ -217,6 +237,7 @@ def build_mock_logs_html(m: dict) -> str:
   <div class="hdr"><h1>{m["brand"]}</h1><span class="pill">Production · v2.4.0</span></div>
   <div class="user-msg">{m["prompt"]}</div>
   <div class="agent-card">{steps_html}<div class="done">✓ {m["done"]}</div></div>
+  {watermark_overlay_html(watermark, dark=True)}
 </body></html>"""
 
 
@@ -257,11 +278,12 @@ def capture_locale(lang_code: str):
             except Exception:
                 browser = p.chromium.launch(headless=True, channel="chrome")
 
-            # Generate 3 crisp realistic software tutorial UI PNGs
+            # Generate 3 crisp realistic software tutorial UI PNGs with unmistakable demo watermarks
+            wm = cfg["watermark"]
             mock_page = browser.new_page(device_scale_factor=2)
-            png1 = render_html_png(mock_page, build_mock_dashboard_html(cfg["slides"][0]["mock"]))
-            png2 = render_html_png(mock_page, build_mock_compare_html(cfg["slides"][1]["mock"]))
-            png3 = render_html_png(mock_page, build_mock_logs_html(cfg["slides"][2]["mock"]))
+            png1 = render_html_png(mock_page, build_mock_dashboard_html(cfg["slides"][0]["mock"], wm))
+            png2 = render_html_png(mock_page, build_mock_compare_html(cfg["slides"][1]["mock"], wm))
+            png3 = render_html_png(mock_page, build_mock_logs_html(cfg["slides"][2]["mock"], wm))
             mock_page.close()
 
             item1 = api_post("/api/items/upload", {"name": cfg["slides"][0]["title"] + ".png", "base64": to_data_url(png1)})["addedItem"]
