@@ -124,6 +124,7 @@ func runGUI(args []string, orbOnly bool) {
 		log.Fatalf("初始化项目空间失败：%v", err)
 	}
 	srv := server.New(web.FS, mgr)
+	srv.StartUpdater(ctx, Version)
 	if len(args) > 0 && strings.TrimSpace(args[0]) != "" {
 		if err := srv.OpenPath(args[0]); err != nil {
 			log.Fatalf("打开路径失败：%v", err)
@@ -154,7 +155,8 @@ func runWeb(args []string) {
 		log.Fatalf("初始化项目空间失败：%v", err)
 	}
 	srv := server.New(web.FS, mgr)
-	srv.SetHost(&webHost{})
+	srv.SetHost(&webHost{cancel: cancel})
+	srv.StartUpdater(ctx, Version)
 	if fs.NArg() > 0 {
 		if err := srv.OpenPath(fs.Arg(0)); err != nil {
 			log.Fatalf("加载路径失败：%v", err)
@@ -173,7 +175,9 @@ func runWeb(args []string) {
 	<-ctx.Done()
 }
 
-type webHost struct{}
+type webHost struct {
+	cancel context.CancelFunc
+}
 
 func (webHost) OpenFileDialog() (string, error)            { return "", errors.New("use browser upload") }
 func (webHost) OpenProjectFileDialog() (string, error)     { return "", errors.New("use desktop app or CLI") }
@@ -198,6 +202,11 @@ func (webHost) StartOrbDrag()                              {}
 func (webHost) ShowOrbMenu()                               {}
 func (webHost) IsOrbVisible() bool                         { return false }
 func (webHost) ApplyHotkeys(project.HotkeyConfig) []string { return nil }
+func (w webHost) Quit() {
+	if w.cancel != nil {
+		w.cancel()
+	}
+}
 
 func runProject(args []string) {
 	mgr, err := project.NewManager("")

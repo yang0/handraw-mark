@@ -659,7 +659,20 @@
     "+ 自动新建「AI 成图」列": "+ Auto-create \"AI Image\" column",
     "暂无贴纸，切换到「AI 批量生成 & 网格裁剪」马上生成一批！": "No stickers yet — switch to \"AI Batch Generate & Grid Slicer\" to make a pack!",
     "在此 Ctrl+V 粘贴表格行，例如：\n角色\t场景\t风格\n柴犬程序员\t咖啡馆写代码\t暖纸水彩手绘\n橘猫插画师\t阳光画室\t日系治愈绘本": "Paste rows here (Ctrl+V), e.g.:\nCharacter\tScene\tStyle\nShiba Coder\tSunny Cafe\tWarm Watercolor\nTabby Artist\tArt Studio\tCozy Storybook",
-    "切换语言": "Switch Language"
+    "切换语言": "Switch Language",
+    "发现新版本，点击更新": "Update available — click to update",
+    "发现新版本": "Update Available",
+    "当前版本": "Current Version",
+    "最新版本": "Latest Version",
+    "更新说明": "Release Notes",
+    "稍后提醒": "Later",
+    "前往 GitHub 查看": "View on GitHub",
+    "立即下载并更新": "Update & Restart",
+    "正在从 GitHub 下载更新…": "Downloading update from GitHub…",
+    "下载完成，正在替换并自动重启…": "Download complete — installing and restarting…",
+    "暂无详细更新说明。": "No release notes provided.",
+    "下载失败": "Download failed",
+    "启动更新失败": "Failed to start update"
   },
   "patterns": [
     {
@@ -897,6 +910,10 @@
     {
       "re": "^(\\d+) · (.+?)（拖拽调整顺序）$",
       "out": "$1 · $2 · Drag to reorder"
+    },
+    {
+      "re": "^发现新版本 (v?[\\w.\\-]+)，点击更新$",
+      "out": "Update $1 available — click to update"
     }
   ]
 }

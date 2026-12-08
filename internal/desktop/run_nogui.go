@@ -43,3 +43,4 @@ func (cliHost) StartOrbDrag()                              {}
 func (cliHost) ShowOrbMenu()                               {}
 func (cliHost) IsOrbVisible() bool                         { return false }
 func (cliHost) ApplyHotkeys(project.HotkeyConfig) []string { return nil }
+func (cliHost) Quit()                                      {}

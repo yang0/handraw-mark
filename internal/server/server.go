@@ -21,6 +21,7 @@ import (
 	"github.com/yang0/handraw-mark/internal/render"
 	"github.com/yang0/handraw-mark/internal/schema"
 	"github.com/yang0/handraw-mark/internal/targets"
+	"github.com/yang0/handraw-mark/internal/updater"
 )
 
 // ClipboardImage represents an image read from the OS clipboard ready to save into the active project.
@@ -52,6 +53,7 @@ type Host interface {
 	ShowOrbMenu()
 	IsOrbVisible() bool
 	ApplyHotkeys(hk project.HotkeyConfig) []string
+	Quit()
 }
 
 type nopHost struct{}
@@ -79,6 +81,7 @@ func (nopHost) StartOrbDrag()                              {}
 func (nopHost) ShowOrbMenu()                               {}
 func (nopHost) IsOrbVisible() bool                         { return false }
 func (nopHost) ApplyHotkeys(project.HotkeyConfig) []string { return nil }
+func (nopHost) Quit()                                      {}
 
 type SnipSession struct {
 	Mode    string               `json:"mode"` // region | window
@@ -95,6 +98,7 @@ type Server struct {
 	webFS        fs.FS
 	host         Host
 	projects     *project.Manager
+	updater      *updater.Updater
 	initialFocus string // optional item ID to focus immediately on launch
 
 	snip *SnipSession
@@ -137,6 +141,27 @@ func (s *Server) SetHost(h Host) {
 	if h != nil {
 		s.host = h
 	}
+}
+
+// StartUpdater initializes the GitHub Releases auto-updater and runs periodic background checks.
+func (s *Server) StartUpdater(ctx context.Context, version string) {
+	u := updater.New(version, func(st updater.Status) {
+		s.Emit("update_status", st)
+	})
+	s.mu.Lock()
+	s.updater = u
+	s.mu.Unlock()
+	u.StartBackground(ctx)
+}
+
+func (s *Server) updaterStatus() updater.Status {
+	s.mu.RLock()
+	u := s.updater
+	s.mu.RUnlock()
+	if u == nil {
+		return updater.Status{State: "idle"}
+	}
+	return u.Status()
 }
 
 func (s *Server) Handler() http.Handler { return s.mux }
@@ -324,6 +349,9 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("/api/snip/cancel", s.handleSnipCancel)
 
 	s.mux.HandleFunc("/api/host/action", s.handleHostAction)
+	s.mux.HandleFunc("/api/update/status", s.handleUpdateStatus)
+	s.mux.HandleFunc("/api/update/check", s.handleUpdateCheck)
+	s.mux.HandleFunc("/api/update/apply", s.handleUpdateApply)
 	s.registerExtendedRoutes()
 	s.mux.Handle("/", http.FileServer(http.FS(s.webFS)))
 }
@@ -394,7 +422,56 @@ func (s *Server) workspacePayload() map[string]any {
 		"uiState":             ui,
 		"language":            lang,
 		"defaultProjectsRoot": s.projects.RootDir(),
+		"update":              s.updaterStatus(),
 	}
+}
+
+func (s *Server) handleUpdateStatus(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, http.StatusOK, s.updaterStatus())
+}
+
+func (s *Server) handleUpdateCheck(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost && r.Method != http.MethodGet {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	s.mu.RLock()
+	u := s.updater
+	s.mu.RUnlock()
+	if u == nil {
+		writeJSON(w, http.StatusOK, updater.Status{State: "idle"})
+		return
+	}
+	st, _ := u.Check(r.Context())
+	writeJSON(w, http.StatusOK, st)
+}
+
+func (s *Server) handleUpdateApply(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	s.mu.RLock()
+	u := s.updater
+	host := s.host
+	s.mu.RUnlock()
+	if u == nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "updater unavailable"})
+		return
+	}
+	st := u.Status()
+	if !st.HasUpdate || st.DownloadURL == "" {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "no downloadable update available", "status": st})
+		return
+	}
+	go func() {
+		_ = u.DownloadAndApply(context.Background(), func() {
+			if host != nil {
+				host.Quit()
+			}
+		})
+	}()
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "status": u.Status()})
 }
 
 func (s *Server) handleWorkspace(w http.ResponseWriter, r *http.Request) {

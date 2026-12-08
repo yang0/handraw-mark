@@ -164,6 +164,15 @@ func (h *wailsHost) IsOrbVisible() bool {
 	return h.orbVisible.Load()
 }
 
+func (h *wailsHost) Quit() {
+	h.quitting.Store(true)
+	if h.app != nil {
+		application.InvokeAsync(func() {
+			h.app.Quit()
+		})
+	}
+}
+
 func (h *wailsHost) createOrbWindowLocked() {
 	if h.orbWin != nil {
 		return

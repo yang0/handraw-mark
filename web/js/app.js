@@ -3005,6 +3005,99 @@
       window.I18N.onChange(() => syncLanguageUI());
     }
 
+    // GitHub Auto-Update Icon & Modal
+    let latestUpdate = null;
+    const syncUpdateUI = (st) => {
+      if (!st) return;
+      latestUpdate = st;
+      const btn = $('btn-update');
+      if (btn) {
+        const show = Boolean(st.hasUpdate);
+        btn.style.display = show ? 'inline-flex' : 'none';
+        btn.classList.toggle('busy', st.state === 'downloading' || st.state === 'applying');
+        if (show) {
+          const ver = st.latestVersion ? `v${st.latestVersion}` : '';
+          const tip = ver ? `发现新版本 ${ver}，点击更新` : '发现新版本，点击更新';
+          btn.title = window.I18N ? window.I18N.tr(tip) : tip;
+        }
+      }
+      const curEl = $('upd-cur-ver');
+      const newEl = $('upd-new-ver');
+      if (curEl) curEl.textContent = st.currentVersion ? `v${st.currentVersion}` : 'v1.0.0';
+      if (newEl) newEl.textContent = st.latestVersion ? `v${st.latestVersion}` : '';
+
+      const notesEl = $('upd-notes');
+      if (notesEl) {
+        notesEl.textContent = (st.releaseNotes || '').trim() || (window.I18N ? window.I18N.tr('暂无详细更新说明。') : '暂无详细更新说明。');
+      }
+
+      const progWrap = $('upd-progress-wrap');
+      const progFill = $('upd-progress-fill');
+      const progStatus = $('upd-progress-status');
+      const progPct = $('upd-progress-pct');
+      const errEl = $('upd-err');
+      const applyBtn = $('upd-apply');
+
+      const busy = st.state === 'downloading' || st.state === 'applying';
+      if (progWrap) progWrap.style.display = busy ? 'block' : 'none';
+      if (progFill) progFill.style.width = `${Math.max(0, Math.min(100, st.progress || 0))}%`;
+      if (progPct) progPct.textContent = `${st.progress || 0}%`;
+      if (progStatus) {
+        progStatus.textContent = st.state === 'applying'
+          ? '下载完成，正在替换并自动重启…'
+          : '正在从 GitHub 下载更新…';
+      }
+      if (errEl) {
+        if (st.state === 'error' && st.error) {
+          errEl.style.display = 'block';
+          errEl.textContent = `${window.I18N ? window.I18N.tr('下载失败') : '下载失败'}: ${st.error}`;
+        } else {
+          errEl.style.display = 'none';
+          errEl.textContent = '';
+        }
+      }
+      if (applyBtn) {
+        applyBtn.disabled = busy;
+      }
+    };
+    window.__syncUpdateUI = syncUpdateUI;
+
+    const btnUpdate = $('btn-update');
+    if (btnUpdate) {
+      btnUpdate.onclick = () => {
+        if (latestUpdate) syncUpdateUI(latestUpdate);
+        $('update-modal').classList.add('open');
+      };
+    }
+    const closeUpdateModal = () => $('update-modal').classList.remove('open');
+    if ($('upd-close')) $('upd-close').onclick = closeUpdateModal;
+    if ($('upd-later')) $('upd-later').onclick = closeUpdateModal;
+    if ($('upd-open-gh')) {
+      $('upd-open-gh').onclick = () => {
+        const url = (latestUpdate && latestUpdate.releaseUrl) || 'https://github.com/yang0/handraw-mark/releases';
+        api('/api/open-url', { url }).catch(() => window.open(url, '_blank'));
+      };
+    }
+    if ($('upd-apply')) {
+      $('upd-apply').onclick = async () => {
+        if (!latestUpdate || !latestUpdate.hasUpdate) return;
+        if (!latestUpdate.canAutoApply || !latestUpdate.downloadUrl) {
+          const url = latestUpdate.releaseUrl || 'https://github.com/yang0/handraw-mark/releases';
+          api('/api/open-url', { url }).catch(() => window.open(url, '_blank'));
+          return;
+        }
+        try {
+          const res = await api('/api/update/apply', {});
+          if (res && res.status) syncUpdateUI(res.status);
+        } catch (err) {
+          showToast(err.message || '启动更新失败');
+        }
+      };
+    }
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeUpdateModal();
+    });
+
     // Dedicated New Project Modal (accessible directly from Topbar + Project Hub)
     const updateNewProjPreview = () => {
       const name = ($('np-name').value || '').trim() || (window.I18N ? window.I18N.tr('未命名项目') : '未命名项目');
@@ -4144,6 +4237,10 @@
             updateStatusBar();
             if (viewMode === 'focus' && editor) editor.render();
           }
+        } else if (msg.type === 'update_status' && msg.payload) {
+          if (typeof window.__syncUpdateUI === 'function') {
+            window.__syncUpdateUI(msg.payload);
+          }
         } else if (msg.type === 'orb_visibility' && msg.payload) {
           workspace.orbVisible = Boolean(msg.payload.visible);
           $('orb-dot').classList.toggle('on', workspace.orbVisible);
@@ -4342,6 +4439,9 @@
       if (window.I18N) {
         const initLang = data.language || (data.uiState && data.uiState.language) || 'en-US';
         await window.I18N.init(initLang);
+      }
+      if (data.update && typeof window.__syncUpdateUI === 'function') {
+        window.__syncUpdateUI(data.update);
       }
       uiRestoring = true;
       try {

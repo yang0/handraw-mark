@@ -154,7 +154,20 @@
     "恢复默认": "Standard",
     "保存并应用": "Speichern",
     "移动鼠标自动吸附窗口 · 单击截取窗口 · 拖拽框选区域 · Esc 取消": "Fenster anklicken · Ziehen für Bereich · Esc zum Abbrechen",
-    "切换语言": "Sprache wechseln"
+    "切换语言": "Sprache wechseln",
+    "发现新版本，点击更新": "Update verfügbar – zum Aktualisieren klicken",
+    "发现新版本": "Update verfügbar",
+    "当前版本": "Installierte Version",
+    "最新版本": "Neueste Version",
+    "更新说明": "Änderungen",
+    "稍后提醒": "Später",
+    "前往 GitHub 查看": "Auf GitHub ansehen",
+    "立即下载并更新": "Laden & neu starten",
+    "正在从 GitHub 下载更新…": "Update wird von GitHub geladen…",
+    "下载完成，正在替换并自动重启…": "Fertig – wird installiert und neu gestartet…",
+    "暂无详细更新说明。": "Keine Versionshinweise vorhanden.",
+    "下载失败": "Download fehlgeschlagen",
+    "启动更新失败": "Update konnte nicht gestartet werden"
   },
   "patterns": [
     {
@@ -200,6 +213,10 @@
     {
       "re": "^项目文件：(.+)$",
       "out": "Projekt: $1"
+    },
+    {
+      "re": "^发现新版本 (v?[\\w.\\-]+)，点击更新$",
+      "out": "Update $1 verfügbar – zum Aktualisieren klicken"
     }
   ]
 }
