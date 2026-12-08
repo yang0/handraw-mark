@@ -1,4 +1,11 @@
-"""Generate high-craft, per-language README showcase screenshots for Handraw Mark.
+"""Generate clean, focused, per-language README screenshots for Handraw Mark.
+
+Each screenshot tells ONE clear visual story at high legibility:
+  - 01-hero-focus.png   : Clean Single-Image Focus Editor (4 crisp annotations + selected arrow bend handle)
+  - 02-ai-board.png     : Infinite Board zoomed cleanly onto 3-step AI tutorial storyboard (no clutter)
+  - 03-table-review.png : Close-up of real Tutorial Step Audit Table (with thumbnails, links, status tags)
+  - 04-ppt-present.png  : Clean F5 Fullscreen PPT Presentation with glowing red laser pointer (no obstructing strip)
+  - 05-orb-bar.png      : Compact Desktop Floating Orb close-up
 
 Usage:
     python tools/genreadme/capture_screenshots.py --lang zh-CN
@@ -48,11 +55,6 @@ def api_post(path: str, payload: dict):
         return json.loads(resp.read().decode("utf-8"))
 
 
-def api_get(path: str):
-    with urllib.request.urlopen(f"{BASE}{path}", timeout=15) as resp:
-        return json.loads(resp.read().decode("utf-8"))
-
-
 def render_html_png(page, html: str, width: int = 1200, height: int = 720) -> bytes:
     page.set_viewport_size({"width": width, "height": height})
     page.set_content(html, wait_until="load")
@@ -77,36 +79,36 @@ def build_mock_dashboard_html(m: dict) -> str:
 <html><head><meta charset="utf-8"><style>
   * {{ box-sizing: border-box; margin: 0; padding: 0; font-family: "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif; }}
   body {{ width: 1200px; height: 720px; background: #F8FAFC; color: #0F172A; display: flex; overflow: hidden; }}
-  .side {{ width: 226px; background: #FFFFFF; border-right: 1px solid #E2E8F0; padding: 24px 16px; display: flex; flex-direction: column; gap: 22px; }}
-  .brand {{ display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 17px; color: #0F172A; padding: 0 8px; }}
-  .brand-ico {{ width: 32px; height: 32px; border-radius: 9px; background: linear-gradient(135deg, #2563EB, #7C3AED); display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 900; }}
+  .side {{ width: 224px; background: #FFFFFF; border-right: 1px solid #E2E8F0; padding: 26px 16px; display: flex; flex-direction: column; gap: 22px; }}
+  .brand {{ display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 18px; color: #0F172A; padding: 0 8px; }}
+  .brand-ico {{ width: 32px; height: 32px; border-radius: 9px; background: linear-gradient(135deg, #2563EB, #4F46E5); display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 900; }}
   .nav {{ display: flex; flex-direction: column; gap: 6px; }}
-  .nav-item {{ display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; font-size: 14px; color: #475569; font-weight: 500; }}
+  .nav-item {{ display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; font-size: 14.5px; color: #475569; font-weight: 500; }}
   .nav-item.active {{ background: #EFF6FF; color: #1D4ED8; font-weight: 700; }}
   .nav-item .dot {{ width: 8px; height: 8px; border-radius: 50%; background: currentColor; opacity: 0.6; }}
   .main {{ flex: 1; padding: 28px 34px; display: flex; flex-direction: column; gap: 22px; }}
   .hdr {{ display: flex; justify-content: space-between; align-items: center; }}
-  .hdr h1 {{ font-size: 24px; font-weight: 800; letter-spacing: -0.02em; }}
-  .hdr p {{ font-size: 13.5px; color: #64748B; margin-top: 4px; }}
+  .hdr h1 {{ font-size: 25px; font-weight: 800; letter-spacing: -0.02em; }}
+  .hdr p {{ font-size: 14px; color: #64748B; margin-top: 5px; }}
   .actions {{ display: flex; gap: 12px; align-items: center; }}
-  .btn {{ padding: 10px 18px; border-radius: 10px; font-size: 14px; font-weight: 700; border: 1px solid #CBD5E1; background: #fff; color: #334155; }}
-  .btn-cta {{ background: linear-gradient(135deg, #2563EB, #4F46E5); color: #fff; border: none; box-shadow: 0 6px 18px rgba(37,99,235,0.28); }}
+  .btn {{ padding: 11px 18px; border-radius: 10px; font-size: 14.5px; font-weight: 700; border: 1px solid #CBD5E1; background: #fff; color: #334155; }}
+  .btn-cta {{ background: linear-gradient(135deg, #2563EB, #4F46E5); color: #fff; border: none; box-shadow: 0 6px 18px rgba(37,99,235,0.28); padding: 11px 22px; }}
   .kpis {{ display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }}
-  .kpi {{ background: #fff; border: 1px solid #E2E8F0; border-radius: 14px; padding: 18px 20px; box-shadow: 0 2px 8px rgba(15,23,42,0.03); }}
-  .kpi-lbl {{ font-size: 13px; color: #64748B; font-weight: 600; }}
+  .kpi {{ background: #fff; border: 1px solid #E2E8F0; border-radius: 14px; padding: 18px 20px; }}
+  .kpi-lbl {{ font-size: 13.5px; color: #64748B; font-weight: 600; }}
   .kpi-row {{ display: flex; align-items: baseline; justify-content: space-between; margin-top: 10px; }}
   .kpi-val {{ font-size: 28px; font-weight: 800; color: #0F172A; }}
-  .kpi-tag {{ font-size: 12px; font-weight: 700; padding: 3px 9px; border-radius: 999px; background: #DCFCE7; color: #15803D; }}
+  .kpi-tag {{ font-size: 12.5px; font-weight: 700; padding: 3px 10px; border-radius: 999px; background: #DCFCE7; color: #15803D; }}
   .panel {{ flex: 1; background: #fff; border: 1px solid #E2E8F0; border-radius: 16px; padding: 20px 24px; display: flex; flex-direction: column; justify-content: space-between; }}
   .panel-top {{ display: flex; justify-content: space-between; align-items: center; }}
-  .panel-top h2 {{ font-size: 16px; font-weight: 700; }}
-  .badge {{ font-size: 12px; font-weight: 700; color: #059669; background: #ECFDF5; border: 1px solid #A7F3D0; padding: 4px 10px; border-radius: 999px; }}
+  .panel-top h2 {{ font-size: 16.5px; font-weight: 700; }}
+  .badge {{ font-size: 12.5px; font-weight: 700; color: #059669; background: #ECFDF5; border: 1px solid #A7F3D0; padding: 4px 10px; border-radius: 999px; }}
   .api-bar {{ display: flex; align-items: center; justify-content: space-between; background: #F8FAFC; border: 1px dashed #CBD5E1; border-radius: 11px; padding: 12px 16px; margin-top: 10px; }}
-  .api-k {{ font-size: 13px; color: #475569; font-weight: 600; }}
-  .api-v {{ font-family: ui-monospace, Consolas, monospace; font-size: 13.5px; color: #0F172A; background: #E2E8F0; padding: 5px 12px; border-radius: 7px; font-weight: 700; letter-spacing: 0.02em; }}
+  .api-k {{ font-size: 13.5px; color: #475569; font-weight: 600; }}
+  .api-v {{ font-family: ui-monospace, Consolas, monospace; font-size: 14px; color: #0F172A; background: #E2E8F0; padding: 6px 12px; border-radius: 7px; font-weight: 700; }}
 </style></head><body>
   <aside class="side">
-    <div class="brand"><div class="brand-ico">N</div><span>{m["brand"]}</span></div>
+    <div class="brand"><div class="brand-ico">C</div><span>{m["brand"]}</span></div>
     <nav class="nav">{nav_html}</nav>
   </aside>
   <main class="main">
@@ -123,21 +125,21 @@ def build_mock_dashboard_html(m: dict) -> str:
         <h2>{m["chart_title"]}</h2>
         <span class="badge">● {m["status_badge"]}</span>
       </div>
-      <svg width="100%" height="210" viewBox="0 0 860 210" fill="none">
+      <svg width="100%" height="205" viewBox="0 0 860 205" fill="none">
         <defs>
           <linearGradient id="g1" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color="#3B82F6" stop-opacity="0.26"/>
+            <stop offset="0%" stop-color="#3B82F6" stop-opacity="0.22"/>
             <stop offset="100%" stop-color="#3B82F6" stop-opacity="0.01"/>
           </linearGradient>
         </defs>
-        <line x1="20" y1="40" x2="840" y2="40" stroke="#F1F5F9" stroke-width="1.5"/>
-        <line x1="20" y1="95" x2="840" y2="95" stroke="#F1F5F9" stroke-width="1.5"/>
-        <line x1="20" y1="150" x2="840" y2="150" stroke="#F1F5F9" stroke-width="1.5"/>
-        <path d="M 30 165 C 120 155, 170 118, 250 122 C 340 126, 400 72, 490 78 C 580 84, 650 38, 740 44 C 790 47, 815 28, 835 22 L 835 190 L 30 190 Z" fill="url(#g1)"/>
-        <path d="M 30 165 C 120 155, 170 118, 250 122 C 340 126, 400 72, 490 78 C 580 84, 650 38, 740 44 C 790 47, 815 28, 835 22" stroke="#2563EB" stroke-width="3.5" stroke-linecap="round"/>
-        <circle cx="250" cy="122" r="5.5" fill="#fff" stroke="#2563EB" stroke-width="3"/>
-        <circle cx="490" cy="78" r="5.5" fill="#fff" stroke="#2563EB" stroke-width="3"/>
-        <circle cx="740" cy="44" r="6" fill="#2563EB" stroke="#fff" stroke-width="3"/>
+        <line x1="20" y1="45" x2="840" y2="45" stroke="#F1F5F9" stroke-width="1.5"/>
+        <line x1="20" y1="100" x2="840" y2="100" stroke="#F1F5F9" stroke-width="1.5"/>
+        <line x1="20" y1="155" x2="840" y2="155" stroke="#F1F5F9" stroke-width="1.5"/>
+        <path d="M 30 160 C 140 150, 210 112, 310 118 C 420 124, 520 68, 630 62 C 720 58, 790 38, 835 30 L 835 188 L 30 188 Z" fill="url(#g1)"/>
+        <path d="M 30 160 C 140 150, 210 112, 310 118 C 420 124, 520 68, 630 62 C 720 58, 790 38, 835 30" stroke="#2563EB" stroke-width="3.5" stroke-linecap="round"/>
+        <circle cx="310" cy="118" r="5.5" fill="#fff" stroke="#2563EB" stroke-width="3"/>
+        <circle cx="630" cy="62" r="5.5" fill="#fff" stroke="#2563EB" stroke-width="3"/>
+        <circle cx="835" cy="30" r="6" fill="#2563EB" stroke="#fff" stroke-width="3"/>
       </svg>
       <div class="api-bar">
         <span class="api-k">{m["api_label"]}</span>
@@ -149,7 +151,7 @@ def build_mock_dashboard_html(m: dict) -> str:
 
 
 def build_mock_compare_html(m: dict) -> str:
-    colors = [("#FEF3C7", "#B45309", "#F59E0B"), ("#DBEAFE", "#1D4ED8", "#3B82F6"), ("#F3E8FF", "#6D28D9", "#8B5CF6")]
+    colors = [("#DCFCE7", "#15803D", "#22C55E"), ("#DBEAFE", "#1D4ED8", "#3B82F6"), ("#F3E8FF", "#6D28D9", "#8B5CF6")]
     cards_html = ""
     for i, (title, desc, pill) in enumerate(m["cards"]):
         bg, fg, bd = colors[i % 3]
@@ -169,13 +171,13 @@ def build_mock_compare_html(m: dict) -> str:
   body {{ width: 1200px; height: 720px; background: linear-gradient(180deg, #FFFDF9, #F5F2EA); color: #1E1B18; padding: 44px 52px; display: flex; flex-direction: column; gap: 30px; }}
   .top {{ display: flex; justify-content: space-between; align-items: flex-end; }}
   .top h1 {{ font-size: 32px; font-weight: 800; }}
-  .top p {{ font-size: 15px; color: #64748B; margin-top: 8px; }}
-  .brand {{ font-size: 13px; font-weight: 700; color: #B74227; background: #FCE6DF; padding: 6px 14px; border-radius: 999px; }}
+  .top p {{ font-size: 16px; color: #64748B; margin-top: 8px; }}
+  .brand {{ font-size: 13.5px; font-weight: 700; color: #1D4ED8; background: #DBEAFE; padding: 6px 14px; border-radius: 999px; }}
   .grid {{ flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }}
   .card {{ background: #fff; border: 1px solid rgba(30,27,24,0.1); border-radius: 18px; padding: 26px; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 10px 26px rgba(30,27,24,0.06); }}
-  .pill {{ align-self: flex-start; font-size: 12px; font-weight: 700; padding: 4px 11px; border-radius: 999px; }}
-  .card h3 {{ font-size: 20px; font-weight: 800; }}
-  .card p {{ font-size: 14px; line-height: 1.65; color: #57534E; flex: 1; }}
+  .pill {{ align-self: flex-start; font-size: 13px; font-weight: 700; padding: 4px 12px; border-radius: 999px; }}
+  .card h3 {{ font-size: 21px; font-weight: 800; }}
+  .card p {{ font-size: 15px; line-height: 1.65; color: #57534E; flex: 1; }}
   .mini-preview {{ background: #F8F6F1; border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }}
   .mp-bar {{ height: 14px; width: 62%; background: #E7E2D8; border-radius: 6px; }}
   .mp-grid {{ display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }}
@@ -189,7 +191,7 @@ def build_mock_compare_html(m: dict) -> str:
 </body></html>"""
 
 
-def build_mock_mcp_html(m: dict) -> str:
+def build_mock_logs_html(m: dict) -> str:
     steps_html = "".join(
         f'''<div class="step">
           <div class="step-ico">✓</div>
@@ -202,19 +204,19 @@ def build_mock_mcp_html(m: dict) -> str:
   * {{ box-sizing: border-box; margin: 0; padding: 0; font-family: "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif; }}
   body {{ width: 1200px; height: 720px; background: #0F172A; color: #F8FAFC; padding: 44px 56px; display: flex; flex-direction: column; gap: 24px; }}
   .hdr {{ display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 18px; }}
-  .hdr h1 {{ font-size: 22px; font-weight: 800; color: #FFFDF9; }}
-  .pill {{ font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; color: #34D399; background: rgba(16,185,129,0.14); border: 1px solid rgba(52,211,153,0.35); padding: 5px 12px; border-radius: 999px; }}
-  .user-msg {{ align-self: flex-end; max-width: 78%; background: linear-gradient(135deg, #2563EB, #4F46E5); color: #fff; padding: 16px 22px; border-radius: 18px 18px 4px 18px; font-size: 16px; line-height: 1.6; box-shadow: 0 8px 24px rgba(37,99,235,0.3); }}
+  .hdr h1 {{ font-size: 24px; font-weight: 800; color: #FFFDF9; }}
+  .pill {{ font-family: ui-monospace, Consolas, monospace; font-size: 13.5px; color: #34D399; background: rgba(16,185,129,0.14); border: 1px solid rgba(52,211,153,0.35); padding: 5px 14px; border-radius: 999px; }}
+  .user-msg {{ background: rgba(37,99,235,0.22); border: 1px solid rgba(96,165,250,0.35); color: #DBEAFE; padding: 14px 20px; border-radius: 12px; font-size: 15.5px; font-family: ui-monospace, Consolas, monospace; }}
   .agent-card {{ background: #1E293B; border: 1px solid rgba(148,163,184,0.2); border-radius: 18px; padding: 24px 28px; display: flex; flex-direction: column; gap: 16px; }}
-  .step {{ display: flex; align-items: center; gap: 14px; background: rgba(15,23,42,0.55); border: 1px solid rgba(148,163,184,0.14); padding: 14px 18px; border-radius: 12px; }}
-  .step-ico {{ width: 28px; height: 28px; border-radius: 50%; background: #10B981; color: #052E16; font-weight: 900; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }}
-  .tool {{ font-family: ui-monospace, Consolas, monospace; font-size: 14px; font-weight: 700; color: #38BDF8; }}
-  .desc {{ font-size: 14px; color: #CBD5E1; margin-top: 3px; }}
-  .done {{ font-size: 15.5px; font-weight: 700; color: #A7F3D0; padding-top: 4px; }}
+  .step {{ display: flex; align-items: center; gap: 16px; background: rgba(15,23,42,0.55); border: 1px solid rgba(148,163,184,0.14); padding: 16px 20px; border-radius: 12px; }}
+  .step-ico {{ width: 30px; height: 30px; border-radius: 50%; background: #10B981; color: #052E16; font-weight: 900; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }}
+  .tool {{ font-size: 16px; font-weight: 700; color: #38BDF8; }}
+  .desc {{ font-size: 14.5px; color: #CBD5E1; margin-top: 3px; }}
+  .done {{ font-size: 16.5px; font-weight: 700; color: #A7F3D0; padding-top: 6px; }}
 </style></head><body>
-  <div class="hdr"><h1>{m["brand"]}</h1><span class="pill">MCP stdio · handraw-mark.exe mcp</span></div>
+  <div class="hdr"><h1>{m["brand"]}</h1><span class="pill">Production · v2.4.0</span></div>
   <div class="user-msg">{m["prompt"]}</div>
-  <div class="agent-card">{steps_html}<div class="done">✨ {m["done"]}</div></div>
+  <div class="agent-card">{steps_html}<div class="done">✓ {m["done"]}</div></div>
 </body></html>"""
 
 
@@ -227,11 +229,14 @@ def capture_locale(lang_code: str):
         raise SystemExit(f"Unsupported demo locale: {lang_code}")
     cfg = DEMO_LOCALES[lang_code]
     out_dir = OUT_BASE / lang_code
+    if out_dir.exists():
+        shutil.rmtree(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
 
     tmp_home = Path(tempfile.gettempdir()) / f"HandrawMark-{lang_code}"
     shutil.rmtree(tmp_home, ignore_errors=True)
     tmp_home.mkdir(parents=True, exist_ok=True)
+
     env = os.environ.copy()
     env["HANDRAW_MARK_HOME"] = str(tmp_home)
     proc = subprocess.Popen(
@@ -243,7 +248,6 @@ def capture_locale(lang_code: str):
     )
     try:
         wait_server(f"{BASE}/api/workspace")
-        # 1. Switch language & create localized showcase project
         api_post("/api/ui/state", {"language": lang_code})
         api_post("/api/projects", {"name": cfg["project_name"]})
 
@@ -253,92 +257,71 @@ def capture_locale(lang_code: str):
             except Exception:
                 browser = p.chromium.launch(headless=True, channel="chrome")
 
-            # Generate 3 high-craft realistic mock UI PNGs
+            # Generate 3 crisp realistic software tutorial UI PNGs
             mock_page = browser.new_page(device_scale_factor=2)
             png1 = render_html_png(mock_page, build_mock_dashboard_html(cfg["slides"][0]["mock"]))
             png2 = render_html_png(mock_page, build_mock_compare_html(cfg["slides"][1]["mock"]))
-            png3 = render_html_png(mock_page, build_mock_mcp_html(cfg["slides"][2]["mock"]))
+            png3 = render_html_png(mock_page, build_mock_logs_html(cfg["slides"][2]["mock"]))
             mock_page.close()
 
-            # Upload 3 slides
-            u1 = api_post("/api/items/upload", {"name": cfg["slides"][0]["title"] + ".png", "base64": to_data_url(png1)})
-            item1 = u1["addedItem"]
-            u2 = api_post("/api/items/upload", {"name": cfg["slides"][1]["title"] + ".png", "base64": to_data_url(png2)})
-            item2 = u2["addedItem"]
-            u3 = api_post("/api/items/upload", {"name": cfg["slides"][2]["title"] + ".png", "base64": to_data_url(png3)})
-            item3 = u3["addedItem"]
+            item1 = api_post("/api/items/upload", {"name": cfg["slides"][0]["title"] + ".png", "base64": to_data_url(png1)})["addedItem"]
+            item2 = api_post("/api/items/upload", {"name": cfg["slides"][1]["title"] + ".png", "base64": to_data_url(png2)})["addedItem"]
+            item3 = api_post("/api/items/upload", {"name": cfg["slides"][2]["title"] + ".png", "base64": to_data_url(png3)})["addedItem"]
 
-            # Also upload thumbnails as cell assets for our Rich Table!
             c1 = api_post("/api/assets/upload", {"prefix": "cell", "base64": to_data_url(png1)})["asset"]
             c2 = api_post("/api/assets/upload", {"prefix": "cell", "base64": to_data_url(png2)})["asset"]
             c3 = api_post("/api/assets/upload", {"prefix": "cell", "base64": to_data_url(png3)})["asset"]
 
-            # Annotate Slide 1 richly (Callout + Step Badges 1/2/3 + Highlighter + Redact + Hand-torn Note)
+            # Slide 1: ONLY 4 ultra-clean, zero-clutter tutorial annotations!
+            # (1 curved callout + 2 step badges + 1 mosaic API key redaction)
             s1 = cfg["slides"][0]
             doc1 = item1["doc"]
             doc1["canvas"]["frame"] = "browser"
-            doc1["canvas"]["padding"] = 34
+            doc1["canvas"]["padding"] = 30
             doc1["canvas"]["title"] = s1["browser_title"]
             doc1["annotations"] = [
                 {
                     "id": "ann-callout-cta",
                     "type": "callout",
                     "color": "#C93B2B",
-                    "strokeWidth": 3.2,
-                    "roughness": 1.35,
+                    "strokeWidth": 3.4,
+                    "roughness": 1.3,
                     "seed": 412,
-                    "targetBox": {"x": 994, "y": 24, "w": 176, "h": 48},
+                    "targetBox": {"x": 1034, "y": 24, "w": 134, "h": 48},
                     "highlight": "round-rect",
                     "arrow": {
                         "style": "curved",
-                        "from": {"x": 790, "y": 290},
-                        "to": {"x": 1030, "y": 76},
-                        "control": {"x": 965, "y": 230},
+                        "from": {"x": 790, "y": 325},
+                        "to": {"x": 1072, "y": 78},
+                        "control": {"x": 985, "y": 255},
                         "head": "sketch-filled",
                     },
                     "label": {
                         "text": s1["callout"],
-                        "x": 520,
-                        "y": 258,
-                        "fontSize": 24,
+                        "x": 510,
+                        "y": 295,
+                        "fontSize": 26,
                         "fontFamily": "marker",
                         "style": "sticky-paper",
                         "align": "center",
                     },
                 },
                 {
-                    "id": "ann-hl-kpi",
-                    "type": "highlight",
-                    "color": "#FACC15",
-                    "opacity": 0.42,
-                    "seed": 118,
-                    "rect": {"x": 270, "y": 152, "w": 175, "h": 42},
-                },
-                {
                     "id": "ann-badge-1",
                     "type": "badge",
                     "color": "#C93B2B",
                     "number": 1,
-                    "center": {"x": 990, "y": 24},
-                    "radius": 20,
+                    "center": {"x": 1164, "y": 24},
+                    "radius": 21,
                     "seed": 71,
                 },
                 {
                     "id": "ann-badge-2",
                     "type": "badge",
-                    "color": "#2563EB",
-                    "number": 2,
-                    "center": {"x": 254, "y": 114},
-                    "radius": 20,
-                    "seed": 72,
-                },
-                {
-                    "id": "ann-badge-3",
-                    "type": "badge",
                     "color": "#1F7A4D",
-                    "number": 3,
-                    "center": {"x": 756, "y": 644},
-                    "radius": 20,
+                    "number": 2,
+                    "center": {"x": 784, "y": 644},
+                    "radius": 21,
                     "seed": 73,
                 },
                 {
@@ -347,70 +330,39 @@ def capture_locale(lang_code: str):
                     "redactStyle": "mosaic",
                     "color": "#1E1B18",
                     "seed": 901,
-                    "rect": {"x": 782, "y": 635, "w": 330, "h": 34},
-                },
-                {
-                    "id": "ann-text-redact",
-                    "type": "text",
-                    "color": "#1F7A4D",
-                    "seed": 211,
-                    "label": {
-                        "text": s1["text_tag"],
-                        "x": 850,
-                        "y": 562,
-                        "fontSize": 22,
-                        "fontFamily": "marker",
-                        "style": "pill",
-                        "align": "center",
-                    },
-                },
-                {
-                    "id": "ann-note-corner",
-                    "type": "note",
-                    "color": "#8B5E34",
-                    "fill": "yellow",
-                    "seed": 505,
-                    "rect": {"x": 286, "y": 465, "w": 315, "h": 135},
-                    "label": {
-                        "text": s1["note_text"],
-                        "x": 286,
-                        "y": 465,
-                        "fontSize": 22,
-                        "fontFamily": "marker",
-                        "style": "plain",
-                        "align": "left",
-                    },
+                    "rect": {"x": 814, "y": 634, "w": 302, "h": 34},
                 },
             ]
             api_post("/api/items/update-doc", {"itemId": item1["id"], "doc": doc1})
 
-            # Annotate Slide 2 cleanly
+            # Slide 2: Clean callout on recommended card
             s2 = cfg["slides"][1]
             doc2 = item2["doc"]
-            doc2["canvas"]["frame"] = "paper"
-            doc2["canvas"]["padding"] = 30
+            doc2["canvas"]["frame"] = "browser"
+            doc2["canvas"]["padding"] = 28
+            doc2["canvas"]["title"] = s2["browser_title"]
             doc2["annotations"] = [
                 {
                     "id": "ann2-callout",
                     "type": "callout",
                     "color": "#C93B2B",
-                    "strokeWidth": 3.2,
-                    "roughness": 1.35,
+                    "strokeWidth": 3.4,
+                    "roughness": 1.3,
                     "seed": 612,
-                    "targetBox": {"x": 62, "y": 182, "w": 344, "h": 460},
+                    "targetBox": {"x": 52, "y": 182, "w": 352, "h": 484},
                     "highlight": "round-rect",
                     "arrow": {
                         "style": "curved",
-                        "from": {"x": 520, "y": 122},
+                        "from": {"x": 530, "y": 115},
                         "to": {"x": 388, "y": 212},
-                        "control": {"x": 450, "y": 140},
+                        "control": {"x": 455, "y": 140},
                         "head": "sketch-filled",
                     },
                     "label": {
                         "text": s2["callout"],
-                        "x": 510,
-                        "y": 64,
-                        "fontSize": 24,
+                        "x": 520,
+                        "y": 76,
+                        "fontSize": 26,
                         "fontFamily": "marker",
                         "style": "sticky-paper",
                         "align": "center",
@@ -420,15 +372,15 @@ def capture_locale(lang_code: str):
                     "id": "ann2-badge",
                     "type": "badge",
                     "color": "#C93B2B",
-                    "number": 1,
-                    "center": {"x": 74, "y": 192},
+                    "number": 2,
+                    "center": {"x": 64, "y": 192},
                     "radius": 22,
                     "seed": 74,
                 },
             ]
             api_post("/api/items/update-doc", {"itemId": item2["id"], "doc": doc2})
 
-            # Annotate Slide 3 cleanly
+            # Slide 3: Clean callout on 3 green check rows
             s3 = cfg["slides"][2]
             doc3 = item3["doc"]
             doc3["canvas"]["frame"] = "browser"
@@ -439,23 +391,23 @@ def capture_locale(lang_code: str):
                     "id": "ann3-callout",
                     "type": "callout",
                     "color": "#F59E0B",
-                    "strokeWidth": 3.2,
-                    "roughness": 1.35,
+                    "strokeWidth": 3.4,
+                    "roughness": 1.3,
                     "seed": 812,
-                    "targetBox": {"x": 74, "y": 255, "w": 1052, "h": 370},
+                    "targetBox": {"x": 74, "y": 244, "w": 1052, "h": 384},
                     "highlight": "round-rect",
                     "arrow": {
                         "style": "curved",
-                        "from": {"x": 280, "y": 180},
-                        "to": {"x": 320, "y": 255},
-                        "control": {"x": 260, "y": 225},
+                        "from": {"x": 620, "y": 176},
+                        "to": {"x": 620, "y": 244},
+                        "control": {"x": 600, "y": 210},
                         "head": "sketch-filled",
                     },
                     "label": {
                         "text": s3["callout"],
-                        "x": 84,
-                        "y": 115,
-                        "fontSize": 24,
+                        "x": 410,
+                        "y": 114,
+                        "fontSize": 26,
                         "fontFamily": "marker",
                         "style": "sticky-paper",
                         "align": "center",
@@ -464,14 +416,14 @@ def capture_locale(lang_code: str):
             ]
             api_post("/api/items/update-doc", {"itemId": item3["id"], "doc": doc3})
 
-            # Arrange clean editorial layout on Infinite Board with crisp Section header spacing:
+            # Place 3 tutorial slides cleanly inside Section (NO cluttered bottom table yet for Shot 2!)
             api_post(
                 "/api/board/batch",
                 {
                     "patches": [
-                        {"kind": "item", "id": item1["id"], "x": 100, "y": 136, "scale": 0.50},
-                        {"kind": "item", "id": item2["id"], "x": 750, "y": 136, "scale": 0.50},
-                        {"kind": "item", "id": item3["id"], "x": 1400, "y": 136, "scale": 0.50},
+                        {"kind": "item", "id": item1["id"], "x": 80, "y": 132, "scale": 0.56},
+                        {"kind": "item", "id": item2["id"], "x": 800, "y": 132, "scale": 0.56},
+                        {"kind": "item", "id": item3["id"], "x": 1520, "y": 132, "scale": 0.56},
                     ]
                 },
             )
@@ -479,34 +431,58 @@ def capture_locale(lang_code: str):
                 "/api/sections",
                 {
                     "title": cfg["section_title"],
-                    "x": 60,
-                    "y": 24,
-                    "width": 1990,
-                    "height": 530,
+                    "x": 40,
+                    "y": 26,
+                    "width": 2210,
+                    "height": 575,
                     "color": "paper",
                 },
             )
-            api_post(
-                "/api/notes",
-                {
-                    "title": cfg["board_note"]["title"],
-                    "text": cfg["board_note"]["text"],
-                    "x": 60,
-                    "y": 592,
-                    "width": 470,
-                    "height": 345,
-                    "color": "yellow",
-                    "font": "hand",
-                    "fontSize": 22,
-                },
-            )
 
+            context = browser.new_context(viewport={"width": 1440, "height": 860}, device_scale_factor=2)
+            page = context.new_page()
+            page.goto(BASE, wait_until="domcontentloaded")
+            page.wait_for_function(f"() => window.I18N && document.documentElement.lang === '{lang_code}'")
+            page.wait_for_timeout(850)
+
+            # Shot 2: Clean 3-Step AI Tutorial Storyboard on Infinite Board (big, readable, zero clutter!)
+            page.keyboard.press("0")
+            page.wait_for_timeout(450)
+            page.screenshot(path=str(out_dir / "02-ai-board.png"))
+            print("Saved", out_dir / "02-ai-board.png")
+
+            # Shot 1 (Hero): Clean Single-Image Focus Editor with Callout SELECTED so the green bend handle shows live vector editability!
+            page.click("#mode-focus")
+            page.wait_for_timeout(750)
+            # Click directly on the callout text box on overlay-canvas to select it (showing green curve handle + right inspector!)
+            box = page.locator("#overlay-canvas").bounding_box()
+            if box:
+                # Callout label center in doc space is around (x=680, y=355) inside total canvas (~1260x820)
+                cx = box["x"] + box["width"] * 0.52
+                cy = box["y"] + box["height"] * 0.44
+                page.mouse.click(cx, cy)
+                page.wait_for_timeout(300)
+            page.screenshot(path=str(out_dir / "01-hero-focus.png"))
+            print("Saved", out_dir / "01-hero-focus.png")
+
+            # Shot 4: Clean F5 Fullscreen PPT Presentation (NO bottom thumbnail strip obstructing content, crisp red laser dot!)
+            page.click("#btn-ppt-play")
+            page.wait_for_timeout(550)
+            page.click("#ppt-btn-laser")
+            page.mouse.move(1055, 195)
+            page.wait_for_timeout(250)
+            page.screenshot(path=str(out_dir / "04-ppt-present.png"))
+            print("Saved", out_dir / "04-ppt-present.png")
+            page.keyboard.press("Escape")
+            page.wait_for_timeout(200)
+
+            # Now add the real Tutorial Step Audit Table cleanly below & shoot Shot 3 close-up!
             tbl_cfg = cfg["table"]
             cols = [
-                {"id": "c1", "name": tbl_cfg["columns"][0], "width": 230},
+                {"id": "c1", "name": tbl_cfg["columns"][0], "width": 220},
                 {"id": "c2", "name": tbl_cfg["columns"][1], "width": 210},
                 {"id": "c3", "name": tbl_cfg["columns"][2], "width": 470},
-                {"id": "c4", "name": tbl_cfg["columns"][3], "width": 210},
+                {"id": "c4", "name": tbl_cfg["columns"][3], "width": 190},
             ]
             cell_imgs = [c1, c2, c3]
             rows = []
@@ -534,74 +510,39 @@ def capture_locale(lang_code: str):
                 "/api/tables",
                 {
                     "title": tbl_cfg["title"],
-                    "headerTint": "red",
-                    "x": 575,
-                    "y": 592,
+                    "headerTint": "blue",
+                    "x": 580,
+                    "y": 650,
                     "scale": 1.0,
                     "columns": cols,
                     "rows": rows,
                 },
             )
-            # Set exact Hero Board camera so everything sits cleanly above the floating dock
-            api_post("/api/projects/board-state", {"panX": 182, "panY": 24, "zoom": 0.51})
-
-            # Open main app at crisp 1440x860 @2x HiDPI
-            context = browser.new_context(viewport={"width": 1440, "height": 860}, device_scale_factor=2)
-            page = context.new_page()
-            page.goto(BASE, wait_until="domcontentloaded")
+            page.click("#mode-board")
+            page.wait_for_timeout(300)
+            page.reload(wait_until="domcontentloaded")
             page.wait_for_function(f"() => window.I18N && document.documentElement.lang === '{lang_code}'")
-            page.wait_for_timeout(900)
-            page.screenshot(path=str(out_dir / "01-hero-board.png"))
-            print("Saved", out_dir / "01-hero-board.png")
-
-            # Shot 5a: 12-Language Switcher open on Hero Board
-            page.click("#btn-lang")
-            page.wait_for_timeout(250)
-            page.screenshot(path=str(out_dir / "05-languages.png"))
-            print("Saved", out_dir / "05-languages.png")
-            page.keyboard.press("Escape")
-            page.wait_for_timeout(150)
-
-            # Shot 4: Close-up of Rich Media Table + Sticky Note using real Space+Drag pan and zoom buttons!
+            page.wait_for_timeout(750)
+            # Zoom in and pan straight onto the Tutorial Audit Table so it fills the frame crisply
             page.click("#btn-zoom-in")
             page.click("#btn-zoom-in")
             page.wait_for_timeout(150)
             page.keyboard.down("Space")
-            page.mouse.move(720, 620)
+            page.mouse.move(720, 660)
             page.mouse.down()
-            page.mouse.move(740, 260, steps=12)
+            page.mouse.move(720, 215, steps=12)
             page.mouse.up()
             page.keyboard.up("Space")
             page.wait_for_timeout(300)
-            page.screenshot(path=str(out_dir / "04-table-notes.png"))
-            print("Saved", out_dir / "04-table-notes.png")
+            page.screenshot(path=str(out_dir / "03-table-review.png"))
+            print("Saved", out_dir / "03-table-review.png")
 
-            # Shot 2: Single-Image Focus Editor (Slide 1 with full organic hand-inked annotations + inspector)
-            page.click("#mode-focus")
-            page.wait_for_timeout(750)
-            page.screenshot(path=str(out_dir / "02-focus-annotate.png"))
-            print("Saved", out_dir / "02-focus-annotate.png")
-
-            # Shot 3: Fullscreen PPT Presentation Player with Laser Pointer & Slide Strip!
-            page.click("#btn-ppt-play")
-            page.wait_for_timeout(550)
-            # Toggle slide strip open & laser pointer on, move mouse onto slide for glowing red laser dot
-            page.click("#ppt-btn-strip")
-            page.click("#ppt-btn-laser")
-            page.mouse.move(940, 290)
-            page.wait_for_timeout(250)
-            page.screenshot(path=str(out_dir / "03-ppt-present.png"))
-            print("Saved", out_dir / "03-ppt-present.png")
-            page.keyboard.press("Escape")
-            page.wait_for_timeout(200)
-
-            # Shot 5b: Desktop Floating Orb rendered crisply on a warm paper showcase card
+            # Shot 5: Compact Desktop Floating Orb close-up
             orb_page = context.new_page()
-            orb_page.set_viewport_size({"width": 440, "height": 130})
+            orb_page.set_viewport_size({"width": 360, "height": 100})
             orb_page.goto(f"{BASE}/orb.html", wait_until="domcontentloaded")
             orb_page.wait_for_function(f"() => window.I18N && document.documentElement.lang === '{lang_code}'")
             orb_page.wait_for_timeout(350)
-            # Give a soft warm paper dot backdrop around the transparent orb window for crisp README display
             orb_page.evaluate(
                 """() => {
                   document.documentElement.style.background = '#F6F3EC';
@@ -609,8 +550,8 @@ def capture_locale(lang_code: str):
                 }"""
             )
             orb_page.wait_for_timeout(120)
-            orb_page.screenshot(path=str(out_dir / "05-floating-orb.png"))
-            print("Saved", out_dir / "05-floating-orb.png")
+            orb_page.screenshot(path=str(out_dir / "05-orb-bar.png"))
+            print("Saved", out_dir / "05-orb-bar.png")
 
             browser.close()
     finally:
