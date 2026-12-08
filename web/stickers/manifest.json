@@ -1,0 +1,106 @@
+[
+  {
+    "id": "builtin-icons",
+    "name": "手绘常用标注 Icon",
+    "builtin": true,
+    "items": [
+      {
+        "id": "builtin-icons-01",
+        "name": "点赞",
+        "url": "/stickers/builtin-icons/01.png"
+      },
+      {
+        "id": "builtin-icons-02",
+        "name": "重点火热",
+        "url": "/stickers/builtin-icons/02.png"
+      },
+      {
+        "id": "builtin-icons-03",
+        "name": "灵感灯泡",
+        "url": "/stickers/builtin-icons/03.png"
+      },
+      {
+        "id": "builtin-icons-04",
+        "name": "已完成",
+        "url": "/stickers/builtin-icons/04.png"
+      },
+      {
+        "id": "builtin-icons-05",
+        "name": "注意警告",
+        "url": "/stickers/builtin-icons/05.png"
+      },
+      {
+        "id": "builtin-icons-06",
+        "name": "火箭加速",
+        "url": "/stickers/builtin-icons/06.png"
+      },
+      {
+        "id": "builtin-icons-07",
+        "name": "喜欢收藏",
+        "url": "/stickers/builtin-icons/07.png"
+      },
+      {
+        "id": "builtin-icons-08",
+        "name": "精选星星",
+        "url": "/stickers/builtin-icons/08.png"
+      },
+      {
+        "id": "builtin-icons-09",
+        "name": "精准目标",
+        "url": "/stickers/builtin-icons/09.png"
+      }
+    ]
+  },
+  {
+    "id": "builtin-emoji",
+    "name": "手绘柴犬萌表情包",
+    "builtin": true,
+    "items": [
+      {
+        "id": "builtin-emoji-01",
+        "name": "开心大笑",
+        "url": "/stickers/builtin-emoji/01.png"
+      },
+      {
+        "id": "builtin-emoji-02",
+        "name": "比心点赞",
+        "url": "/stickers/builtin-emoji/02.png"
+      },
+      {
+        "id": "builtin-emoji-03",
+        "name": "好奇思考",
+        "url": "/stickers/builtin-emoji/03.png"
+      },
+      {
+        "id": "builtin-emoji-04",
+        "name": "星星眼震撼",
+        "url": "/stickers/builtin-emoji/04.png"
+      },
+      {
+        "id": "builtin-emoji-05",
+        "name": "加油打气",
+        "url": "/stickers/builtin-emoji/05.png"
+      },
+      {
+        "id": "builtin-emoji-06",
+        "name": "害羞微笑",
+        "url": "/stickers/builtin-emoji/06.png"
+      },
+      {
+        "id": "builtin-emoji-07",
+        "name": "擦汗尴尬",
+        "url": "/stickers/builtin-emoji/07.png"
+      },
+      {
+        "id": "builtin-emoji-08",
+        "name": "酷炫墨镜",
+        "url": "/stickers/builtin-emoji/08.png"
+      },
+      {
+        "id": "builtin-emoji-09",
+        "name": "OK没问题",
+        "url": "/stickers/builtin-emoji/09.png"
+      }
+    ]
+  }
+]

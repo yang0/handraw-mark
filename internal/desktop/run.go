@@ -1,0 +1,673 @@
+//go:build !nogui
+
+package desktop
+
+import (
+	_ "embed"
+	"log"
+	"path/filepath"
+	"strings"
+	"sync/atomic"
+	"time"
+
+	"github.com/wailsapp/wails/v3/pkg/application"
+	"github.com/wailsapp/wails/v3/pkg/events"
+
+	"github.com/yang0/handraw-mark/internal/capture"
+	"github.com/yang0/handraw-mark/internal/i18n"
+	"github.com/yang0/handraw-mark/internal/project"
+	"github.com/yang0/handraw-mark/internal/server"
+	"github.com/yang0/handraw-mark/internal/targets"
+)
+
+//go:embed icon.png
+var embeddedAppIcon []byte
+
+//go:embed tray.png
+var embeddedTrayIcon []byte
+
+type wailsHost struct {
+	app        *application.App
+	srv        *server.Server
+	addr       string
+	mainWin    *application.WebviewWindow
+	orbWin     *application.WebviewWindow
+	snipWin    *application.WebviewWindow
+	tray       *application.SystemTray
+	hotkeys    *multiHotkeyManager
+	quitting   atomic.Bool
+	orbVisible atomic.Bool
+}
+
+func (h *wailsHost) curNS() i18n.NativeStrings {
+	if h.srv != nil && h.srv.Projects() != nil {
+		return i18n.Get(h.srv.Projects().Language())
+	}
+	return i18n.Get(i18n.DefaultLang)
+}
+
+func (h *wailsHost) OpenFileDialog() (string, error) {
+	ns := h.curNS()
+	res, err := h.app.Dialog.OpenFile().
+		SetTitle(ns.DialogOpenImageTitle).
+		AddFilter(ns.DialogOpenImageFilter, "*.png;*.jpg;*.jpeg;*.webp;*.json").
+		PromptForSingleSelection()
+	if err != nil {
+		if strings.Contains(strings.ToLower(err.Error()), "cancel") {
+			return "", nil
+		}
+		return "", err
+	}
+	return strings.TrimSpace(res), nil
+}
+
+func (h *wailsHost) OpenProjectFileDialog() (string, error) {
+	ns := h.curNS()
+	res, err := h.app.Dialog.OpenFile().
+		SetTitle(ns.DialogOpenProjTitle).
+		AddFilter(ns.DialogOpenProjFilter, "*.hmark.json;*.json").
+		PromptForSingleSelection()
+	if err != nil {
+		if strings.Contains(strings.ToLower(err.Error()), "cancel") {
+			return "", nil
+		}
+		return "", err
+	}
+	return strings.TrimSpace(res), nil
+}
+
+func (h *wailsHost) OpenDirectoryDialog() (string, error) {
+	ns := h.curNS()
+	res, err := h.app.Dialog.OpenFile().
+		SetTitle(ns.DialogPickDirTitle).
+		CanChooseDirectories(true).
+		CanChooseFiles(false).
+		CanCreateDirectories(true).
+		PromptForSingleSelection()
+	if err != nil {
+		if strings.Contains(strings.ToLower(err.Error()), "cancel") {
+			return "", nil
+		}
+		return "", err
+	}
+	return strings.TrimSpace(res), nil
+}
+
+func (h *wailsHost) SaveFileDialog(defaultName string) (string, error) {
+	ns := h.curNS()
+	res, err := h.app.Dialog.SaveFile().
+		SetMessage(ns.DialogSavePNGTitle).
+		SetFilename(defaultName).
+		AddFilter(ns.DialogSavePNGFilter, "*.png").
+		PromptForSingleSelection()
+	if err != nil {
+		if strings.Contains(strings.ToLower(err.Error()), "cancel") {
+			return "", nil
+		}
+		return "", err
+	}
+	return strings.TrimSpace(res), nil
+}
+
+func (h *wailsHost) CopyImageBytes(pngBytes []byte) error {
+	return CopyImageBytes(pngBytes)
+}
+
+func (h *wailsHost) ReadClipboardImages() ([]server.ClipboardImage, error) {
+	lang := i18n.DefaultLang
+	if h.srv != nil && h.srv.Projects() != nil {
+		lang = h.srv.Projects().Language()
+	}
+	return ReadClipboardImages(lang)
+}
+
+func (h *wailsHost) OpenFolder(path string) error {
+	return OpenFolder(path)
+}
+
+func (h *wailsHost) restoreOrbTopmostLocked() {
+	if !h.orbVisible.Load() {
+		return
+	}
+	if h.orbWin == nil {
+		h.createOrbWindowLocked()
+	}
+	if h.orbWin != nil {
+		h.orbWin.Show()
+		hwnd := uintptr(h.orbWin.NativeWindow())
+		showNativeTopmostWindow(hwnd)
+	}
+}
+
+func (h *wailsHost) ShowMain(focusItemID string) {
+	application.InvokeSync(func() {
+		if h.mainWin != nil {
+			if h.mainWin.IsMinimised() {
+				h.mainWin.UnMinimise()
+			}
+			h.mainWin.Show()
+			h.mainWin.Focus()
+		}
+		h.restoreOrbTopmostLocked()
+	})
+	if focusItemID != "" {
+		h.srv.Emit("focus_item", map[string]any{"itemId": focusItemID})
+	}
+}
+
+func (h *wailsHost) ShowCaptureModal(mode string) {
+	h.ShowMain("")
+	h.srv.Emit("open_capture_modal", map[string]any{"mode": mode})
+}
+
+func (h *wailsHost) IsOrbVisible() bool {
+	return h.orbVisible.Load()
+}
+
+func (h *wailsHost) createOrbWindowLocked() {
+	if h.orbWin != nil {
+		return
+	}
+	cfg := h.srv.Projects().Config()
+	orbW, orbH := 262, 64
+	orbX, orbY := cfg.OrbX, cfg.OrbY
+	if orbX <= 0 && orbY <= 0 {
+		if prim := h.app.Screen.GetPrimary(); prim != nil && prim.WorkArea.Width > 0 {
+			orbX = prim.WorkArea.X + prim.WorkArea.Width - orbW - 28
+			orbY = prim.WorkArea.Y + prim.WorkArea.Height - orbH - 48
+		} else {
+			orbX = 1120
+			orbY = 740
+		}
+	}
+	h.orbWin = h.app.Window.NewWithOptions(application.WebviewWindowOptions{
+		Name:                       "orb",
+		Title:                      "handraw-mark-orb",
+		URL:                        h.addr + "/orb.html",
+		Width:                      orbW,
+		Height:                     orbH,
+		Frameless:                  true,
+		AlwaysOnTop:                true,
+		DisableResize:              true,
+		Hidden:                     false,
+		EnableFileDrop:             true,
+		DefaultContextMenuDisabled: true,
+		InitialPosition:            application.WindowXY,
+		X:                          orbX,
+		Y:                          orbY,
+		BackgroundType:             application.BackgroundTypeTransparent,
+		BackgroundColour:           application.NewRGBA(0, 0, 0, 0),
+		Windows: application.WindowsWindow{
+			HiddenOnTaskbar:                   true,
+			DisableFramelessWindowDecorations: true,
+		},
+	})
+	h.orbWin.OnWindowEvent(events.Common.WindowFilesDropped, func(e *application.WindowEvent) {
+		files := e.Context().DroppedFiles()
+		if len(files) > 0 {
+			h.srv.HandleDroppedFiles(files, "orb")
+		}
+	})
+	h.orbWin.OnWindowEvent(events.Common.WindowDidMove, func(*application.WindowEvent) {
+		if h.orbWin == nil || !h.orbVisible.Load() {
+			return
+		}
+		x, y := h.orbWin.Position()
+		if x > -10000 && y > -10000 {
+			h.srv.Projects().SaveOrbState(true, x, y)
+		}
+	})
+}
+
+func (h *wailsHost) hideOrbInternal() {
+	var x, y int
+	application.InvokeSync(func() {
+		if h.orbWin != nil {
+			x, y = h.orbWin.Position()
+			hwnd := uintptr(h.orbWin.NativeWindow())
+			h.orbWin.Hide()
+			hideNativeWindow(hwnd)
+			h.orbWin.Close()
+			h.orbWin = nil
+		}
+		h.orbVisible.Store(false)
+	})
+	h.srv.Projects().SaveOrbState(false, x, y)
+	h.srv.Emit("orb_visibility", map[string]any{"visible": false})
+}
+
+func (h *wailsHost) showOrbInternal() {
+	var x, y int
+	application.InvokeSync(func() {
+		h.orbVisible.Store(true)
+		h.restoreOrbTopmostLocked()
+		if h.orbWin != nil {
+			x, y = h.orbWin.Position()
+		}
+	})
+	h.srv.Projects().SaveOrbState(true, x, y)
+	h.srv.Emit("orb_visibility", map[string]any{"visible": true})
+}
+
+func (h *wailsHost) ToggleOrb() {
+	if h.orbVisible.Load() {
+		h.hideOrbInternal()
+	} else {
+		h.showOrbInternal()
+	}
+}
+
+func (h *wailsHost) HideOrb() {
+	h.hideOrbInternal()
+}
+
+func (h *wailsHost) StartOrbDrag() {
+	application.InvokeSync(func() {
+		if h.orbWin == nil {
+			return
+		}
+		hwnd := uintptr(h.orbWin.NativeWindow())
+		startNativeWindowDrag(hwnd)
+	})
+}
+
+func (h *wailsHost) ShowOrbMenu() {
+	var cmd int
+	lang := i18n.DefaultLang
+	if h.srv != nil && h.srv.Projects() != nil {
+		lang = h.srv.Projects().Language()
+	}
+	application.InvokeSync(func() {
+		if h.orbWin == nil {
+			return
+		}
+		hwnd := uintptr(h.orbWin.NativeWindow())
+		cmd = showOrbContextMenu(hwnd, lang)
+	})
+	switch cmd {
+	case orbCmdSnipRegion:
+		go func() { _ = h.StartSnip("region") }()
+	case orbCmdSnipWindow:
+		go func() {
+			if _, err := h.srv.PasteClipboardToProject(); err != nil {
+				log.Println("paste clipboard failed:", err)
+			}
+		}()
+	case orbCmdFullPage:
+		go func() { _ = h.StartSnip("scroll") }()
+	case orbCmdOpenMain:
+		h.ShowMain("")
+	case orbCmdHideOrb:
+		h.HideOrb()
+	case orbCmdQuit:
+		h.quitting.Store(true)
+		h.app.Quit()
+	}
+}
+
+func (h *wailsHost) StartSnip(mode string) error {
+	if mode == "" {
+		mode = "region"
+	}
+
+	// Briefly hide the floating orb (and main window in scroll mode) so target windows underneath are exposed cleanly.
+	orbWasVisible := h.orbVisible.Load()
+	application.InvokeSync(func() {
+		if orbWasVisible && h.orbWin != nil {
+			hwnd := uintptr(h.orbWin.NativeWindow())
+			h.orbWin.Hide()
+			hideNativeWindow(hwnd)
+		}
+		if mode == "scroll" && h.mainWin != nil {
+			h.mainWin.Hide()
+		}
+	})
+	if orbWasVisible || mode == "scroll" {
+		time.Sleep(140 * time.Millisecond)
+	}
+
+	shot, err := capture.CaptureFullDesktop()
+	if err != nil {
+		if orbWasVisible {
+			application.InvokeSync(func() { h.restoreOrbTopmostLocked() })
+		}
+		return err
+	}
+
+	rawWins, _ := targets.ListWindows()
+	var filtered []targets.WindowInfo
+	for _, w := range rawWins {
+		// Exclude our own overlay/orb windows from snap targets
+		if strings.Contains(w.Title, "handraw-mark-orb") || strings.Contains(w.Title, "handraw-mark-snip") {
+			continue
+		}
+		if w.Width < 80 || w.Height < 60 {
+			continue
+		}
+		// Convert virtual screen coordinates into frozen-image coordinates
+		w.X -= shot.X
+		w.Y -= shot.Y
+		filtered = append(filtered, w)
+	}
+
+	h.srv.SetSnipSession(&server.SnipSession{
+		Mode:    mode,
+		Shot:    shot,
+		X:       shot.X,
+		Y:       shot.Y,
+		Width:   shot.Width,
+		Height:  shot.Height,
+		Windows: filtered,
+	})
+
+	application.InvokeSync(func() {
+		if h.snipWin != nil {
+			h.snipWin.Close()
+			h.snipWin = nil
+		}
+		h.snipWin = h.app.Window.NewWithOptions(application.WebviewWindowOptions{
+			Name:            "snip-overlay",
+			Title:           "handraw-mark-snip",
+			URL:             h.addr + "/overlay.html?mode=" + mode + "&t=" + time.Now().Format("150405.000"),
+			Frameless:       true,
+			AlwaysOnTop:     true,
+			DisableResize:   true,
+			HideOnEscape:    false,
+			InitialPosition: application.WindowXY,
+			X:               shot.X,
+			Y:               shot.Y,
+			Width:           shot.Width,
+			Height:          shot.Height,
+			BackgroundColour: application.NewRGBA(20, 18, 16, 255),
+			Windows: application.WindowsWindow{
+				HiddenOnTaskbar:                   true,
+				DisableFramelessWindowDecorations: true,
+			},
+		})
+		h.snipWin.Show()
+		h.snipWin.Focus()
+	})
+	return nil
+}
+
+func (h *wailsHost) CloseSnip() {
+	application.InvokeSync(func() {
+		if h.snipWin != nil {
+			h.snipWin.Close()
+			h.snipWin = nil
+		}
+		h.restoreOrbTopmostLocked()
+	})
+}
+
+func (h *wailsHost) CloseSnipKeepOrbHidden() {
+	application.InvokeSync(func() {
+		if h.snipWin != nil {
+			h.snipWin.Close()
+			h.snipWin = nil
+		}
+	})
+}
+
+func (h *wailsHost) RestoreOrb() {
+	application.InvokeSync(func() {
+		h.restoreOrbTopmostLocked()
+	})
+}
+
+func (h *wailsHost) rebuildTrayMenu(lang string) {
+	if h.tray == nil || h.app == nil {
+		return
+	}
+	ns := i18n.Get(lang)
+	cfg := h.srv.Projects().Config()
+	menu := h.app.NewMenu()
+	menu.Add(ns.TrayOpenBoard).OnClick(func(*application.Context) { h.ShowMain("") })
+	menu.Add(ns.TraySnip + "  (" + cfg.Hotkeys.Region + ")").OnClick(func(*application.Context) {
+		go func() { _ = h.StartSnip("region") }()
+	})
+	menu.Add(ns.TrayPasteClipboard + "  (" + cfg.Hotkeys.Window + ")").OnClick(func(*application.Context) {
+		go func() {
+			if _, err := h.srv.PasteClipboardToProject(); err != nil {
+				log.Println("paste clipboard failed:", err)
+			}
+		}()
+	})
+	menu.Add(ns.TrayScrollCapture + "  (" + cfg.Hotkeys.FullPage + ")").OnClick(func(*application.Context) {
+		go func() { _ = h.StartSnip("scroll") }()
+	})
+	menu.AddSeparator()
+	menu.Add(ns.TrayToggleOrb + "  (" + cfg.Hotkeys.ToggleOrb + ")").OnClick(func(*application.Context) {
+		go h.ToggleOrb()
+	})
+	menu.AddSeparator()
+	menu.Add(ns.TrayQuit).OnClick(func(*application.Context) {
+		h.quitting.Store(true)
+		h.app.Quit()
+	})
+	h.tray.SetTooltip(ns.AppName)
+	h.tray.SetMenu(menu)
+}
+
+func (h *wailsHost) SetLanguage(lang string) {
+	ns := i18n.Get(lang)
+	application.InvokeSync(func() {
+		if h.mainWin != nil {
+			h.mainWin.SetTitle(ns.AppName)
+		}
+		h.rebuildTrayMenu(lang)
+	})
+}
+
+func (h *wailsHost) SetFullscreen(fullscreen bool) {
+	application.InvokeSync(func() {
+		if h.mainWin == nil {
+			return
+		}
+		if fullscreen {
+			if h.orbVisible.Load() && h.orbWin != nil {
+				hwnd := uintptr(h.orbWin.NativeWindow())
+				h.orbWin.Hide()
+				hideNativeWindow(hwnd)
+			}
+			h.mainWin.Fullscreen()
+			h.mainWin.Focus()
+		} else {
+			h.mainWin.UnFullscreen()
+			h.restoreOrbTopmostLocked()
+		}
+	})
+}
+
+func (h *wailsHost) ApplyHotkeys(hk project.HotkeyConfig) []string {
+	if h.hotkeys == nil {
+		return nil
+	}
+	return h.hotkeys.Apply([]HotkeyBinding{
+		{
+			Name: "区域/窗口吸附截屏",
+			Spec: hk.Region,
+			Action: func() {
+				if err := h.StartSnip("region"); err != nil {
+					log.Println("snip region failed:", err)
+				}
+			},
+		},
+		{
+			Name: "剪贴板贴图入库",
+			Spec: hk.Window,
+			Action: func() {
+				if _, err := h.srv.PasteClipboardToProject(); err != nil {
+					log.Println("paste clipboard failed:", err)
+				}
+			},
+		},
+		{
+			Name: "当前窗口滚动截长图",
+			Spec: hk.FullPage,
+			Action: func() {
+				if err := h.StartSnip("scroll"); err != nil {
+					log.Println("snip scroll failed:", err)
+				}
+			},
+		},
+		{
+			Name: "显示/隐藏悬浮球",
+			Spec: hk.ToggleOrb,
+			Action: func() {
+				h.ToggleOrb()
+			},
+		},
+	})
+}
+
+// Run launches the Wails v3 desktop workspace, Thunder-style floating orb, system tray, and global hotkeys.
+func Run(version string, srv *server.Server, addr string, startOrbOnly bool) error {
+	h := &wailsHost{
+		srv:     srv,
+		addr:    addr,
+		hotkeys: newMultiHotkeyManager(),
+	}
+
+	h.app = application.New(application.Options{
+		Name:        "手绘图注",
+		Description: "手绘风智能截图标注与项目画布工作台 " + version,
+		Icon:        embeddedAppIcon,
+		Assets:      application.AssetOptions{Handler: srv.Handler()},
+		Windows: application.WindowsOptions{
+			DisableQuitOnLastWindowClosed: true,
+			WebviewUserDataPath:           filepath.Join(targets.ConfigDir(), "webview2"),
+		},
+		OnShutdown: func() {
+			h.quitting.Store(true)
+			h.hotkeys.Stop()
+		},
+		ErrorHandler: func(err error) { log.Println("手绘图注:", err) },
+	})
+
+	srv.SetHost(h)
+
+	// 1. Main Workspace Window (Figma Project Board + Balsamiq Focus Editor)
+	// Restore remembered window size, position, and maximized state from workspace.json.
+	cfg := srv.Projects().Config()
+	winW, winH := 1420, 900
+	if cfg.Window.Width >= 980 && cfg.Window.Width <= 4096 {
+		winW = cfg.Window.Width
+	}
+	if cfg.Window.Height >= 640 && cfg.Window.Height <= 2400 {
+		winH = cfg.Window.Height
+	}
+	initPos := application.WindowCentered
+	winX, winY := 0, 0
+	if cfg.Window.HasPos {
+		// Verify saved window position intersects at least one currently attached screen
+		onScreen := false
+		for _, sc := range h.app.Screen.GetAll() {
+			wa := sc.WorkArea
+			if wa.Width > 0 && wa.Height > 0 &&
+				cfg.Window.X+winW > wa.X+80 && cfg.Window.X < wa.X+wa.Width-80 &&
+				cfg.Window.Y+60 > wa.Y && cfg.Window.Y < wa.Y+wa.Height-60 {
+				onScreen = true
+				break
+			}
+		}
+		if onScreen {
+			initPos = application.WindowXY
+			winX = cfg.Window.X
+			winY = cfg.Window.Y
+		}
+	}
+
+	h.mainWin = h.app.Window.NewWithOptions(application.WebviewWindowOptions{
+		Name:             "main",
+		Title:            i18n.Get(srv.Projects().Language()).AppName,
+		URL:              addr + "/",
+		Width:            winW,
+		Height:           winH,
+		MinWidth:         980,
+		MinHeight:        640,
+		Hidden:           startOrbOnly,
+		EnableFileDrop:   true,
+		InitialPosition:  initPos,
+		X:                winX,
+		Y:                winY,
+		BackgroundColour: application.NewRGBA(246, 243, 236, 255),
+	})
+	saveMainWindowBounds := func() {
+		if h.mainWin == nil || h.mainWin.IsMinimised() || h.mainWin.IsFullscreen() {
+			return
+		}
+		if h.mainWin.IsMaximised() {
+			srv.Projects().SaveWindowState(project.WindowState{Maximized: true})
+			return
+		}
+		w, ht := h.mainWin.Size()
+		x, y := h.mainWin.Position()
+		if w >= 640 && ht >= 480 && x > -10000 && y > -10000 {
+			srv.Projects().SaveWindowState(project.WindowState{
+				Width:     w,
+				Height:    ht,
+				X:         x,
+				Y:         y,
+				HasPos:    true,
+				Maximized: false,
+			})
+		}
+	}
+	h.mainWin.OnWindowEvent(events.Common.WindowDidResize, func(*application.WindowEvent) {
+		saveMainWindowBounds()
+	})
+	h.mainWin.OnWindowEvent(events.Common.WindowDidMove, func(*application.WindowEvent) {
+		saveMainWindowBounds()
+	})
+	h.mainWin.OnWindowEvent(events.Common.WindowFilesDropped, func(e *application.WindowEvent) {
+		files := e.Context().DroppedFiles()
+		if len(files) > 0 {
+			srv.HandleDroppedFiles(files, "main")
+		}
+	})
+	// Closing main window hides it to tray while keeping the floating orb active!
+	h.mainWin.RegisterHook(events.Common.WindowClosing, func(e *application.WindowEvent) {
+		saveMainWindowBounds()
+		if h.quitting.Load() {
+			return
+		}
+		h.mainWin.Hide()
+		e.Cancel()
+	})
+
+	// 2. Desktop Resident Floating Orb (only created while visible; hiding closes HWND cleanly!)
+	orbVisible := true
+	if cfg.OrbVisible != nil {
+		orbVisible = *cfg.OrbVisible
+	}
+	h.orbVisible.Store(orbVisible)
+	if orbVisible {
+		h.createOrbWindowLocked()
+	}
+
+	// 3. System Tray Menu (localized)
+	h.tray = h.app.SystemTray.New()
+	h.tray.SetIcon(embeddedTrayIcon)
+	h.rebuildTrayMenu(srv.Projects().Language())
+	h.tray.OnClick(func() { h.ShowMain("") })
+
+	// 4. Register Global Hotkeys
+	if warns := h.ApplyHotkeys(cfg.Hotkeys); len(warns) > 0 {
+		for _, w := range warns {
+			log.Println("hotkey warning:", w)
+		}
+	}
+
+	if !startOrbOnly {
+		h.mainWin.Show()
+		if cfg.Window.Maximized {
+			h.mainWin.Maximise()
+		}
+	}
+	if orbVisible && h.orbWin != nil {
+		h.orbWin.Show()
+	}
+
+	return h.app.Run()
+}

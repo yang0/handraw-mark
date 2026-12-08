@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <defs>
+    <linearGradient id="hm-seal-bg" x1="16" y1="10" x2="112" y2="118" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#D15133"/>
+      <stop offset="50%" stop-color="#B74227"/>
+      <stop offset="100%" stop-color="#962F18"/>
+    </linearGradient>
+    <linearGradient id="hm-seal-rim" x1="16" y1="10" x2="112" y2="118" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFDF9" stop-opacity="0.28"/>
+      <stop offset="50%" stop-color="#FFFDF9" stop-opacity="0.04"/>
+      <stop offset="100%" stop-color="#1E1B18" stop-opacity="0.18"/>
+    </linearGradient>
+    <linearGradient id="hm-gold-target" x1="70" y1="30" x2="96" y2="56" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FEF08A"/>
+      <stop offset="100%" stop-color="#F59E0B"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Organic hand-carved vermilion seal squircle (shared Handraw family silhouette) -->
+  <path d="M64 7.5C94.5 7.2 106.4 9.5 113.4 16.5C120.4 23.5 121.2 35.8 120.8 64C120.4 92.6 119.5 104.9 112.4 112C105.3 119.1 93.4 120.7 64 120.5C34.6 120.3 22.5 119.2 15.5 112.2C8.5 105.2 7.2 93.2 7.4 64C7.6 34.8 8.7 23.1 15.8 16C22.9 8.9 33.8 7.8 64 7.5Z" fill="url(#hm-seal-bg)"/>
+  <path d="M64 8.7C93.8 8.4 105.4 10.6 112.2 17.4C119 24.2 119.8 36.2 119.4 64C119 91.9 118.2 103.9 111.3 110.8C104.4 117.7 92.8 119.3 64 119.1C35.2 118.9 23.4 117.8 16.6 111C9.8 104.2 8.5 92.5 8.7 64C8.9 35.5 10 24 16.9 17.1C23.8 10.2 34.4 9 64 8.7Z" stroke="url(#hm-seal-rim)" stroke-width="1.6"/>
+
+  <!-- Clean white capture viewfinder corners with generous inner breathing room -->
+  <g stroke="#FFFDF9" stroke-width="6.6" stroke-linecap="round" stroke-linejoin="round" opacity="0.97">
+    <path d="M24 44V32.5C24 27.8 27.8 24 32.5 24H44"/>
+    <path d="M84 24H95.5C100.2 24 104 27.8 104 32.5V44"/>
+    <path d="M104 84V95.5C104 100.2 100.2 104 95.5 104H84"/>
+  </g>
+
+  <!-- Crisp warm-gold circular/squircle focus mark cleanly separated from corner & arrow tip -->
+  <g transform="translate(83 45)">
+    <circle cx="0" cy="0" r="12.5" fill="url(#hm-gold-target)" stroke="#1E1B18" stroke-width="4.2"/>
+    <circle cx="-3.6" cy="-3.6" r="3.1" fill="#FFFDF9" opacity="0.9"/>
+  </g>
+
+  <!-- Sculptural hand-drawn curved annotation arrow pointing cleanly to the golden focus mark -->
+  <path d="M25.5 98.2C32.2 99.8 40.2 96.4 48.2 89.6C53.8 84.8 59.0 79.4 63.6 74.2L69.8 79.2C72.0 81.0 75.3 79.6 75.6 76.7L77.6 58.6C77.9 55.8 75.4 53.6 72.6 54.1L54.8 57.4C52.0 57.9 51.0 61.3 53.2 63.2L58.4 67.6C53.2 73.2 47.2 78.6 40.6 83.2C33.8 87.8 27.6 89.6 23.4 91.2C20.4 92.4 21.5 97.2 25.5 98.2Z"
+        fill="#FFFDF9" stroke="#1E1B18" stroke-width="4.4" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

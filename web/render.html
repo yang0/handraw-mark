@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>handraw-mark headless renderer</title>
+  <link rel="stylesheet" href="/css/fonts.css">
+  <style>
+    html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; }
+    canvas { display: block; }
+  </style>
+</head>
+<body>
+  <canvas id="stage"></canvas>
+  <script src="/vendor/rough.min.js"></script>
+  <script src="/js/renderer.js"></script>
+  <script>
+    window.__renderDone = false;
+    window.__renderError = null;
+    window.__renderDataURL = null;
+
+    (async function () {
+      try {
+        const [docRes] = await Promise.all([fetch('/__render/doc.json')]);
+        const doc = await docRes.json();
+
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        await new Promise((resolve, reject) => {
+          img.onload = resolve;
+          img.onerror = () => reject(new Error('failed to load base screenshot'));
+          img.src = '/__render/base.png';
+        });
+
+        // Ensure bundled handwritten fonts are completely loaded before drawing text.
+        if (document.fonts && document.fonts.load) {
+          await Promise.all([
+            document.fonts.load('24px VirgilLatin'),
+            document.fonts.load('24px ZCOOLKuaiLe'),
+          ]);
+          await document.fonts.ready;
+        }
+
+        const canvas = document.getElementById('stage');
+        const dpr = (doc.canvas && doc.canvas.devicePixelRatio) || 2;
+        window.HandrawRenderer.renderDocument(canvas, img, doc, dpr);
+        window.__renderDataURL = canvas.toDataURL('image/png');
+        window.__renderDone = true;
+      } catch (err) {
+        window.__renderError = String(err && err.stack || err);
+        window.__renderDone = true;
+      }
+    })();
+  </script>
+</body>
+</html>

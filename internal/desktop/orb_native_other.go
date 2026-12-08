@@ -1,0 +1,17 @@
+//go:build !windows || nogui
+
+package desktop
+
+const (
+	orbCmdSnipRegion = 101
+	orbCmdSnipWindow = 102
+	orbCmdFullPage   = 103
+	orbCmdOpenMain   = 104
+	orbCmdHideOrb    = 105
+	orbCmdQuit       = 106
+)
+
+func startNativeWindowDrag(uintptr)   {}
+func hideNativeWindow(uintptr)        {}
+func showNativeTopmostWindow(uintptr) {}
+func showOrbContextMenu(uintptr, string) int { return 0 }

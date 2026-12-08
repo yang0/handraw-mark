@@ -1,0 +1,1183 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>手绘图注</title>
+  <link rel="icon" href="/img/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/fonts.css">
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <div class="app-shell" data-file-drop-target>
+    <!-- Clean Flagship Header -->
+    <header class="topbar">
+      <div class="bar-group">
+        <div class="brand">
+          <img src="/img/logo.svg" alt="手绘图注" width="28" height="28" class="brand-logo">
+          <div class="brand-wordmark">
+            <span class="brand-name">手绘图注</span>
+            <svg class="brand-swoosh" width="66" height="6" viewBox="0 0 66 6" fill="none">
+              <path d="M2 4.3C18 1.5 46 1.2 64 3.4" stroke="#B74227" stroke-width="2" stroke-linecap="round"/>
+            </svg>
+          </div>
+        </div>
+
+        <button class="proj-pill" id="btn-proj-hub" title="管理与打开之前保存的项目">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+            <path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" fill="#FEF3C7" stroke="#D97706" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M2 10h20" stroke="#D97706" stroke-width="1.5" stroke-linecap="round"/>
+          </svg>
+          <span class="proj-pill-name" id="proj-pill-name">默认项目</span>
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#8C7E70" stroke-width="2.2" stroke-linecap="round"><polyline points="6 9 12 15 18 9"/></svg>
+        </button>
+
+        <button class="btn btn-outline" id="btn-new-proj" title="新建项目并选择保存目录">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+            <path d="M12 5v14M5 12h14" stroke="#B74227" stroke-width="2.4" stroke-linecap="round"/>
+          </svg>
+          <span>新建项目</span>
+        </button>
+
+        <span class="autosave-pill" id="autosave-pill" title="项目所有变更会自动原子保存到 project.hmark.json">
+          <span class="autosave-dot"></span>
+          <span id="autosave-text">已自动保存</span>
+        </span>
+      </div>
+
+      <!-- Center Dual-View Switch -->
+      <div class="view-switch">
+        <button id="mode-board" class="active">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none">
+            <rect x="3" y="3" width="7.5" height="7.5" rx="2" fill="#FCE6DF" stroke="#C94B30" stroke-width="1.8"/>
+            <rect x="13.5" y="3" width="7.5" height="7.5" rx="2" fill="#DBEAFE" stroke="#2563EB" stroke-width="1.8"/>
+            <rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2" fill="#DCFCE7" stroke="#1F7A4D" stroke-width="1.8"/>
+            <rect x="3" y="13.5" width="7.5" height="7.5" rx="2" fill="#FEF3C7" stroke="#D97706" stroke-width="1.8"/>
+          </svg>
+          <span>项目画布</span>
+        </button>
+        <button id="mode-focus">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none">
+            <path d="M12 20h9" stroke="#D97706" stroke-width="2" stroke-linecap="round"/>
+            <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" fill="#FCE6DF" stroke="#C94B30" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span>单图标注</span>
+        </button>
+      </div>
+
+      <!-- Right Controls -->
+      <div class="bar-group">
+        <button class="btn" id="btn-zoom-out" title="缩小">−</button>
+        <button class="btn" id="btn-zoom-fit" title="适配画布 (Shift+1)" style="min-width:48px;justify-content:center;">100%</button>
+        <button class="btn" id="btn-zoom-in" title="放大">+</button>
+        <span class="divider"></span>
+
+        <button class="btn btn-outline" id="btn-export-all" title="导出项目所有标注图">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" stroke="#1F7A4D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M12 3v12" stroke="#1F7A4D" stroke-width="2" stroke-linecap="round"/>
+            <polyline points="7 10 12 15 17 10" stroke="#1F7A4D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span>批量导出</span>
+        </button>
+
+        <div class="bar-group" id="focus-right-actions" style="display:none;">
+          <button class="btn btn-outline" id="btn-ppt-play" title="全屏 PPT 演示当前项目画面 (Shift+F5 从当前页 / F5 从首页)">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+              <polygon points="6 4 20 12 6 20 6 4" fill="#FCE6DF" stroke="#B74227" stroke-width="2" stroke-linejoin="round"/>
+            </svg>
+            <span>PPT 放映</span>
+          </button>
+          <button class="btn btn-outline" id="btn-copy" title="复制高清图到剪贴板 (Ctrl+C)">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none">
+              <rect x="9" y="9" width="12" height="12" rx="2.5" fill="#DBEAFE" stroke="#2563EB" stroke-width="1.85"/>
+              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" stroke="#64748B" stroke-width="1.85" stroke-linecap="round"/>
+            </svg>
+            <span>复制</span>
+          </button>
+          <button class="btn btn-primary" id="btn-save" title="导出并保存可逆 PNG (Ctrl+S)">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none">
+              <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" fill="rgba(255,253,249,0.22)" stroke="#FFFDF9" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+              <polyline points="17 21 17 13 7 13 7 21" stroke="#FFFDF9" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+              <polyline points="7 3 7 8 15 8" stroke="#FFFDF9" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <span>导出 PNG</span>
+          </button>
+          <button class="btn btn-outline" id="btn-save-as" title="另存为 PNG">另存</button>
+        </div>
+
+        <span class="divider"></span>
+        <button class="btn btn-outline" id="btn-ai-settings" title="配置 AI 生图接口、模型与快速画图">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+            <path d="M12 2.5 14.3 8.7 20.5 11 14.3 13.3 12 19.5 9.7 13.3 3.5 11 9.7 8.7 12 2.5Z" fill="#FEF3C7" stroke="#D97706" stroke-width="1.8" stroke-linejoin="round"/>
+            <path d="M19 3.5 19.8 5.7 22 6.5 19.8 7.3 19 9.5 18.2 7.3 16 6.5 18.2 5.7 19 3.5Z" fill="#FCE6DF" stroke="#C94B30" stroke-width="1.4" stroke-linejoin="round"/>
+          </svg>
+          <span>AI 生图</span>
+        </button>
+        <button class="btn btn-outline" id="btn-orb-toggle" title="显示或隐藏桌面悬浮球 (Alt+Shift+B)">
+          <span class="orb-dot on" id="orb-dot"></span>
+          <span>悬浮球</span>
+        </button>
+        <button class="btn" id="btn-hotkeys" title="全局快捷键设置">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+            <rect x="2" y="5" width="20" height="14" rx="2.5" fill="#EDE9FE" stroke="#7C3AED" stroke-width="1.85"/>
+            <path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M8 12.5h.01M12 12.5h.01M16 12.5h.01" stroke="#7C3AED" stroke-width="2.2" stroke-linecap="round"/>
+            <path d="M7 15.8h10" stroke="#7C3AED" stroke-width="1.85" stroke-linecap="round"/>
+          </svg>
+          <span>快捷键</span>
+        </button>
+        <div class="lang-wrap" id="lang-wrap">
+          <button class="btn btn-outline lang-btn" id="btn-lang" type="button" title="切换语言">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none">
+              <circle cx="12" cy="12" r="9.5" fill="#DBEAFE" stroke="#2563EB" stroke-width="1.85"/>
+              <path d="M2.5 12h19M12 2.5a13.5 13.5 0 0 0 0 19 13.5 13.5 0 0 0 0-19" stroke="#2563EB" stroke-width="1.6"/>
+            </svg>
+            <span id="lang-btn-label" data-no-i18n>EN</span>
+          </button>
+          <div class="lang-menu" id="lang-menu" data-no-i18n></div>
+        </div>
+        <input type="file" id="file-input" accept="image/png,image/jpeg,image/webp,.json" multiple hidden>
+      </div>
+    </header>
+
+    <div class="workspace">
+      <!-- Mode 1: Figma-style Infinite Project Board -->
+      <div class="board-viewport" id="board-viewport">
+        <div class="board-world" id="board-world"></div>
+
+        <!-- Floating Selection Context Bar (Layering, Grouping, Alignment, Duplicate, Delete) -->
+        <div class="board-sel-bar" id="board-sel-bar" style="display:none;">
+          <span class="sel-count" id="sel-count">已选 1 项</span>
+          <span class="sel-sep"></span>
+          <button class="sel-btn" id="sel-wrap-section" title="用组织区域框把选中元素框选归类 (F)">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><rect x="3" y="5" width="18" height="16" rx="3" fill="#DCFCE7" stroke="#1F7A4D" stroke-width="1.85" stroke-dasharray="3.5 2.5"/><rect x="5" y="2.5" width="8" height="4.5" rx="2" fill="#1F7A4D"/></svg>
+            <span>框选组织</span>
+          </button>
+          <button class="sel-btn" id="sel-group" title="组合选中元素 (Ctrl+G)">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><rect x="3" y="3" width="8" height="8" rx="2" fill="#FEF3C7" stroke="#D97706" stroke-width="1.85"/><rect x="13" y="13" width="8" height="8" rx="2" fill="#FCE6DF" stroke="#C94B30" stroke-width="1.85"/><path d="M11 7h4a2 2 0 0 1 2 2v4M7 11v4a2 2 0 0 0 2 2h4" stroke="#7C3AED" stroke-width="1.8" stroke-linecap="round"/></svg>
+            <span>组合</span>
+          </button>
+          <button class="sel-btn" id="sel-ungroup" title="解散组合 (Ctrl+Shift+G)">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><rect x="3" y="3" width="7.5" height="7.5" rx="2" fill="#FEF3C7" stroke="#D97706" stroke-width="1.85"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2" fill="#DBEAFE" stroke="#2563EB" stroke-width="1.85"/><path d="m14.5 5.5 4 4M18.5 5.5l-4 4" stroke="#C94B30" stroke-width="1.9" stroke-linecap="round"/></svg>
+            <span>解散</span>
+          </button>
+          <span class="sel-sep"></span>
+          <button class="sel-btn" id="sel-front" title="置于顶层 (Ctrl+Shift+])">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M4 15V6a2 2 0 0 1 2-2h9" stroke="#94A3B8" stroke-width="1.8" stroke-linecap="round"/><rect x="8" y="8" width="12" height="12" rx="2.5" fill="#FCE6DF" stroke="#C94B30" stroke-width="1.85"/></svg>
+            <span>置顶</span>
+          </button>
+          <button class="sel-btn" id="sel-forward" title="上移一层 (Ctrl+])">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" fill="#DBEAFE" stroke="#2563EB" stroke-width="1.75"/><path d="m15.5 13.5-3.5-3.5-3.5 3.5" stroke="#2563EB" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span>上移</span>
+          </button>
+          <button class="sel-btn" id="sel-backward" title="下移一层 (Ctrl+[)">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" fill="#EDE9FE" stroke="#7C3AED" stroke-width="1.75"/><path d="m8.5 10.5 3.5 3.5 3.5-3.5" stroke="#7C3AED" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span>下移</span>
+          </button>
+          <button class="sel-btn" id="sel-back" title="置于底层 (Ctrl+Shift+[)">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><rect x="4" y="4" width="12" height="12" rx="2.5" fill="#E2E8F0" stroke="#475569" stroke-width="1.85"/><path d="M20 9v9a2 2 0 0 1-2 2H9" stroke="#2563EB" stroke-width="1.8" stroke-linecap="round"/></svg>
+            <span>置底</span>
+          </button>
+          <span class="sel-sep sel-align-group"></span>
+          <button class="sel-btn sel-align-group" id="sel-align-left" title="左对齐">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><line x1="4" y1="3" x2="4" y2="21" stroke="#C94B30" stroke-width="2" stroke-linecap="round"/><rect x="8" y="6" width="12" height="4.5" rx="1.5" fill="#DBEAFE" stroke="#2563EB" stroke-width="1.7"/><rect x="8" y="13.5" width="8" height="4.5" rx="1.5" fill="#DCFCE7" stroke="#1F7A4D" stroke-width="1.7"/></svg>
+          </button>
+          <button class="sel-btn sel-align-group" id="sel-align-center" title="水平居中对齐">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><line x1="12" y1="3" x2="12" y2="21" stroke="#C94B30" stroke-width="2" stroke-linecap="round"/><rect x="5.5" y="6" width="13" height="4.5" rx="1.5" fill="#DBEAFE" stroke="#2563EB" stroke-width="1.7"/><rect x="8" y="13.5" width="8" height="4.5" rx="1.5" fill="#DCFCE7" stroke="#1F7A4D" stroke-width="1.7"/></svg>
+          </button>
+          <button class="sel-btn sel-align-group" id="sel-align-top" title="顶对齐">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><line x1="3" y1="4" x2="21" y2="4" stroke="#C94B30" stroke-width="2" stroke-linecap="round"/><rect x="6" y="8" width="4.5" height="12" rx="1.5" fill="#DBEAFE" stroke="#2563EB" stroke-width="1.7"/><rect x="13.5" y="8" width="4.5" height="8" rx="1.5" fill="#DCFCE7" stroke="#1F7A4D" stroke-width="1.7"/></svg>
+          </button>
+          <button class="sel-btn sel-align-group" id="sel-align-dist" title="水平等距分布">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><rect x="3" y="6" width="4.5" height="12" rx="1.5" fill="#FCE6DF" stroke="#C94B30" stroke-width="1.7"/><rect x="9.75" y="6" width="4.5" height="12" rx="1.5" fill="#FEF3C7" stroke="#D97706" stroke-width="1.7"/><rect x="16.5" y="6" width="4.5" height="12" rx="1.5" fill="#DBEAFE" stroke="#2563EB" stroke-width="1.7"/></svg>
+          </button>
+          <span class="sel-sep"></span>
+          <button class="sel-btn" id="sel-dup" title="复制一份 (Ctrl+D)">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none"><rect x="9" y="9" width="12" height="12" rx="2.5" fill="#DCFCE7" stroke="#1F7A4D" stroke-width="1.85"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" stroke="#64748B" stroke-width="1.85" stroke-linecap="round"/></svg>
+            <span>复制</span>
+          </button>
+          <button class="sel-btn sel-btn-danger" id="sel-del" title="删除选中元素 (Del)">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M3 6h18" stroke="#DC2626" stroke-width="1.9" stroke-linecap="round"/><path d="M19 6v13a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" fill="#FEE2E2" stroke="#DC2626" stroke-width="1.85" stroke-linejoin="round"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" stroke="#DC2626" stroke-width="1.85"/></svg>
+          </button>
+        </div>
+
+        <div class="board-empty" id="board-empty" style="display:none;">
+          <div class="empty-state">
+            <h2>开始你的手绘标注项目</h2>
+            <p>
+              点击桌面<b>悬浮球</b>一键截屏，或直接将图片拖到悬浮球与画布中；<br>
+              随时放一张 <b>Note 贴纸</b> 记录思路，双击任意画板进入单图精修。
+            </p>
+            <div class="empty-actions">
+              <button class="btn btn-primary" id="empty-snip">区域 / 窗口截屏</button>
+              <button class="btn btn-outline" id="empty-capture">当前窗口滚动长截屏</button>
+              <button class="btn btn-outline" id="empty-note">新建 Note 贴纸</button>
+              <button class="btn btn-outline" id="empty-import">导入图片</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Floating Bottom Icon+Text Dock (Board Mode) -->
+        <div class="tool-dock" id="board-dock">
+          <button class="dock-btn primary" id="btn-snip-region" title="区域/窗口吸附截屏 (Alt+Shift+A)">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+              <circle cx="6" cy="6" r="3" fill="#FEF3C7" stroke="#FFFDF9" stroke-width="1.9"/>
+              <circle cx="6" cy="18" r="3" fill="#FEF3C7" stroke="#FFFDF9" stroke-width="1.9"/>
+              <line x1="20" y1="4" x2="8.12" y2="15.88" stroke="#FFFDF9" stroke-width="2" stroke-linecap="round"/>
+              <line x1="14.47" y1="14.48" x2="20" y2="20" stroke="#FFFDF9" stroke-width="2" stroke-linecap="round"/>
+              <line x1="8.12" y1="8.12" x2="12" y2="12" stroke="#FFFDF9" stroke-width="2" stroke-linecap="round"/>
+            </svg>
+            <span>截屏</span>
+          </button>
+
+          <button class="dock-btn" id="btn-capture-web" title="当前窗口滚动截长图（支持浏览器/微信/文档等任意应用，Alt+Shift+F）">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+              <rect x="4" y="2.5" width="16" height="19" rx="2.5" fill="#DBEAFE" stroke="#2563EB" stroke-width="1.85"/>
+              <path d="M8 7h8M8 10.5h8" stroke="#2563EB" stroke-width="1.6" stroke-linecap="round"/>
+              <path d="M12 13.5v5.5m0 0-2.5-2.5m2.5 2.5 2.5-2.5" stroke="#C94B30" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <span>滚动长图</span>
+          </button>
+
+          <button class="dock-btn" id="btn-add-note" title="在画布上贴一张 Note 便签贴纸 (S)">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+              <path d="M15.5 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8.5Z" fill="#FEF3C7" stroke="#D97706" stroke-width="1.85" stroke-linejoin="round"/>
+              <path d="M15 3v4.5a1.5 1.5 0 0 0 1.5 1.5H21" fill="#FDE68A" stroke="#D97706" stroke-width="1.75" stroke-linejoin="round"/>
+              <path d="M7.5 13h8M7.5 16.5h5" stroke="#B45309" stroke-width="1.7" stroke-linecap="round"/>
+            </svg>
+            <span>Note贴纸</span>
+          </button>
+
+          <button class="dock-btn" id="btn-add-table" title="在画布中添加富媒体表格（支持图片/文字/链接/颜色标类，G）">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+              <rect x="3" y="3" width="18" height="18" rx="2.5" fill="#DCFCE7" stroke="#1F7A4D" stroke-width="1.85"/>
+              <path d="M3 9h18" stroke="#1F7A4D" stroke-width="1.85"/>
+              <path d="M3 15h18M9.5 9v12" stroke="#1F7A4D" stroke-width="1.65"/>
+              <rect x="3.9" y="3.9" width="16.2" height="4.4" rx="1" fill="#86EFAC" opacity="0.7"/>
+            </svg>
+            <span>表格</span>
+          </button>
+
+          <button class="dock-btn" id="btn-add-section" title="在画布中框选组织区域（框选已有元素或拖拽画框，F）">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+              <rect x="3" y="6" width="18" height="15" rx="3" fill="#E0F2FE" stroke="#0284C7" stroke-width="1.85" stroke-dasharray="4 2.5"/>
+              <rect x="5" y="3" width="9" height="5" rx="2" fill="#0284C7"/>
+            </svg>
+            <span>区域框</span>
+          </button>
+
+          <button class="dock-btn" id="btn-stickers-board" title="手绘 Icon / 表情包贴纸库与 AI 批量生成裁剪工坊">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+              <circle cx="12" cy="12" r="9.5" fill="#FEF3C7" stroke="#D97706" stroke-width="1.85"/>
+              <circle cx="9" cy="10" r="1.3" fill="#B45309"/>
+              <circle cx="15" cy="10" r="1.3" fill="#B45309"/>
+              <path d="M8.5 14.2c1 1.8 2.2 2.5 3.5 2.5s2.5-.7 3.5-2.5" stroke="#C94B30" stroke-width="1.9" stroke-linecap="round"/>
+            </svg>
+            <span>表情/图标</span>
+          </button>
+
+          <button class="dock-btn" id="btn-import-img" title="导入本地图片到当前项目">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+              <rect x="3" y="3" width="18" height="18" rx="2.5" fill="#EDE9FE" stroke="#7C3AED" stroke-width="1.85"/>
+              <circle cx="8.8" cy="8.8" r="2.1" fill="#F59E0B" stroke="#D97706" stroke-width="1.2"/>
+              <path d="m21 15.5-3.4-3.4a2 2 0 0 0-2.8 0L7 20" stroke="#7C3AED" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <span>加图</span>
+          </button>
+
+          <span class="dock-sep"></span>
+
+          <button class="dock-btn" id="btn-arrange-grid" title="网格整齐排列所有图片">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+              <rect x="3" y="3" width="7.5" height="7.5" rx="2" fill="#FCE6DF" stroke="#C94B30" stroke-width="1.75"/>
+              <rect x="13.5" y="3" width="7.5" height="7.5" rx="2" fill="#DBEAFE" stroke="#2563EB" stroke-width="1.75"/>
+              <rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2" fill="#DCFCE7" stroke="#1F7A4D" stroke-width="1.75"/>
+              <rect x="3" y="13.5" width="7.5" height="7.5" rx="2" fill="#FEF3C7" stroke="#D97706" stroke-width="1.75"/>
+            </svg>
+            <span>网格</span>
+          </button>
+
+          <button class="dock-btn" id="btn-arrange-row" title="横向流程排列">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+              <rect x="3" y="5" width="4.8" height="14" rx="1.6" fill="#FCE6DF" stroke="#C94B30" stroke-width="1.7"/>
+              <rect x="9.6" y="5" width="4.8" height="14" rx="1.6" fill="#FEF3C7" stroke="#D97706" stroke-width="1.7"/>
+              <rect x="16.2" y="5" width="4.8" height="14" rx="1.6" fill="#DBEAFE" stroke="#2563EB" stroke-width="1.7"/>
+            </svg>
+            <span>横排</span>
+          </button>
+
+          <button class="dock-btn" id="btn-open-folder" title="在资源管理器中打开项目文件夹">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+              <path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" fill="#FFEDD5" stroke="#EA580C" stroke-width="1.8" stroke-linejoin="round"/>
+              <path d="m6 14 1.5-2.5A1.8 1.8 0 0 1 9 10.6h11.5" stroke="#EA580C" stroke-width="1.5" stroke-linecap="round"/>
+            </svg>
+            <span>项目目录</span>
+          </button>
+
+          <span class="dock-sep"></span>
+
+          <button class="dock-btn" id="btn-board-undo" title="撤销画布操作 (Ctrl+Z)" disabled>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+              <path d="M4 7v6h6" stroke="#2563EB" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M20 17a8.5 8.5 0 0 0-8.5-8.5 8.5 8.5 0 0 0-5.8 2.3L4 13" stroke="#2563EB" stroke-width="2" stroke-linecap="round"/>
+            </svg>
+            <span>撤销</span>
+          </button>
+          <button class="dock-btn" id="btn-board-redo" title="重做画布操作 (Ctrl+Y / Ctrl+Shift+Z)" disabled>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+              <path d="M20 7v6h-6" stroke="#1F7A4D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M4 17a8.5 8.5 0 0 1 8.5-8.5 8.5 8.5 0 0 1 5.8 2.3L20 13" stroke="#1F7A4D" stroke-width="2" stroke-linecap="round"/>
+            </svg>
+            <span>重做</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Mode 2: Balsamiq-style Single-Image Focus Editor -->
+      <div class="focus-wrap" id="focus-wrap" style="display:none;">
+        <!-- PowerPoint-style Left Slide Thumbnail Rail -->
+        <aside class="slide-rail" id="slide-rail">
+          <div class="slide-rail-head">
+            <div class="slide-rail-title">
+              <span>项目画面</span>
+              <span class="slide-rail-count" id="slide-rail-count">0</span>
+            </div>
+            <div class="slide-rail-acts">
+              <button class="slide-rail-btn slide-rail-play" id="btn-slide-play" title="从当前页全屏 PPT 放映 (Shift+F5)">
+                <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+              </button>
+              <button class="slide-rail-btn" id="btn-slide-add" title="添加本地图片到当前项目">+</button>
+              <button class="slide-rail-btn" id="btn-slide-toggle" title="折叠 / 展开左侧预览栏">«</button>
+            </div>
+          </div>
+          <div class="slide-list" id="slide-list"></div>
+        </aside>
+
+        <div class="focus-center">
+          <main class="viewport" id="viewport">
+            <div class="stage-wrap" id="stage-wrap">
+              <canvas id="base-canvas"></canvas>
+              <canvas id="overlay-canvas"></canvas>
+              <textarea class="inline-editor" id="inline-editor" style="display:none;"></textarea>
+            </div>
+          </main>
+
+          <!-- Floating Bottom Icon+Text Dock (Focus Mode) -->
+          <div class="tool-dock" id="focus-dock">
+            <button class="dock-btn" id="btn-back-board" title="返回项目无限画布 (Esc)">
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none">
+                <circle cx="12" cy="12" r="9.5" fill="#F1ECE2" stroke="#574E46" stroke-width="1.8"/>
+                <path d="M15.5 12h-7M11.5 8.5 8 12l3.5 3.5" stroke="#574E46" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <span>画布</span>
+            </button>
+            <span class="dock-sep"></span>
+
+            <button class="dock-btn active" data-tool="select" title="选择与拖拽编辑 (V)">
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none">
+                <path d="m4 3.5 6.8 16.5 2.6-6.9 6.9-2.6L4 3.5z" fill="#DBEAFE" stroke="#2563EB" stroke-width="1.85" stroke-linejoin="round"/>
+                <path d="m13.5 13.5 5.5 5.5" stroke="#2563EB" stroke-width="1.9" stroke-linecap="round"/>
+              </svg>
+              <span>选择</span>
+            </button>
+
+            <button class="dock-btn" data-tool="callout" title="手绘箭头+手写批注 (C)">
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none">
+                <path d="M21 14a2.2 2.2 0 0 1-2.2 2.2H8l-4.2 3.8V5.2A2.2 2.2 0 0 1 6 3h12.8A2.2 2.2 0 0 1 21 5.2Z" fill="#FCE6DF" stroke="#C94B30" stroke-width="1.85" stroke-linejoin="round"/>
+                <path d="M8 8.5h8M8 12h5" stroke="#C94B30" stroke-width="1.8" stroke-linecap="round"/>
+              </svg>
+              <span>批注</span>
+            </button>
+
+            <button class="dock-btn" data-tool="note" title="手绘 Note 贴纸便签 (S)">
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none">
+                <path d="M15.5 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8.5Z" fill="#FEF3C7" stroke="#D97706" stroke-width="1.85" stroke-linejoin="round"/>
+                <path d="M15 3v4.5a1.5 1.5 0 0 0 1.5 1.5H21" fill="#FDE68A" stroke="#D97706" stroke-width="1.75" stroke-linejoin="round"/>
+              </svg>
+              <span>贴纸</span>
+            </button>
+
+            <button class="dock-btn" data-tool="arrow" title="手绘弧线箭头 (A)">
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none">
+                <path d="M5 18.5C6.5 11.5 11.5 7.5 18.5 6.5" stroke="#EA580C" stroke-width="2.1" stroke-linecap="round"/>
+                <path d="M13 4.5 19 6.5 16.5 12" stroke="#EA580C" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <span>箭头</span>
+            </button>
+
+            <button class="dock-btn" data-tool="text" title="手写文字标签 (T)">
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none">
+                <rect x="3" y="3.5" width="18" height="17" rx="3" fill="#DCFCE7" stroke="#1F7A4D" stroke-width="1.7"/>
+                <path d="M7.5 8h9M12 8v8.5M9.5 16.5h5" stroke="#1F7A4D" stroke-width="2" stroke-linecap="round"/>
+              </svg>
+              <span>文字</span>
+            </button>
+
+            <button class="dock-btn" data-tool="rect" title="手绘方框 (R)">
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none">
+                <rect x="3.5" y="5" width="17" height="14" rx="2.5" fill="#DBEAFE" stroke="#2563EB" stroke-width="1.9"/>
+              </svg>
+              <span>方框</span>
+            </button>
+
+            <button class="dock-btn" data-tool="ellipse" title="手绘圆圈 (O)">
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none">
+                <ellipse cx="12" cy="12" rx="9" ry="7.5" fill="#EDE9FE" stroke="#7C3AED" stroke-width="1.9"/>
+              </svg>
+              <span>圆圈</span>
+            </button>
+
+            <button class="dock-btn" data-tool="badge" title="步骤序号 (N)">
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none">
+                <circle cx="12" cy="12" r="9" fill="#FCE6DF" stroke="#C94B30" stroke-width="1.9"/>
+                <path d="M12.3 8v8M10 10.2 12.3 8" stroke="#C94B30" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <span>序号</span>
+            </button>
+
+            <button class="dock-btn" data-tool="highlight" title="荧光笔高亮 (H)">
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none">
+                <path d="m9 11-5.5 5.5V20h8.5l3-3" fill="#FEF08A" stroke="#CA8A04" stroke-width="1.8" stroke-linejoin="round"/>
+                <path d="m21.5 11.5-4.3 4.3a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8l4.3-4.3" fill="#FEF9C3" stroke="#CA8A04" stroke-width="1.8" stroke-linecap="round"/>
+              </svg>
+              <span>高亮</span>
+            </button>
+
+            <button class="dock-btn" data-tool="redact" title="马赛克/涂黑打码 (X)">
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none">
+                <rect x="3" y="5" width="6" height="6" rx="1" fill="#CBD5E1" stroke="#475569" stroke-width="1.5"/>
+                <rect x="9" y="5" width="6" height="6" rx="1" fill="#64748B" stroke="#475569" stroke-width="1.5"/>
+                <rect x="15" y="5" width="6" height="6" rx="1" fill="#CBD5E1" stroke="#475569" stroke-width="1.5"/>
+                <rect x="3" y="11" width="6" height="6" rx="1" fill="#64748B" stroke="#475569" stroke-width="1.5"/>
+                <rect x="9" y="11" width="6" height="6" rx="1" fill="#CBD5E1" stroke="#475569" stroke-width="1.5"/>
+                <rect x="15" y="11" width="6" height="6" rx="1" fill="#64748B" stroke="#475569" stroke-width="1.5"/>
+              </svg>
+              <span>打码</span>
+            </button>
+
+            <button class="dock-btn" id="btn-stickers-focus" title="插入手绘 Icon / 表情包贴纸，或 AI 批量生成裁剪">
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none">
+                <circle cx="12" cy="12" r="9.5" fill="#FEF3C7" stroke="#D97706" stroke-width="1.85"/>
+                <circle cx="9" cy="10" r="1.3" fill="#B45309"/>
+                <circle cx="15" cy="10" r="1.3" fill="#B45309"/>
+                <path d="M8.5 14.2c1 1.8 2.2 2.5 3.5 2.5s2.5-.7 3.5-2.5" stroke="#C94B30" stroke-width="1.9" stroke-linecap="round"/>
+              </svg>
+              <span>表情/图标</span>
+            </button>
+
+            <span class="dock-sep"></span>
+            <button class="dock-btn" id="btn-undo" title="撤销 (Ctrl+Z)" disabled>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                <path d="M4 7v6h6" stroke="#2563EB" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M20 17a8.5 8.5 0 0 0-8.5-8.5 8.5 8.5 0 0 0-5.8 2.3L4 13" stroke="#2563EB" stroke-width="2" stroke-linecap="round"/>
+              </svg>
+              <span>撤销</span>
+            </button>
+            <button class="dock-btn" id="btn-redo" title="重做 (Ctrl+Y)" disabled>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                <path d="M20 7v6h-6" stroke="#1F7A4D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M4 17a8.5 8.5 0 0 1 8.5-8.5 8.5 8.5 0 0 1 5.8 2.3L20 13" stroke="#1F7A4D" stroke-width="2" stroke-linecap="round"/>
+              </svg>
+              <span>重做</span>
+            </button>
+          </div>
+
+          <div class="filmstrip" id="filmstrip" style="display:none;"></div>
+        </div>
+
+        <aside class="inspector" id="inspector">
+          <div id="insp-annotation" style="display:none;">
+            <div class="insp-section">
+              <div class="insp-title">当前批注属性</div>
+              <div class="field" id="field-text">
+                <label for="prop-text">手写文字（画布上也可双击编辑）</label>
+                <textarea id="prop-text" class="textarea" placeholder="点这里登录"></textarea>
+              </div>
+              <div class="field" id="field-number" style="display:none;">
+                <label for="prop-number">左上角序号（默认无，设置后显示圆标）</label>
+                <div class="num-stepper">
+                  <button class="btn btn-outline" id="btn-num-clear" title="清除序号">无</button>
+                  <button class="btn btn-outline" id="btn-num-auto" title="自动分配下一个序号">自动</button>
+                  <button class="btn btn-outline" id="btn-num-dec">−</button>
+                  <input id="prop-number" class="input" type="number" min="0" max="99" value="0" style="width:54px;text-align:center;">
+                  <button class="btn btn-outline" id="btn-num-inc">+</button>
+                </div>
+              </div>
+              <div class="field" id="field-note-paper" style="display:none;">
+                <label>贴纸纸色</label>
+                <div class="swatches" id="prop-note-fills">
+                  <button class="swatch" data-fill="yellow" style="background:#FEF3C7" title="奶油黄"></button>
+                  <button class="swatch" data-fill="pink" style="background:#FCE7F3" title="樱花粉"></button>
+                  <button class="swatch" data-fill="green" style="background:#DCFCE7" title="薄荷绿"></button>
+                  <button class="swatch" data-fill="blue" style="background:#DBEAFE" title="天青蓝"></button>
+                  <button class="swatch" data-fill="paper" style="background:#FFF9E8" title="暖宣纸"></button>
+                  <button class="swatch" data-fill="transparent" style="background:repeating-conic-gradient(#DCD6CC 0% 25%,#FFFFFF 0% 50%) 50%/10px 10px" title="无边框透明背景"></button>
+                </div>
+              </div>
+            </div>
+
+            <div class="insp-section">
+              <div class="insp-title">颜色与笔触</div>
+              <div class="swatches" id="prop-colors">
+                <button class="swatch" data-color="#C93B2B" style="background:#C93B2B" title="朱红"></button>
+                <button class="swatch" data-color="#1E1B18" style="background:#1E1B18" title="墨黑"></button>
+                <button class="swatch" data-color="#1D5FA8" style="background:#1D5FA8" title="钴蓝"></button>
+                <button class="swatch" data-color="#286E49" style="background:#286E49" title="森林绿"></button>
+                <button class="swatch" data-color="#C87518" style="background:#C87518" title="琥珀橙"></button>
+                <button class="swatch" data-color="#EAB308" style="background:#EAB308" title="荧光黄"></button>
+                <input type="color" id="prop-color-custom" value="#C93B2B" title="自定义颜色" style="width:25px;height:25px;border:none;background:none;cursor:pointer;">
+              </div>
+              <div class="field">
+                <div class="field-row"><label>线宽</label><span id="val-stroke">4.8</span></div>
+                <input id="prop-stroke" type="range" min="2" max="12" step="0.4" value="4.8">
+              </div>
+              <div class="field">
+                <div class="field-row"><label>手绘抖动度 (Roughness)</label><span id="val-rough">1.5</span></div>
+                <input id="prop-rough" type="range" min="0" max="3.5" step="0.1" value="1.5">
+              </div>
+            </div>
+
+            <div class="insp-section" id="sec-label-style">
+              <div class="insp-title">文字字号与背景样式</div>
+              <div class="field">
+                <div class="field-row"><label>字号</label><span id="val-fontsize">24px</span></div>
+                <input id="prop-fontsize" type="range" min="14" max="54" step="1" value="24">
+              </div>
+              <div class="field" id="field-label-bg">
+                <label>背景与边框</label>
+                <div class="seg seg-grid-2" id="prop-label-style">
+                  <button data-val="plain">无框透明</button>
+                  <button data-val="halo">白边透明</button>
+                  <button data-val="sticky-paper">暖纸卡片</button>
+                  <button data-val="pill">彩色胶囊</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="insp-section" id="sec-arrow-style">
+              <div class="insp-title">箭头弯曲、朝向与端点</div>
+              <div class="field">
+                <label>弯曲方向（一键点击）</label>
+                <div class="seg" id="prop-arrow-bend-dir">
+                  <button data-val="left" title="向左弯曲弧线">↶ 左弯</button>
+                  <button data-val="straight" title="拉直为直线">— 拉直</button>
+                  <button data-val="right" title="向右弯曲弧线">↷ 右弯</button>
+                  <button data-val="flip" title="翻转当前弯曲方向">⇅ 翻转</button>
+                </div>
+              </div>
+              <div class="field">
+                <div class="field-row"><label>弯曲幅度</label><span id="val-arrow-bend">右弯 28</span></div>
+                <input id="prop-arrow-bend" type="range" min="-140" max="140" step="4" value="28">
+              </div>
+              <div class="field">
+                <div class="field-row">
+                  <label style="margin:0;">箭头朝向</label>
+                  <button class="btn btn-outline" id="btn-arrow-reverse" type="button" style="padding:4px 10px;font-size:12px;" title="一键首尾反转箭头指向">⇄ 反转朝向</button>
+                </div>
+              </div>
+              <div class="field">
+                <label>箭头端点</label>
+                <div class="seg" id="prop-arrow-head">
+                  <button data-val="sketch-open">单向 →</button>
+                  <button data-val="sketch-filled">实心 ➤</button>
+                  <button data-val="sketch-both">双向 ↔</button>
+                  <button data-val="none">无箭头</button>
+                </div>
+              </div>
+              <div class="field" id="field-highlight">
+                <label>目标圈选</label>
+                <div class="seg" id="prop-highlight">
+                  <button data-val="round-rect">圆角框</button>
+                  <button data-val="ellipse">手绘圈</button>
+                  <button data-val="underline">下划线</button>
+                  <button data-val="none">无框</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="insp-section" id="sec-redact-style" style="display:none;">
+              <div class="insp-title">打码样式</div>
+              <div class="seg" id="prop-redact-style">
+                <button data-val="mosaic">像素马赛克</button>
+                <button data-val="blur">柔和模糊</button>
+                <button data-val="ink-bar">手绘涂黑</button>
+              </div>
+            </div>
+
+            <div class="insp-section">
+              <div class="insp-title">层级与组合</div>
+              <div class="layer-grid">
+                <button class="btn btn-outline" id="btn-f-front" title="置于顶层 (Ctrl+Shift+])">置顶</button>
+                <button class="btn btn-outline" id="btn-f-forward" title="上移一层 (Ctrl+])">上移</button>
+                <button class="btn btn-outline" id="btn-f-backward" title="下移一层 (Ctrl+[)">下移</button>
+                <button class="btn btn-outline" id="btn-f-back" title="置于底层 (Ctrl+Shift+[)">置底</button>
+              </div>
+              <div class="field-row">
+                <button class="btn btn-outline" id="btn-f-group" style="flex:1;justify-content:center;" title="组合多选标注 (Ctrl+G)">组合</button>
+                <button class="btn btn-outline" id="btn-f-ungroup" style="flex:1;justify-content:center;" title="解散标注组合 (Ctrl+Shift+G)">解散</button>
+              </div>
+            </div>
+
+            <div class="insp-section">
+              <button class="btn btn-outline" id="btn-dup" style="width:100%;justify-content:center;">复制对象</button>
+              <button class="btn btn-danger" id="btn-delete" style="justify-content:center;">删除此标注 (Del)</button>
+            </div>
+          </div>
+
+          <div id="insp-canvas">
+            <div class="insp-section">
+              <div class="insp-title">当前画面信息</div>
+              <div class="field">
+                <label for="prop-item-title">画面标题</label>
+                <input id="prop-item-title" class="input" placeholder="如：01 · 首页登录">
+              </div>
+            </div>
+            <div class="insp-section">
+              <div class="insp-title">画布与外框美化</div>
+              <div class="field">
+                <label>展示外框</label>
+                <div class="seg" id="prop-frame">
+                  <button data-val="none">无外框</button>
+                  <button data-val="paper">暖纸留白</button>
+                  <button data-val="browser">手绘浏览器</button>
+                </div>
+              </div>
+              <div class="field">
+                <label for="prop-frame-title">浏览器标题栏</label>
+                <input id="prop-frame-title" class="input" placeholder="如：手绘风生图工作台">
+              </div>
+            </div>
+            <div class="insp-section">
+              <div class="insp-title">自动保存提示</div>
+              <div style="color:var(--ink-muted);line-height:1.65;font-size:12px;">
+                • 所有修改自动写入 <code>project.hmark.json</code>。<br>
+                • 拖动便签文字，手绘箭头自动联动。<br>
+                • 拖动中段<b style="color:var(--ok);">绿色圆点</b>自由弯曲弧度。<br>
+                • 按 <code>Esc</code> 返回项目无限画布。
+              </div>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </div>
+
+    <footer class="statusbar">
+      <span class="status-path" id="status-path">加载项目中…</span>
+      <span id="status-meta">0 张图片 · 0 条贴纸</span>
+    </footer>
+  </div>
+
+  <!-- Project Hub Modal (Open previously saved projects, search, create, rename, delete) -->
+  <div class="modal-backdrop" id="proj-hub-modal">
+    <div class="modal modal-lg">
+      <div class="modal-head">
+        <h3>项目中心 · 打开或新建项目</h3>
+        <button class="btn" id="proj-hub-close">关闭</button>
+      </div>
+
+      <div class="field-row">
+        <input id="proj-search" class="input" placeholder="搜索之前保存的项目名称或路径…">
+        <button class="btn btn-primary" id="proj-new-toggle">＋ 新建项目</button>
+      </div>
+
+      <div class="proj-list" id="proj-list"></div>
+
+      <div class="modal-footer">
+        <div class="bar-group">
+          <button class="btn btn-outline" id="proj-open-external">打开项目文件夹…</button>
+          <button class="btn btn-outline" id="proj-open-file">打开 project.hmark.json…</button>
+        </div>
+        <button class="btn btn-outline" id="proj-reveal-active">在资源管理器查看当前项目</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Dedicated New Project Modal (Name + Save Directory Picker) -->
+  <div class="modal-backdrop" id="new-proj-modal">
+    <div class="modal" style="width:540px;">
+      <div class="modal-head">
+        <h3>新建项目</h3>
+        <button class="btn" id="np-close" type="button">关闭</button>
+      </div>
+      <div class="field">
+        <label for="np-name">项目名称</label>
+        <input id="np-name" class="input" placeholder="例如：手绘风操作手册 / 2026 产品评审">
+      </div>
+      <div class="field">
+        <label for="np-parent-dir">保存目录（所有图片、标注和 project.hmark.json 将保存在此）</label>
+        <div class="field-row">
+          <input id="np-parent-dir" class="input" placeholder="选择或输入保存目录路径…">
+          <button class="btn btn-outline" id="np-pick-dir" type="button">选择目录…</button>
+        </div>
+      </div>
+      <label class="check-row" style="font-size:12.5px;">
+        <input type="checkbox" id="np-create-subfolder" checked>
+        <span>在所选目录下按项目名自动创建子文件夹</span>
+      </label>
+      <div class="np-path-preview" id="np-preview-path"></div>
+      <div class="modal-footer">
+        <button class="btn btn-outline" id="np-cancel" type="button">取消</button>
+        <button class="btn btn-primary" id="np-submit" type="button">创建并打开项目</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Capture Modal -->
+  <div class="modal-backdrop" id="capture-modal">
+    <div class="modal">
+      <div class="modal-head">
+        <h3>抓拍网页、客户端或窗口</h3>
+        <button class="btn" id="cap-cancel">关闭</button>
+      </div>
+      <div class="field">
+        <label>输入网页 URL 或应用名称（如「手绘风客户端」）</label>
+        <input id="cap-query" class="input" placeholder="例如：https://handraw-style.com 或 手绘风客户端">
+      </div>
+      <label class="check-row">
+        <input type="checkbox" id="cap-fullpage" checked>
+        <span><b>网页整页截屏（长图）</b>：自动滚动触发懒加载并完整截取整个页面</span>
+      </label>
+      <div class="field">
+        <label>快捷目标</label>
+        <div class="chip-list" id="cap-targets"></div>
+      </div>
+      <div class="field">
+        <label>或按桌面窗口直接截屏</label>
+        <select id="cap-window" class="select">
+          <option value="">-- 不选窗口（按上方 URL / 应用名抓拍） --</option>
+        </select>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline" id="cap-snip-win">屏幕鼠标选窗口</button>
+        <div class="modal-footer-right">
+          <button class="btn btn-primary" id="cap-go">抓拍并加入项目</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Crop Image Modal -->
+  <div class="modal-backdrop" id="crop-modal">
+    <div class="modal modal-lg" style="width:760px;">
+      <div class="modal-head">
+        <h3 id="crop-title">裁剪图片区域</h3>
+        <button class="btn" id="crop-cancel">取消</button>
+      </div>
+      <div class="crop-stage" id="crop-stage">
+        <canvas id="crop-canvas"></canvas>
+      </div>
+      <div class="modal-footer">
+        <div class="bar-group">
+          <span id="crop-info" style="font-size:12px;color:var(--ink-muted);font-family:var(--font-mono);">拖拽框选保留区域</span>
+          <button class="btn btn-outline" id="crop-restore" style="display:none;">复原未裁剪原图</button>
+        </div>
+        <button class="btn btn-primary" id="crop-apply">应用裁剪并自动保存</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Global Hotkeys Modal -->
+  <div class="modal-backdrop" id="hotkey-modal">
+    <div class="modal">
+      <div class="modal-head">
+        <h3>全局快捷键设置</h3>
+        <button class="btn" id="hk-cancel">关闭</button>
+      </div>
+      <div class="field"><label>区域 / 窗口吸附截屏</label><input id="hk-region" class="input" placeholder="Alt+Shift+A"></div>
+      <div class="field"><label>剪贴板贴图入库</label><input id="hk-window" class="input" placeholder="Alt+Shift+W"></div>
+      <div class="field"><label>当前窗口滚动截长图（任意应用）</label><input id="hk-fullpage" class="input" placeholder="Alt+Shift+F"></div>
+      <div class="field"><label>显示 / 隐藏桌面悬浮球</label><input id="hk-orb" class="input" placeholder="Alt+Shift+B"></div>
+      <div style="font-size:12px;color:var(--ink-muted);">格式如 <code>Alt+Shift+A</code>、<code>Ctrl+Shift+1</code>、<code>F1</code>，保存后立即生效。</div>
+      <div class="modal-footer">
+        <span></span>
+        <button class="btn btn-primary" id="hk-save">保存并应用</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Hand-Drawn Sticker Library & AI Batch Sprite-Sheet Generator / Slicer Modal -->
+  <div class="modal-backdrop" id="sticker-modal">
+    <div class="modal modal-lg" style="width:760px;">
+      <div class="modal-head">
+        <h3>手绘 Icon & 表情包工坊</h3>
+        <div class="bar-group">
+          <div class="view-switch" id="sticker-tabs">
+            <button data-tab="library" class="active">贴纸库（点选即贴）</button>
+            <button data-tab="forge">AI 批量生成 & 网格裁剪</button>
+          </div>
+          <button class="btn" id="sticker-close">关闭</button>
+        </div>
+      </div>
+
+      <!-- Tab 1: Sticker Library -->
+      <div id="sticker-tab-library" class="sticker-tab-body">
+        <div class="sticker-packs" id="sticker-packs"></div>
+      </div>
+
+      <!-- Tab 2: Batch AI Generator & Grid Slicer -->
+      <div id="sticker-tab-forge" class="sticker-tab-body" style="display:none;">
+        <div class="forge-controls">
+          <div class="field">
+            <label>批量生成主题（AI 将一次生成整张多格合图，再自动裁剪去白底）</label>
+            <input id="forge-topic" class="input" placeholder="例如：可爱橘猫职场表情包、手绘风软件操作图标、手账装饰小箭头">
+          </div>
+          <div class="chip-list" id="forge-presets">
+            <button class="chip" data-topic="可爱橘猫职场日常反应表情包">橘猫职场表情</button>
+            <button class="chip" data-topic="手绘风软件界面常用操作图标，如设置、搜索、锁定、云上传、下载、刷新、通知、编辑、分享">软件常用 Icon</button>
+            <button class="chip" data-topic="可爱手账装饰小贴纸，如蝴蝶结、小花、咖啡杯、太阳、云朵、对话框、闪光、丝带、皇冠">手账装饰贴纸</button>
+            <button class="chip" data-topic="产品评审状态手绘徽章，如BUG虫子、VIP皇冠、NEW新品、HOT热门、OK通过、PASS、TOP1、IDEA、URGENT">评审状态徽章</button>
+          </div>
+          <div class="field-row" style="gap:10px;flex-wrap:wrap;">
+            <div class="field" style="flex:1;min-width:140px;">
+              <label>贴纸包名称</label>
+              <input id="forge-pack-name" class="input" placeholder="如：橘猫表情包">
+            </div>
+            <div class="field" style="width:120px;">
+              <label>网格规格</label>
+              <select id="forge-grid" class="select">
+                <option value="2x2">2×2（4 个）</option>
+                <option value="3x3" selected>3×3（9 个）</option>
+                <option value="4x3">4×3（12 个）</option>
+                <option value="4x4">4×4（16 个）</option>
+              </select>
+            </div>
+            <label class="check-row" style="margin-top:18px;">
+              <input type="checkbox" id="forge-removebg" checked>
+              <span>自动去白底透明</span>
+            </label>
+          </div>
+          <div class="field-row">
+            <div class="bar-group">
+              <button class="btn btn-primary" id="forge-gen-btn">AI 一键生成多格合图</button>
+              <button class="btn btn-outline" id="forge-upload-btn">导入本地多格合图…</button>
+              <input type="file" id="forge-file-input" accept="image/*" hidden>
+            </div>
+            <button class="btn btn-primary" id="forge-slice-btn" disabled style="background:linear-gradient(145deg,#25855A,#1B6844);">一键裁剪入库</button>
+          </div>
+        </div>
+        <div class="forge-preview-wrap" id="forge-preview-wrap">
+          <div class="forge-empty" id="forge-empty">点击「AI 一键生成多格合图」或导入本地合图，预览红色裁剪网格后一键批量切图入库。</div>
+          <canvas id="forge-canvas" style="display:none;"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- AI Image Endpoint Configuration & Quick Generate Modal -->
+  <div class="modal-backdrop" id="ai-config-modal">
+    <div class="modal modal-lg" style="width:660px;">
+      <div class="modal-head">
+        <h3>AI 生图接口配置与快速生图</h3>
+        <button class="btn" id="ai-cfg-close">关闭</button>
+      </div>
+
+      <div class="field">
+        <label>快速预设（OpenAI 兼容 <code>/v1/images/generations</code> 协议）</label>
+        <div class="chip-list" id="ai-cfg-presets">
+          <button class="chip" data-url="http://127.0.0.1:3425/v1" data-key="magpie" data-model="gpt-image-2.6">本地 Magpie · gpt-image-2.6</button>
+          <button class="chip" data-url="https://api.openai.com/v1" data-key="" data-model="gpt-image-1">OpenAI 官方 · gpt-image-1</button>
+          <button class="chip" data-url="http://127.0.0.1:3000/v1" data-key="" data-model="dall-e-3">本地中转 · dall-e-3</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="ai-cfg-url">接口地址 (Base URL)</label>
+        <input id="ai-cfg-url" class="input" placeholder="http://127.0.0.1:3425/v1">
+      </div>
+
+      <div class="field-row" style="gap:12px;">
+        <div class="field" style="flex:1.2;">
+          <label for="ai-cfg-key">API Key</label>
+          <div style="display:flex;gap:6px;">
+            <input id="ai-cfg-key" class="input" type="password" placeholder="sk-... 或 magpie" style="flex:1;">
+            <button class="btn btn-outline" id="ai-cfg-toggle-key" type="button" style="white-space:nowrap;">显示</button>
+          </div>
+        </div>
+        <div class="field" style="flex:1;">
+          <label for="ai-cfg-model">模型名称 (Model)</label>
+          <input id="ai-cfg-model" class="input" placeholder="gpt-image-2.6">
+        </div>
+      </div>
+
+      <div class="chip-list" id="ai-cfg-model-chips">
+        <button class="chip" data-m="gpt-image-2.6">gpt-image-2.6</button>
+        <button class="chip" data-m="gpt-image-1">gpt-image-1</button>
+        <button class="chip" data-m="dall-e-3">dall-e-3</button>
+        <button class="chip" data-m="flux-pro">flux-pro</button>
+      </div>
+
+      <div class="field-row" style="gap:12px;">
+        <div class="field" style="flex:1;">
+          <label for="ai-cfg-size">默认生成尺寸</label>
+          <select id="ai-cfg-size" class="select">
+            <option value="1024x1024">1024×1024（方图 1:1）</option>
+            <option value="1536x1024">1536×1024（横图 3:2）</option>
+            <option value="1024x1536">1024×1536（竖图 2:3）</option>
+            <option value="1792x1024">1792×1024（宽屏 16:9）</option>
+            <option value="1024x1792">1024×1792（长竖屏 9:16）</option>
+          </select>
+        </div>
+        <div class="field" style="width:140px;">
+          <label for="ai-cfg-timeout">单张超时（秒）</label>
+          <input id="ai-cfg-timeout" class="input" type="number" min="15" max="600" value="120">
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="ai-cfg-suffix">默认全局画风后缀（可选，生图时自动附加）</label>
+        <input id="ai-cfg-suffix" class="input" placeholder="例如：温暖手绘插画风格，线条清晰，无水印">
+      </div>
+
+      <div id="ai-cfg-status" class="ai-status-box" style="display:none;"></div>
+
+      <div class="ai-quick-gen-box">
+        <div style="font-size:12px;font-weight:700;color:var(--ink);margin-bottom:6px;">快速试画一张（直接生成到当前画布）</div>
+        <div style="display:flex;gap:8px;">
+          <input id="ai-quick-prompt" class="input" placeholder="输入提示词，如：一只戴着草帽画画的可爱柴犬，暖纸手绘插画风" style="flex:1;">
+          <button class="btn btn-outline" id="ai-quick-go" type="button" style="white-space:nowrap;">立即生图</button>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <div class="bar-group">
+          <button class="btn btn-outline" id="ai-cfg-reset" type="button">恢复默认</button>
+          <button class="btn btn-outline" id="ai-cfg-test" type="button">测试连通性</button>
+        </div>
+        <button class="btn btn-primary" id="ai-cfg-save" type="button">保存接口配置</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Import Excel / CSV / Paste Table Modal -->
+  <div class="modal-backdrop" id="table-import-modal">
+    <div class="modal modal-lg" style="width:760px;">
+      <div class="modal-head">
+        <h3>导入表格（Excel / CSV / 直接粘贴）</h3>
+        <button class="btn" id="imp-tbl-close">关闭</button>
+      </div>
+
+      <div class="imp-dropzone" id="imp-dropzone">
+        <div class="imp-dz-text">
+          <b>点击选择或拖入 Excel (.xlsx) / CSV (.csv) / TSV 文件</b>
+          <span>也可直接在画布空白处按 <kbd>Ctrl+V</kbd> 直接粘贴 Excel / WPS / 飞书表格</span>
+        </div>
+        <button class="btn btn-outline" id="imp-pick-file" type="button">选择文件…</button>
+        <input type="file" id="imp-file-input" accept=".xlsx,.csv,.tsv,.txt" hidden>
+      </div>
+
+      <div class="field-row" id="imp-sheet-row" style="display:none;gap:10px;">
+        <div class="field" style="flex:1;">
+          <label for="imp-sheet-select">选择 Excel 工作表 (Sheet)</label>
+          <select id="imp-sheet-select" class="select"></select>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="imp-paste-area">或直接在此粘贴表格内容（支持 Excel / WPS / 飞书 / CSV / Markdown 表格）</label>
+        <textarea id="imp-paste-area" class="textarea" rows="4" placeholder="在此 Ctrl+V 粘贴表格行，例如：&#10;角色	场景	风格&#10;柴犬程序员	咖啡馆写代码	暖纸水彩手绘&#10;橘猫插画师	阳光画室	日系治愈绘本"></textarea>
+      </div>
+
+      <div class="field-row" style="gap:12px;flex-wrap:wrap;">
+        <div class="field" style="flex:1.2;min-width:180px;">
+          <label for="imp-tbl-title">表格名称</label>
+          <input id="imp-tbl-title" class="input" placeholder="如：批量生图脚本表">
+        </div>
+        <div class="field" style="flex:1;min-width:180px;">
+          <label for="imp-tbl-target">导入方式</label>
+          <select id="imp-tbl-target" class="select">
+            <option value="">新建画布表格</option>
+          </select>
+        </div>
+        <label class="check-row" style="margin-top:18px;">
+          <input type="checkbox" id="imp-tbl-header" checked>
+          <span>首行作为列标题</span>
+        </label>
+      </div>
+
+      <div class="imp-preview-wrap">
+        <div class="imp-preview-head">
+          <span>解析预览</span>
+          <span id="imp-preview-meta" style="font-family:var(--font-mono);font-size:11.5px;color:var(--ink-muted);">等待选择文件或粘贴表格…</span>
+        </div>
+        <div class="imp-preview-scroll" id="imp-preview-box">
+          <div class="imp-preview-empty">支持 .xlsx、.csv、.tsv、Excel/WPS 复制粘贴及 Markdown 表格，导入后可直接拼接多列批量 AI 生图。</div>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button class="btn btn-outline" id="imp-tbl-clear" type="button">清空</button>
+        <button class="btn btn-primary" id="imp-tbl-confirm" type="button" disabled>导入到画布</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Table Multi-Cell Splice Batch AI Image Generation Modal -->
+  <div class="modal-backdrop" id="batch-gen-modal">
+    <div class="modal modal-lg" style="width:900px;max-height:92vh;">
+      <div class="modal-head">
+        <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+          <h3 id="bg-modal-title" style="white-space:nowrap;">表格多单元拼接 · 批量 AI 生图</h3>
+          <span class="bg-endpoint-pill" id="bg-endpoint-pill">gpt-image-2.6</span>
+          <button class="btn btn-outline" id="bg-open-ai-cfg" type="button" style="padding:4px 9px;font-size:12px;">接口设置</button>
+        </div>
+        <div class="bar-group">
+          <div class="view-switch" id="bg-mode-tabs">
+            <button data-mode="rows" class="active">按行拼接批量生成</button>
+            <button data-mode="cells">跨行列自由选格拼接</button>
+          </div>
+          <button class="btn" id="bg-close" type="button">关闭</button>
+        </div>
+      </div>
+
+      <!-- Mode 1: Row-by-Row Multi-Column Splice Batch -->
+      <div id="bg-pane-rows" class="bg-pane">
+        <div class="bg-config-card">
+          <div class="field">
+            <div class="field-row" style="margin-bottom:4px;">
+              <label style="margin:0;">1. 点击勾选要拼接的列（按勾选顺序自动拼接，也可点击下方模板自由排版）</label>
+              <div style="display:flex;align-items:center;gap:6px;">
+                <span style="font-size:11.5px;color:var(--ink-muted);">分隔符</span>
+                <select id="bg-sep" class="select" style="width:92px;padding:3px 6px;font-size:12px;">
+                  <option value="，">中文逗号 ，</option>
+                  <option value=", ">英文逗号 , </option>
+                  <option value=" ">空格</option>
+                  <option value="；">分号 ；</option>
+                  <option value="\n">换行</option>
+                </select>
+                <button class="btn btn-outline" id="bg-reset-tpl" type="button" style="padding:3px 8px;font-size:11.5px;">同步模板</button>
+              </div>
+            </div>
+            <div class="bg-col-chips" id="bg-col-chips"></div>
+          </div>
+
+          <div class="field-row" style="gap:10px;align-items:flex-start;">
+            <div class="field" style="flex:1.6;">
+              <label for="bg-template">2. 拼接提示词模板（使用 <code>{{列名}}</code> 引用单元格，支持自定义前后缀）</label>
+              <input id="bg-template" class="input" placeholder="例如：{{角色}}，在{{场景}}，{{风格}}">
+            </div>
+            <div class="field" style="flex:1;">
+              <label for="bg-style-suffix">附加画风/质量词（可选）</label>
+              <input id="bg-style-suffix" class="input" placeholder="如：高清手绘插画风，细节精致">
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-tasks-bar">
+          <div class="bar-group">
+            <button class="btn btn-outline" id="bg-sel-all" type="button" style="padding:4px 9px;font-size:12px;">全选</button>
+            <button class="btn btn-outline" id="bg-sel-empty" type="button" style="padding:4px 9px;font-size:12px;">仅选目标列无图行</button>
+            <button class="btn btn-outline" id="bg-sel-none" type="button" style="padding:4px 9px;font-size:12px;">全不选</button>
+            <span id="bg-sel-summary" style="font-size:12px;font-weight:700;color:var(--accent);margin-left:6px;">已选 0 行</span>
+          </div>
+          <div class="bar-group" style="font-size:12px;color:var(--ink-muted);">
+            <span>生成结果写入列：</span>
+            <select id="bg-target-col" class="select" style="width:170px;padding:4px 8px;font-size:12px;"></select>
+          </div>
+        </div>
+
+        <div class="bg-task-list" id="bg-task-list"></div>
+      </div>
+
+      <!-- Mode 2: Free Cross-Row / Cross-Col Cell Picker -->
+      <div id="bg-pane-cells" class="bg-pane" style="display:none;">
+        <div style="font-size:12.5px;color:var(--ink-muted);">
+          点击下方任意多个单元格（可跨行、跨列），将按点击顺序（① ② ③…）拼接成一条完整提示词并生成图片：
+        </div>
+        <div class="bg-free-grid-wrap" id="bg-free-grid"></div>
+        <div class="field">
+          <div class="field-row">
+            <label for="bg-free-prompt" style="margin:0;">已选单元格拼接结果（支持手动微调）</label>
+            <button class="btn btn-outline" id="bg-free-clear" type="button" style="padding:3px 8px;font-size:11.5px;">清空所选格子</button>
+          </div>
+          <textarea id="bg-free-prompt" class="textarea" rows="3" placeholder="点击上方表格中的任意多个单元格，这里会自动拼接它们的文字内容…"></textarea>
+        </div>
+        <div class="field-row" style="gap:10px;align-items:center;">
+          <div style="display:flex;align-items:center;gap:8px;flex:1;">
+            <span style="font-size:12px;color:var(--ink-muted);white-space:nowrap;">图片标题：</span>
+            <input id="bg-free-title" class="input" placeholder="AI 拼接配图" style="flex:1;">
+          </div>
+          <span id="bg-free-status" style="font-size:12px;color:var(--ink-muted);"></span>
+          <button class="btn btn-primary" id="bg-free-run" type="button">拼接生成 1 张图到画布</button>
+        </div>
+      </div>
+
+      <!-- Shared Batch Output Footer -->
+      <div class="bg-footer">
+        <div class="bg-footer-opts">
+          <select id="bg-size" class="select" style="width:130px;padding:5px 8px;font-size:12px;">
+            <option value="1024x1024">1024×1024 (1:1)</option>
+            <option value="1536x1024">1536×1024 (3:2)</option>
+            <option value="1024x1536">1024×1536 (2:3)</option>
+            <option value="1792x1024">1792×1024 (16:9)</option>
+            <option value="1024x1792">1024×1792 (9:16)</option>
+          </select>
+          <select id="bg-concurrency" class="select" style="width:96px;padding:5px 8px;font-size:12px;" title="同时生图并发数">
+            <option value="1">1 并发</option>
+            <option value="2" selected>2 并发</option>
+            <option value="3">3 并发</option>
+          </select>
+          <label class="check-row" style="font-size:12px;">
+            <input type="checkbox" id="bg-add-board">
+            <span>同时添加到画布画板</span>
+          </label>
+        </div>
+        <div class="bg-footer-run">
+          <div class="bg-progress-wrap" id="bg-progress-wrap" style="display:none;">
+            <div class="bg-progress-bar"><div class="bg-progress-fill" id="bg-progress-fill"></div></div>
+            <span id="bg-progress-text">0 / 0</span>
+          </div>
+          <button class="btn btn-outline" id="bg-stop" type="button" style="display:none;">停止剩余</button>
+          <button class="btn btn-primary" id="bg-start" type="button">开始批量生图</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Fullscreen PPT Presentation Player -->
+  <div class="ppt-overlay" id="ppt-overlay" style="display:none;" tabindex="-1">
+    <div class="ppt-stage" id="ppt-stage">
+      <canvas id="ppt-canvas" class="ppt-canvas"></canvas>
+      <div class="ppt-blackout" id="ppt-blackout" style="display:none;">
+        <span>黑屏暂停 · 按 B 或点击恢复演示</span>
+      </div>
+      <div class="ppt-laser" id="ppt-laser" style="display:none;"></div>
+
+      <button class="ppt-edge-btn ppt-edge-prev" id="ppt-edge-prev" type="button" title="上一页 (←)">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+      </button>
+      <button class="ppt-edge-btn ppt-edge-next" id="ppt-edge-next" type="button" title="下一页 (→ / 空格)">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+      </button>
+    </div>
+
+    <div class="ppt-strip" id="ppt-strip" style="display:none;"></div>
+
+    <div class="ppt-hud" id="ppt-hud">
+      <button class="ppt-hud-btn" id="ppt-prev" type="button" title="上一页 (←)">◀</button>
+      <div class="ppt-hud-info">
+        <span class="ppt-counter" id="ppt-counter">01 / 01</span>
+        <span class="ppt-title" id="ppt-title">未命名画面</span>
+      </div>
+      <button class="ppt-hud-btn" id="ppt-next" type="button" title="下一页 (→ / 空格)">▶</button>
+      <span class="ppt-hud-sep"></span>
+      <button class="ppt-hud-btn" id="ppt-btn-strip" type="button" title="展开/收起底部页面导览 (G)">页面</button>
+      <button class="ppt-hud-btn" id="ppt-btn-laser" type="button" title="激光笔模式 (L)">激光笔</button>
+      <button class="ppt-hud-btn" id="ppt-btn-blackout" type="button" title="黑屏暂停 (B)">黑屏</button>
+      <button class="ppt-hud-btn" id="ppt-btn-fullscreen" type="button" title="切换全屏 (F)">全屏</button>
+      <button class="ppt-hud-btn ppt-hud-exit" id="ppt-btn-exit" type="button" title="退出放映 (Esc)">退出</button>
+    </div>
+
+    <div class="ppt-progress"><div class="ppt-progress-fill" id="ppt-progress-fill"></div></div>
+  </div>
+
+  <div class="ctx-menu" id="ctx-menu"></div>
+  <div class="toast" id="toast"></div>
+
+  <script src="/js/i18n.js"></script>
+  <script src="/vendor/rough.min.js"></script>
+  <script src="/js/renderer.js"></script>
+  <script src="/js/board.js"></script>
+  <script src="/js/editor.js"></script>
+  <script src="/js/app.js"></script>
+</body>
+</html>

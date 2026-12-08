@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>handraw-mark-snip</title>
+  <style>
+    * { box-sizing: border-box; user-select: none; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background: #141210;
+      cursor: crosshair;
+      font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    }
+
+    canvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+    }
+
+    .hint-pill {
+      position: fixed;
+      top: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(30, 27, 24, 0.88);
+      color: #FFFDF9;
+      padding: 7px 16px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      pointer-events: none;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+      border: 1px solid rgba(255, 253, 249, 0.14);
+      z-index: 20;
+      white-space: nowrap;
+    }
+
+    .toolbar {
+      position: fixed;
+      display: none;
+      align-items: center;
+      gap: 6px;
+      background: #FFFDF9;
+      padding: 6px 8px;
+      border-radius: 10px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.34);
+      border: 1px solid rgba(30, 27, 24, 0.14);
+      z-index: 30;
+    }
+
+    .toolbar.open { display: flex; }
+
+    .tbtn {
+      appearance: none;
+      border: 1px solid rgba(30, 27, 24, 0.12);
+      background: #F6F3EC;
+      color: #1E1B18;
+      padding: 6px 11px;
+      border-radius: 7px;
+      font-size: 12.5px;
+      cursor: pointer;
+      font-family: inherit;
+      white-space: nowrap;
+    }
+
+    .tbtn:hover { background: #EFEAE0; }
+    .tbtn-primary {
+      background: #B74227;
+      color: #FFFDF9;
+      border-color: #B74227;
+      font-weight: 600;
+    }
+    .tbtn-primary:hover { background: #99331B; }
+  </style>
+</head>
+<body>
+  <canvas id="c"></canvas>
+  <div class="hint-pill" id="hint">移动鼠标自动吸附窗口 · 单击截取窗口 · 拖拽框选区域 · Esc 取消</div>
+  <div class="toolbar" id="toolbar">
+    <button class="tbtn tbtn-primary" id="act-edit">✎ 加入项目并标注</button>
+    <button class="tbtn" id="act-scroll">📜 滚动截长图</button>
+    <button class="tbtn" id="act-add">✓ 加入当前项目 (Enter)</button>
+    <button class="tbtn" id="act-copy">📋 仅复制</button>
+    <button class="tbtn" id="act-cancel">✕ 取消</button>
+  </div>
+
+  <script src="/js/i18n.js"></script>
+  <script>
+    const canvas = document.getElementById('c');
+    const ctx = canvas.getContext('2d');
+    const toolbar = document.getElementById('toolbar');
+    const hint = document.getElementById('hint');
+    const params = new URLSearchParams(location.search);
+    const startMode = params.get('mode') || 'region';
+
+    let meta = null;
+    let img = null;
+    let hoveredWin = null;
+    let selection = null; // { x, y, w, h, title, windowHandle }
+    let dragging = false;
+    let dragStart = null;
+    let scaleX = 1, scaleY = 1;
+
+    async function init() {
+      if (window.I18N) {
+        await window.I18N.init().catch(() => {});
+      }
+      const mRes = await fetch('/api/snip/meta');
+      meta = await mRes.json();
+      img = new Image();
+      await new Promise((resolve, reject) => {
+        img.onload = resolve;
+        img.onerror = reject;
+        img.src = '/api/snip/screen.png?t=' + Date.now();
+      });
+
+      canvas.width = meta.width;
+      canvas.height = meta.height;
+      scaleX = meta.width / window.innerWidth;
+      scaleY = meta.height / window.innerHeight;
+      if (startMode === 'window') {
+        hint.textContent = '按窗口截屏：移动鼠标高亮窗口，单击截取 · 也可拖拽框选 · Esc 取消';
+      } else if (startMode === 'scroll') {
+        hint.textContent = '窗口滚动长截屏（支持微信/浏览器/任意应用）：单击高亮窗口或拖拽框选可滚动区域 · 滚动中按 Esc 随时结束';
+        const btnScroll = document.getElementById('act-scroll');
+        const btnEdit = document.getElementById('act-edit');
+        btnScroll.classList.add('tbtn-primary');
+        btnScroll.textContent = '📜 开始滚动截长图 (Enter)';
+        btnEdit.classList.remove('tbtn-primary');
+      }
+      draw();
+    }
+
+    function toImgPt(e) {
+      return {
+        x: Math.round(e.clientX * scaleX),
+        y: Math.round(e.clientY * scaleY),
+      };
+    }
+
+    function findWindowAt(pt) {
+      if (!meta || !meta.windows) return null;
+      for (const w of meta.windows) {
+        if (pt.x >= w.x && pt.x <= w.x + w.width && pt.y >= w.y && pt.y <= w.y + w.height) {
+          return w;
+        }
+      }
+      return null;
+    }
+
+    function activeRect() {
+      if (selection) return selection;
+      if (hoveredWin) {
+        return {
+          x: Math.max(0, hoveredWin.x),
+          y: Math.max(0, hoveredWin.y),
+          w: Math.min(meta.width - Math.max(0, hoveredWin.x), hoveredWin.width),
+          h: Math.min(meta.height - Math.max(0, hoveredWin.y), hoveredWin.height),
+          title: hoveredWin.title,
+          windowHandle: hoveredWin.handle,
+        };
+      }
+      return null;
+    }
+
+    function draw() {
+      if (!img || !meta) return;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+      // Dim whole desktop
+      ctx.fillStyle = 'rgba(20, 18, 16, 0.42)';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      const r = activeRect();
+      if (r && r.w > 2 && r.h > 2) {
+        // Reveal crisp bright area inside selection/window
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(r.x, r.y, r.w, r.h);
+        ctx.clip();
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        ctx.restore();
+
+        // Vermilion selection frame
+        ctx.save();
+        ctx.strokeStyle = '#D45538';
+        ctx.lineWidth = Math.max(2.5, scaleX * 2.5);
+        if (!selection) ctx.setLineDash([8, 5]);
+        ctx.strokeRect(r.x + 1, r.y + 1, r.w - 2, r.h - 2);
+        ctx.restore();
+
+        // Dimension & title badge
+        const badgeText = `${r.title ? r.title.slice(0, 28) + ' · ' : ''}${Math.round(r.w)} × ${Math.round(r.h)}`;
+        ctx.save();
+        const fontSize = Math.round(13 * scaleX);
+        ctx.font = `600 ${fontSize}px "Microsoft YaHei", sans-serif`;
+        const tw = ctx.measureText(badgeText).width + 20 * scaleX;
+        const th = 28 * scaleY;
+        const bx = Math.max(8, Math.min(canvas.width - tw - 8, r.x));
+        const by = r.y > th + 10 ? r.y - th - 6 : r.y + 8;
+        ctx.fillStyle = 'rgba(30, 27, 24, 0.88)';
+        ctx.fillRect(bx, by, tw, th);
+        ctx.fillStyle = '#FFFDF9';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(badgeText, bx + 10 * scaleX, by + th / 2);
+        ctx.restore();
+      }
+    }
+
+    function positionToolbar() {
+      if (!selection || selection.w < 8 || selection.h < 8) {
+        toolbar.classList.remove('open');
+        return;
+      }
+      toolbar.classList.add('open');
+      const cssX = selection.x / scaleX;
+      const cssY = (selection.y + selection.h) / scaleY + 10;
+      const tbW = toolbar.offsetWidth || 340;
+      const tbH = toolbar.offsetHeight || 42;
+      const left = Math.max(12, Math.min(window.innerWidth - tbW - 12, cssX + (selection.w / scaleX) - tbW));
+      const top = cssY + tbH < window.innerHeight - 10 ? cssY : Math.max(12, selection.y / scaleY - tbH - 10);
+      toolbar.style.left = Math.round(left) + 'px';
+      toolbar.style.top = Math.round(top) + 'px';
+    }
+
+    canvas.addEventListener('mousedown', (e) => {
+      if (e.button === 2) {
+        cancel();
+        return;
+      }
+      if (e.button !== 0) return;
+      const pt = toImgPt(e);
+      dragging = true;
+      dragStart = pt;
+      selection = null;
+      toolbar.classList.remove('open');
+    });
+
+    window.addEventListener('mousemove', (e) => {
+      if (!meta) return;
+      const pt = toImgPt(e);
+      if (dragging && dragStart) {
+        const dx = pt.x - dragStart.x;
+        const dy = pt.y - dragStart.y;
+        if (Math.hypot(dx, dy) > 6) {
+          selection = {
+            x: Math.min(dragStart.x, pt.x),
+            y: Math.min(dragStart.y, pt.y),
+            w: Math.abs(dx),
+            h: Math.abs(dy),
+            title: '',
+            windowHandle: 0,
+          };
+          draw();
+        }
+        return;
+      }
+      if (!selection) {
+        hoveredWin = findWindowAt(pt);
+        draw();
+      }
+    });
+
+    window.addEventListener('mouseup', (e) => {
+      if (!dragging) return;
+      dragging = false;
+      const pt = toImgPt(e);
+      if (!selection) {
+        // Single click snapped to hovered window
+        const w = findWindowAt(pt);
+        if (w) {
+          selection = {
+            x: Math.max(0, w.x),
+            y: Math.max(0, w.y),
+            w: Math.min(meta.width - Math.max(0, w.x), w.width),
+            h: Math.min(meta.height - Math.max(0, w.y), w.height),
+            title: w.title,
+            windowHandle: w.handle,
+          };
+          draw();
+          positionToolbar();
+        }
+      } else {
+        positionToolbar();
+      }
+    });
+
+    canvas.addEventListener('dblclick', () => {
+      if (selection) commit(startMode === 'scroll' ? 'scroll' : 'edit');
+    });
+    canvas.addEventListener('contextmenu', (e) => { e.preventDefault(); cancel(); });
+
+    async function commit(action) {
+      if (!selection) return;
+      toolbar.classList.remove('open');
+      await fetch('/api/snip/commit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          x: selection.x,
+          y: selection.y,
+          w: selection.w,
+          h: selection.h,
+          title: selection.title || '',
+          windowHandle: selection.windowHandle || 0,
+          action,
+        }),
+      });
+    }
+
+    async function cancel() {
+      await fetch('/api/snip/cancel', { method: 'POST' });
+    }
+
+    document.getElementById('act-edit').onclick = () => commit('edit');
+    document.getElementById('act-scroll').onclick = () => commit('scroll');
+    document.getElementById('act-add').onclick = () => commit('add');
+    document.getElementById('act-copy').onclick = () => commit('copy');
+    document.getElementById('act-cancel').onclick = cancel;
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') { e.preventDefault(); cancel(); }
+      if (e.key === 'Enter' && selection) { e.preventDefault(); commit(startMode === 'scroll' ? 'scroll' : 'add'); }
+    });
+
+    init().catch(() => cancel());
+  </script>
+</body>
+</html>

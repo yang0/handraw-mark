@@ -1,0 +1,459 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>手绘图注-悬浮球</title>
+  <style>
+    * { box-sizing: border-box; user-select: none; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: transparent;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    }
+
+    .orb-pill {
+      width: 248px;
+      height: 52px;
+      border-radius: 999px;
+      background: linear-gradient(180deg, rgba(255, 253, 249, 0.99), rgba(249, 244, 234, 0.98));
+      border: 1.8px solid rgba(30, 27, 24, 0.2);
+      box-shadow: 0 3px 0 rgba(30, 27, 24, 0.1), 0 10px 26px rgba(30, 27, 24, 0.22);
+      display: flex;
+      align-items: center;
+      padding: 4px 10px 4px 6px;
+      gap: 5px;
+      transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+    }
+
+    .orb-pill.drop-active {
+      background: #FFF3EE;
+      border-color: #B74227;
+      box-shadow: 0 0 0 3px rgba(183, 66, 39, 0.25), 0 10px 26px rgba(183, 66, 39, 0.28);
+      transform: scale(1.02);
+    }
+
+    .orb-pill.flash-ok {
+      background: #EEF8F2;
+      border-color: #286E49;
+    }
+
+    .orb-pill.flash-err {
+      background: #FEF2F2;
+      border-color: #C93B2B;
+    }
+
+    .drag-grip {
+      width: 16px;
+      height: 34px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: #A69D91;
+      cursor: grab;
+      flex-shrink: 0;
+      border-radius: 6px;
+    }
+    .drag-grip:hover { color: #5E554B; background: rgba(30, 27, 24, 0.06); }
+    .drag-grip:active { cursor: grabbing; }
+
+    .snip-btn {
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      border: none;
+      background: linear-gradient(145deg, #CF5234, #A6341B);
+      color: #FFFDF9;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      box-shadow: 0 3px 10px rgba(183, 66, 39, 0.36);
+      transition: transform 0.12s, filter 0.12s;
+    }
+    .snip-btn:hover { filter: brightness(1.06); transform: scale(1.05); }
+
+    .mini-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      border: 1px solid rgba(30, 27, 24, 0.11);
+      background: #F6F3EC;
+      color: #352F29;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: background 0.12s, border-color 0.12s, color 0.12s;
+    }
+    .mini-btn:hover {
+      background: #EFEAE0;
+      border-color: rgba(183, 66, 39, 0.45);
+      color: #B74227;
+    }
+
+    .proj-chip {
+      flex: 1;
+      min-width: 0;
+      height: 36px;
+      border: none;
+      border-radius: 999px;
+      background: transparent;
+      padding: 0 6px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: flex-start;
+      text-align: left;
+      overflow: hidden;
+    }
+    .proj-chip:hover { background: rgba(30, 27, 24, 0.05); }
+
+    .proj-name {
+      width: 100%;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #1E1B18;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      line-height: 1.25;
+    }
+    .proj-meta {
+      font-size: 10px;
+      color: #766D62;
+      white-space: nowrap;
+      line-height: 1.25;
+    }
+    .orb-pill.flash-ok .proj-name { color: #286E49; }
+    .orb-pill.drop-active .proj-name { color: #B74227; }
+    .orb-pill.flash-err .proj-name { color: #B42318; }
+    svg { display: block; }
+  </style>
+</head>
+<body data-file-drop-target>
+  <div class="orb-pill" id="orb" data-file-drop-target title="按住左侧拖拽移动 · 右键打开菜单或隐藏 · 拖入图片自动加入当前项目">
+    <div class="drag-grip" id="drag-grip" title="按住拖动悬浮球">
+      <svg width="12" height="16" viewBox="0 0 12 16" fill="currentColor">
+        <circle cx="3.5" cy="3.5" r="1.3"/><circle cx="8.5" cy="3.5" r="1.3"/>
+        <circle cx="3.5" cy="8" r="1.3"/><circle cx="8.5" cy="8" r="1.3"/>
+        <circle cx="3.5" cy="12.5" r="1.3"/><circle cx="8.5" cy="12.5" r="1.3"/>
+      </svg>
+    </div>
+
+    <button class="snip-btn" id="btn-snip" title="区域/窗口吸附截屏 (Alt+Shift+A)">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+        <circle cx="6" cy="6" r="3" fill="#FEF3C7" stroke="#FFFDF9" stroke-width="1.9"/>
+        <circle cx="6" cy="18" r="3" fill="#FEF3C7" stroke="#FFFDF9" stroke-width="1.9"/>
+        <line x1="20" y1="4" x2="8.12" y2="15.88" stroke="#FFFDF9" stroke-width="2" stroke-linecap="round"/>
+        <line x1="14.47" y1="14.48" x2="20" y2="20" stroke="#FFFDF9" stroke-width="2" stroke-linecap="round"/>
+        <line x1="8.12" y1="8.12" x2="12" y2="12" stroke="#FFFDF9" stroke-width="2" stroke-linecap="round"/>
+      </svg>
+    </button>
+
+    <button class="mini-btn" id="btn-paste" title="剪贴板贴图入库：把刚复制的图片一键加入当前项目 (Alt+Shift+W)">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none">
+        <path d="M9 4h6a1.5 1.5 0 0 1 1.5 1.5V7h-9V5.5A1.5 1.5 0 0 1 9 4Z" fill="#FEF3C7" stroke="#D97706" stroke-width="1.8" stroke-linejoin="round"/>
+        <rect x="4.5" y="6" width="15" height="15.5" rx="2.5" fill="#FFFBEB" stroke="#D97706" stroke-width="1.85"/>
+        <path d="M8 16.5 11 13l2.2 2.4 1.6-1.8 2.2 2.9H8Z" fill="#F59E0B"/>
+        <circle cx="15" cy="10.5" r="1.2" fill="#C94B30"/>
+      </svg>
+    </button>
+
+    <button class="mini-btn" id="btn-web" title="当前窗口滚动截长图（支持微信/浏览器/任意应用，Alt+Shift+F）">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none">
+        <rect x="4" y="2.5" width="16" height="19" rx="2.5" fill="#DBEAFE" stroke="#2563EB" stroke-width="1.85"/>
+        <path d="M8 7h8M8 10.5h8" stroke="#2563EB" stroke-width="1.6" stroke-linecap="round"/>
+        <path d="M12 13.5v5.5m0 0-2.5-2.5m2.5 2.5 2.5-2.5" stroke="#C94B30" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </button>
+
+    <button class="proj-chip" id="btn-open" title="单击打开手绘图注画布 · 右键隐藏悬浮球">
+      <span class="proj-name" id="proj-name">默认项目</span>
+      <span class="proj-meta" id="proj-meta">0 张 · 拖图入库</span>
+    </button>
+  </div>
+
+  <script src="/js/i18n.js"></script>
+  <script>
+    const orb = document.getElementById('orb');
+    const nameEl = document.getElementById('proj-name');
+    const metaEl = document.getElementById('proj-meta');
+    let curProject = { name: '默认项目', items: [] };
+
+    function renderProject(proj) {
+      if (!proj) return;
+      curProject = proj;
+      const count = (proj.items || []).length;
+      nameEl.textContent = proj.name || '默认项目';
+      metaEl.textContent = `${count} 张 · 拖图入库`;
+    }
+
+    function flashStatus(kind, title, sub) {
+      orb.classList.remove('flash-ok', 'flash-err');
+      orb.classList.add(kind === 'err' ? 'flash-err' : 'flash-ok');
+      nameEl.textContent = title;
+      metaEl.textContent = sub || curProject.name || '当前项目';
+      clearTimeout(flashStatus._t);
+      flashStatus._t = setTimeout(() => {
+        orb.classList.remove('flash-ok', 'flash-err');
+        renderProject(curProject);
+      }, 2100);
+    }
+
+    async function post(url, body) {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body || {}),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
+      return data;
+    }
+
+    // Native DWM zero-lag dragging via grip or outer pill
+    document.getElementById('drag-grip').addEventListener('mousedown', (e) => {
+      if (e.button === 0) { e.preventDefault(); post('/api/orb/start-drag').catch(() => {}); }
+    });
+    orb.addEventListener('mousedown', (e) => {
+      if (e.button === 0 && e.target === orb) { e.preventDefault(); post('/api/orb/start-drag').catch(() => {}); }
+    });
+
+    // Right-click anywhere opens native Windows menu (Hide Orb, Snip, Open Canvas, Quit)
+    document.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      post('/api/orb/menu').catch(() => {});
+    });
+
+    document.getElementById('btn-snip').onclick = () => post('/api/snip/start', { mode: 'region' }).catch(() => {});
+    document.getElementById('btn-paste').onclick = async () => {
+      nameEl.textContent = '读取剪贴板…';
+      try {
+        const res = await post('/api/orb/paste');
+        if (res && res.project) curProject = res.project;
+        flashStatus('ok', `✓ 剪贴板入库 +${res.count || 1} 张`, curProject.name);
+      } catch (err) {
+        flashStatus('err', '剪贴板无图片', String(err.message || '').slice(0, 18));
+      }
+    };
+    document.getElementById('btn-web').onclick = () => post('/api/snip/start', { mode: 'scroll' }).catch(() => {});
+    document.getElementById('btn-open').onclick = () => post('/api/host/action', { action: 'show-main' }).catch(() => {});
+
+    function readFileAsDataURL(file) {
+      return new Promise((resolve, reject) => {
+        const r = new FileReader();
+        r.onload = () => resolve(r.result);
+        r.onerror = () => reject(new Error('读取图片失败'));
+        r.readAsDataURL(file);
+      });
+    }
+
+    function sendDropLog(payload) {
+      fetch('/api/debug/drop-log', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      }).catch(() => {});
+    }
+
+    function extractCandidateRefs(dt) {
+      const refs = [];
+      const push = (v) => {
+        const s = String(v || '').trim();
+        if (s && !refs.includes(s)) refs.push(s);
+      };
+      const uriList = dt.getData('text/uri-list') || '';
+      for (const line of uriList.split(/\r?\n/)) {
+        const t = line.trim();
+        if (t && !t.startsWith('#')) push(t);
+      }
+      const html = dt.getData('text/html') || '';
+      const imgRe = /<img[^>]+src=["']([^"']+)["']/gi;
+      let m;
+      while ((m = imgRe.exec(html)) !== null) {
+        if (m[1]) push(m[1].replace(/&amp;/g, '&'));
+      }
+      const plain = dt.getData('text/plain') || '';
+      for (const line of plain.split(/\r?\n/)) {
+        const t = line.trim().replace(/^["']|["']$/g, '');
+        if (/^(file:\/\/|https?:\/\/|data:image\/|[a-zA-Z]:[\\/]|\\\\)/i.test(t)) {
+          push(t);
+        }
+      }
+      return { refs, uriList, html: html.slice(0, 500), plain: plain.slice(0, 500) };
+    }
+
+    let dragDepth = 0;
+    window.addEventListener('dragenter', (e) => {
+      e.preventDefault();
+      dragDepth++;
+      orb.classList.add('drop-active');
+      nameEl.textContent = '松手加入项目';
+      metaEl.textContent = curProject.name || '当前项目';
+    });
+    window.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+    });
+    window.addEventListener('dragleave', () => {
+      dragDepth = Math.max(0, dragDepth - 1);
+      if (dragDepth === 0) {
+        orb.classList.remove('drop-active');
+        renderProject(curProject);
+      }
+    });
+    window.addEventListener('drop', async (e) => {
+      e.preventDefault();
+      dragDepth = 0;
+      orb.classList.remove('drop-active');
+      const dt = e.dataTransfer;
+      if (!dt) return;
+
+      // Collect files from BOTH dataTransfer.files and dataTransfer.items (do NOT reject by extension — WeChat/QQ often omit MIME or extension!)
+      const fileList = [];
+      const seenFiles = new Set();
+      const addFile = (f) => {
+        if (!f) return;
+        const key = `${f.name || ''}|${f.size}|${f.type || ''}`;
+        if (!seenFiles.has(key)) { seenFiles.add(key); fileList.push(f); }
+      };
+      if (dt.files && dt.files.length > 0) {
+        for (const f of Array.from(dt.files)) addFile(f);
+      }
+      const itemsMeta = [];
+      if (dt.items && dt.items.length > 0) {
+        for (const it of Array.from(dt.items)) {
+          itemsMeta.push({ kind: it.kind, type: it.type });
+          if (it.kind === 'file') addFile(it.getAsFile());
+        }
+      }
+
+      const extracted = extractCandidateRefs(dt);
+      const debugSnap = {
+        where: 'orb',
+        types: Array.from(dt.types || []),
+        files: fileList.map(f => ({ name: f.name, type: f.type, size: f.size })),
+        items: itemsMeta,
+        refs: extracted.refs,
+        uriList: extracted.uriList,
+        plain: extracted.plain,
+        html: extracted.html,
+      };
+      sendDropLog(debugSnap);
+
+      // Also notify Wails WebView2 native file drop bridge if available (resolves OS paths directly for WeChat/Explorer CF_HDROP!)
+      let nativeDispatched = false;
+      try {
+        if (fileList.length > 0 && window.chrome && window.chrome.webview && typeof window.chrome.webview.postMessageWithAdditionalObjects === 'function') {
+          window.chrome.webview.postMessageWithAdditionalObjects(`file:drop:${Math.round(e.clientX)}:${Math.round(e.clientY)}`, fileList);
+          nativeDispatched = true;
+        }
+      } catch {}
+
+      let added = 0;
+      let lastErr = '';
+      try {
+        // 1. Try reading dropped File objects (accept any non-.json file and let Go decode actual image magic bytes!)
+        for (const f of fileList) {
+          if (/\.json$/i.test(f.name || '')) continue;
+          if (f.size === 0) continue;
+          nameEl.textContent = '收录图片中…';
+          try {
+            const base64 = await readFileAsDataURL(f);
+            const res = await post('/api/items/upload', { name: f.name || 'wechat-image.png', base64, source: 'orb' });
+            if (res && res.project) {
+              curProject = res.project;
+              added++;
+            }
+          } catch (fe) {
+            lastErr = String(fe.message || fe);
+            sendDropLog({ where: 'orb_file_err', name: f.name, size: f.size, type: f.type, error: lastErr });
+          }
+        }
+
+        // 2. Fallback: import from extracted file:/// paths, Windows local paths (WeChat/QQ HTML/Text!), data:image/, or http(s) URLs
+        if (added === 0 && extracted.refs.length > 0) {
+          for (const ref of extracted.refs) {
+            try {
+              if (ref.startsWith('data:image/')) {
+                nameEl.textContent = '收录图片中…';
+                const res = await post('/api/items/upload', { name: 'dropped-image.png', base64: ref, source: 'orb' });
+                if (res && res.project) { curProject = res.project; added++; }
+              } else if (/^(file:\/\/|[a-zA-Z]:[\\/]|\\\\)/i.test(ref)) {
+                nameEl.textContent = '读取本地图片…';
+                const res = await post('/api/items/import-path', { path: ref, source: 'orb' });
+                if (res && res.project) { curProject = res.project; added++; }
+              } else if (/^https?:\/\//i.test(ref)) {
+                nameEl.textContent = '下载图片中…';
+                const res = await post('/api/items/upload-url', { url: ref, title: '拖入图片', source: 'orb' });
+                if (res && res.project) { curProject = res.project; added++; }
+              }
+            } catch (re) {
+              lastErr = String(re.message || re);
+              sendDropLog({ where: 'orb_ref_err', ref, error: lastErr });
+            }
+          }
+        }
+
+        if (added > 0) {
+          flashStatus('ok', `✓ 已收录 +${added} 张`, curProject.name);
+        } else if (nativeDispatched) {
+          // Give Wails native WindowFilesDropped 500ms to finish if FileReader had 0-byte virtual file
+          nameEl.textContent = '正在收录…';
+          setTimeout(() => {
+            if (!orb.classList.contains('flash-ok')) {
+              flashStatus('err', '未识别到图片', lastErr ? lastErr.slice(0, 18) : '已记录日志 drop-debug.log');
+            }
+          }, 600);
+        } else {
+          flashStatus('err', '未识别到图片', lastErr ? lastErr.slice(0, 18) : '已记录日志 drop-debug.log');
+        }
+      } catch (err) {
+        sendDropLog({ where: 'orb_drop_catch', error: String(err.message || err) });
+        flashStatus('err', '收录失败', String(err.message || err).slice(0, 18));
+      }
+    });
+
+    window.addEventListener('load', () => {
+      fetch('/api/workspace').then(r => r.json()).then(async d => {
+        if (window.I18N) {
+          await window.I18N.init(d.language || (d.uiState && d.uiState.language) || 'en-US');
+        }
+        renderProject(d.project);
+      }).catch(() => {
+        if (window.I18N) window.I18N.init('en-US').catch(() => {});
+      });
+      const es = new EventSource('/api/events');
+      es.onmessage = (ev) => {
+        try {
+          const msg = JSON.parse(ev.data);
+          if (msg.type === 'language_changed' && msg.payload && msg.payload.language) {
+            if (window.I18N) {
+              window.I18N.setLanguage(msg.payload.language, { persist: false }).then(() => renderProject(curProject));
+            }
+          } else if (msg.type === 'project_changed' && msg.payload) {
+            renderProject(msg.payload);
+          } else if (msg.type === 'item_added' && msg.payload) {
+            if (msg.payload.project) curProject = msg.payload.project;
+            if (msg.payload.source === 'orb' || msg.payload.source === 'snip') {
+              flashStatus('ok', `✓ 已收录 +${msg.payload.count || 1} 张`, curProject.name);
+            } else {
+              renderProject(curProject);
+            }
+          }
+        } catch {}
+      };
+    });
+  </script>
+</body>
+</html>
