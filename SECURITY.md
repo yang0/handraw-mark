@@ -13,6 +13,16 @@ Get-FileHash .\handraw-mark.exe -Algorithm SHA256
 Get-Content .\SHA256SUMS.txt
 ```
 
+## Code Signing Policy (SignPath Foundation)
+
+Free code signing is provided by [SignPath.io](https://signpath.io/), using a certificate by [SignPath Foundation](https://signpath.org/).
+
+- **Build environment**: Release binaries are built exclusively from source on GitHub-hosted Windows runners via `.github/workflows/release.yml` with `-trimpath` and GitHub Build Provenance Attestation.
+- **Signing Roles**:
+  - **Committers & Reviewers**: Repository maintainers (`@yang0`) via GitHub pull requests / protected `main` branch.
+  - **Approvers**: `@yang0` approves official `release-signing` requests in SignPath.
+- **Artifact scope**: Only tagged official builds (`v*`) produced cleanly on GitHub-hosted runners are submitted for release code signing.
+
 ## Windows Defender / Antivirus False Positives
 
 Open-source Go desktop applications distributed without a paid EV Authenticode certificate can occasionally trigger heuristic warnings from Windows SmartScreen or third-party antivirus scanners because:

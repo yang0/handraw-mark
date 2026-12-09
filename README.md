@@ -103,3 +103,11 @@ go build -o handraw-mark.exe ./cmd/handraw-mark
 
 - **Plain local folders**: Each project lives in its own directory (`project.hmark.json` + `assets/` + `exports/`), ready for Git with zero cloud lock-in.
 - **12 languages**: Defaults to English (US) with instant zero-reload switching across English, Chinese (Simplified & Traditional), Japanese, Korean, German, French, Spanish, Portuguese, Russian, Italian, and Arabic (RTL UI with LTR-locked canvas coordinates).
+
+---
+
+## Code Signing Policy & License
+
+- Free code signing provided by [SignPath.io](https://signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
+- Binary verification, signing governance, and privacy disclosures: see [SECURITY.md](SECURITY.md).
+- Licensed under the [MIT License](LICENSE).
