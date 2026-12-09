@@ -4,6 +4,8 @@ import (
 	"archive/zip"
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -61,10 +63,11 @@ type Updater struct {
 	mu       sync.RWMutex
 	repo     string
 	apiURL   string
-	client   *http.Client
-	status   Status
-	onStatus func(Status)
-	applying bool
+	client      *http.Client
+	status      Status
+	checksumURL string
+	onStatus    func(Status)
+	applying    bool
 }
 
 func New(currentVersion string, onStatus func(Status)) *Updater {
@@ -104,6 +107,12 @@ func (u *Updater) emitLocked() {
 
 // StartBackground performs a non-blocking check shortly after launch and every 6 hours thereafter.
 func (u *Updater) StartBackground(ctx context.Context) {
+	if exePath, err := os.Executable(); err == nil {
+		if resolved, rErr := filepath.EvalSymlinks(exePath); rErr == nil {
+			exePath = resolved
+		}
+		cleanupOldBackupsInDir(filepath.Dir(exePath))
+	}
 	initialDelay := 2500 * time.Millisecond
 	if strings.TrimSpace(os.Getenv("HANDRAW_MARK_UPDATE_URL")) != "" {
 		initialDelay = 150 * time.Millisecond
@@ -183,10 +192,12 @@ func (u *Updater) Check(ctx context.Context) (Status, error) {
 	latest := cleanVersion(rel.TagName)
 	hasUpd := latest != "" && CompareSemver(latest, u.status.CurrentVersion) > 0
 	asset := SelectAsset(rel.Assets)
+	checksumURL := findChecksumAssetURL(rel.Assets)
 
 	u.mu.Lock()
 	u.status.LatestVersion = latest
 	u.status.HasUpdate = hasUpd
+	u.checksumURL = checksumURL
 	u.status.ReleaseName = strings.TrimSpace(rel.Name)
 	if u.status.ReleaseName == "" {
 		u.status.ReleaseName = rel.TagName
@@ -245,6 +256,7 @@ func (u *Updater) DownloadAndApply(ctx context.Context, onBeforeRestart func()) 
 	}
 	dlURL := u.status.DownloadURL
 	assetName := u.status.AssetName
+	checksumURL := u.checksumURL
 	if !u.status.HasUpdate || dlURL == "" {
 		u.mu.Unlock()
 		return errors.New("no downloadable update asset available")
@@ -371,6 +383,12 @@ func (u *Updater) DownloadAndApply(ctx context.Context, onBeforeRestart func()) 
 		_ = os.Remove(newExePath)
 		return fail(err)
 	}
+	if checksumURL != "" {
+		if err := u.verifyDownloadedSHA256(ctx, newExePath, assetName, checksumURL); err != nil {
+			_ = os.Remove(newExePath)
+			return fail(err)
+		}
+	}
 
 	u.mu.Lock()
 	u.status.Progress = 100
@@ -495,6 +513,64 @@ func SelectAsset(assets []ghAsset) *ghAsset {
 		}
 	}
 	return best
+}
+
+func findChecksumAssetURL(assets []ghAsset) string {
+	for _, a := range assets {
+		if strings.EqualFold(strings.TrimSpace(a.Name), "SHA256SUMS.txt") && strings.TrimSpace(a.BrowserDownloadURL) != "" {
+			return a.BrowserDownloadURL
+		}
+	}
+	return ""
+}
+
+func (u *Updater) verifyDownloadedSHA256(ctx context.Context, exePath, assetName, checksumURL string) error {
+	reqCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(reqCtx, http.MethodGet, checksumURL, nil)
+	if err != nil {
+		return err
+	}
+	req.Header.Set("User-Agent", "handraw-mark/"+u.status.CurrentVersion)
+	resp, err := u.client.Do(req)
+	if err != nil {
+		return fmt.Errorf("fetch checksums: %w", err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return fmt.Errorf("checksums download returned HTTP %d", resp.StatusCode)
+	}
+	rawSums, err := io.ReadAll(io.LimitReader(resp.Body, 256*1024))
+	if err != nil {
+		return err
+	}
+
+	var expected string
+	for _, line := range strings.Split(string(rawSums), "\n") {
+		fields := strings.Fields(strings.TrimSpace(line))
+		if len(fields) >= 2 && strings.EqualFold(filepath.Base(fields[1]), filepath.Base(assetName)) {
+			expected = strings.ToLower(fields[0])
+			break
+		}
+	}
+	if expected == "" {
+		return nil
+	}
+
+	f, err := os.Open(exePath)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	h := sha256.New()
+	if _, err := io.Copy(h, f); err != nil {
+		return err
+	}
+	actual := strings.ToLower(hex.EncodeToString(h.Sum(nil)))
+	if actual != expected {
+		return fmt.Errorf("SHA-256 verification failed (expected %s, got %s)", expected, actual)
+	}
+	return nil
 }
 
 func cleanVersion(v string) string {

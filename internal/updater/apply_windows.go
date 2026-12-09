@@ -7,53 +7,58 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"syscall"
+	"strings"
+	"time"
 )
 
-const createNoWindow = 0x08000000
+// scheduleSelfReplace performs a direct NTFS atomic rename-swap in Go without spawning
+// temporary .cmd/.bat helper scripts or cmd.exe, which avoids antivirus false positives.
+// On Windows, a running executable cannot be overwritten in-place, but it CAN be renamed.
+func swapExecutableFiles(exePath, newExePath string) (string, error) {
+	exeDir := filepath.Dir(exePath)
+	cleanupOldBackupsInDir(exeDir)
 
-// scheduleSelfReplace spawns a silent detached cmd script that waits for the current PID
-// to exit, backs up the old executable to handraw-mark.prev.exe, moves the downloaded binary
-// into place, relaunches the app, and removes the temporary helper script.
-func scheduleSelfReplace(exePath, newExePath string, pid int) error {
-	backupPath := filepath.Join(filepath.Dir(exePath), "handraw-mark.prev.exe")
-	scriptPath := filepath.Join(os.TempDir(), fmt.Sprintf("handraw-mark-update-%d.cmd", pid))
+	backupPath := filepath.Join(exeDir, "handraw-mark.prev.exe")
+	if _, err := os.Stat(backupPath); err == nil {
+		backupPath = filepath.Join(exeDir, fmt.Sprintf("handraw-mark.prev.%d.exe", time.Now().Unix()))
+	}
 
-	script := fmt.Sprintf(`@echo off
-setlocal
-set "PID=%d"
-set "CUR=%s"
-set "NEW=%s"
-set "BAK=%s"
-set /a TRIES=0
-:waitloop
-tasklist /FI "PID eq %%PID%%" 2>nul | find "%%PID%%" >nul
-if not errorlevel 1 (
-  set /a TRIES+=1
-  if %%TRIES%% LSS 40 (
-    ping -n 2 127.0.0.1 >nul
-    goto waitloop
-  )
-)
-if exist "%%BAK%%" del /f /q "%%BAK%%" >nul 2>&1
-move /y "%%CUR%%" "%%BAK%%" >nul 2>&1
-move /y "%%NEW%%" "%%CUR%%" >nul 2>&1
-if errorlevel 1 (
-  if not exist "%%CUR%%" if exist "%%BAK%%" move /y "%%BAK%%" "%%CUR%%" >nul 2>&1
-  goto cleanup
-)
-start "" "%%CUR%%"
-:cleanup
-del /f /q "%%~f0" >nul 2>&1
-`, pid, exePath, newExePath, backupPath)
+	if err := os.Rename(exePath, backupPath); err != nil {
+		return "", fmt.Errorf("move active executable to backup: %w", err)
+	}
+	if err := os.Rename(newExePath, exePath); err != nil {
+		_ = os.Rename(backupPath, exePath)
+		return "", fmt.Errorf("install updated executable: %w", err)
+	}
+	return backupPath, nil
+}
 
-	if err := os.WriteFile(scriptPath, []byte(script), 0o600); err != nil {
+func scheduleSelfReplace(exePath, newExePath string, _ int) error {
+	if _, err := swapExecutableFiles(exePath, newExePath); err != nil {
 		return err
 	}
-	cmd := exec.Command("cmd.exe", "/C", scriptPath)
-	cmd.SysProcAttr = &syscall.SysProcAttr{
-		HideWindow:    true,
-		CreationFlags: createNoWindow,
+	cmd := exec.Command(exePath)
+	cmd.Dir = filepath.Dir(exePath)
+	if err := cmd.Start(); err != nil {
+		return fmt.Errorf("relaunch updated executable: %w", err)
 	}
-	return cmd.Start()
+	return nil
+}
+
+func cleanupOldBackupsInDir(dir string) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return
+	}
+	for _, ent := range entries {
+		if ent.IsDir() {
+			continue
+		}
+		name := strings.ToLower(ent.Name())
+		if name == "handraw-mark.prev.exe" ||
+			(strings.HasPrefix(name, "handraw-mark.prev.") && strings.HasSuffix(name, ".exe")) ||
+			name == "handraw-mark.download.tmp" {
+			_ = os.Remove(filepath.Join(dir, ent.Name()))
+		}
+	}
 }

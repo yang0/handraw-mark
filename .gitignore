@@ -1,8 +1,10 @@
 *.exe
+*.exe~
 *.out
 /tmp/
 /work/
 /demo/
+/dist/
 __pycache__/
 *.pyc
 .DS_Store

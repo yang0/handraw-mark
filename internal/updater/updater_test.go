@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"testing"
 )
 
@@ -88,5 +89,23 @@ func TestCheckAgainstMockGitHubAPI(t *testing.T) {
 	st3, err := u404.Check(context.Background())
 	if err != nil || st3.HasUpdate || st3.State != "up_to_date" {
 		t.Fatalf("expected graceful up_to_date on 404, got st=%+v err=%v", st3, err)
+	}
+}
+
+func TestCleanupOldBackupsInDir(t *testing.T) {
+	dir := t.TempDir()
+	for _, name := range []string{"handraw-mark.prev.exe", "handraw-mark.prev.123.exe", "handraw-mark.download.tmp", "keep.exe"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte("stub"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cleanupOldBackupsInDir(dir)
+	if _, err := os.Stat(filepath.Join(dir, "keep.exe")); err != nil {
+		t.Fatalf("expected keep.exe untouched: %v", err)
+	}
+	for _, removed := range []string{"handraw-mark.prev.exe", "handraw-mark.prev.123.exe", "handraw-mark.download.tmp"} {
+		if _, err := os.Stat(filepath.Join(dir, removed)); !os.IsNotExist(err) {
+			t.Fatalf("expected %s cleaned up, stat err=%v", removed, err)
+		}
 	}
 }
