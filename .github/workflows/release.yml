@@ -44,7 +44,21 @@ jobs:
           .\packaging\windows\build.ps1 -OutDir unsigned-dist -Version $ver
 
       # SignPath requires the unsigned binary to be stored via actions/upload-artifact
+      - name: Check SignPath configuration
+        id: check-signpath
+        shell: pwsh
+        env:
+          TOK: ${{ secrets.SIGNPATH_API_TOKEN }}
+          ORG: ${{ vars.SIGNPATH_ORGANIZATION_ID || secrets.SIGNPATH_ORGANIZATION_ID }}
+        run: |
+          if (-not [string]::IsNullOrWhiteSpace($env:TOK) -and -not [string]::IsNullOrWhiteSpace($env:ORG)) {
+            "enabled=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          } else {
+            "enabled=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          }
+
       - name: Upload unsigned artifact for SignPath
+        if: steps.check-signpath.outputs.enabled == 'true'
         id: upload-unsigned
         uses: actions/upload-artifact@v4
         with:
@@ -52,7 +66,7 @@ jobs:
           path: unsigned-dist/handraw-mark.exe
 
       - name: Submit signing request to SignPath
-        if: ${{ secrets.SIGNPATH_API_TOKEN != '' && (vars.SIGNPATH_ORGANIZATION_ID != '' || secrets.SIGNPATH_ORGANIZATION_ID != '') }}
+        if: steps.check-signpath.outputs.enabled == 'true'
         id: signpath
         uses: signpath/github-action-submit-signing-request@v3
         with:
@@ -154,7 +168,7 @@ jobs:
           path: artifacts/*
 
       - name: Publish assets to GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v') || startsWith(inputs.tag, 'v')
+        if: startsWith(github.ref, 'refs/tags/v') || startsWith(github.event.inputs.tag, 'v')
         env:
           GH_TOKEN: ${{ github.token }}
           TAG_INPUT: ${{ inputs.tag }}
