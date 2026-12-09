@@ -608,6 +608,24 @@ func (u *Updater) verifyDownloadedSHA256(ctx context.Context, exePath, assetName
 	return nil
 }
 
+func cleanupOldBackupsInDir(dir string) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return
+	}
+	for _, ent := range entries {
+		if ent.IsDir() {
+			continue
+		}
+		name := strings.ToLower(ent.Name())
+		if name == "handraw-mark.prev.exe" ||
+			(strings.HasPrefix(name, "handraw-mark.prev.") && strings.HasSuffix(name, ".exe")) ||
+			name == "handraw-mark.download.tmp" {
+			_ = os.Remove(filepath.Join(dir, ent.Name()))
+		}
+	}
+}
+
 func cleanVersion(v string) string {
 	v = strings.TrimSpace(v)
 	v = strings.TrimPrefix(v, "v")

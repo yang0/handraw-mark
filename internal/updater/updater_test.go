@@ -38,7 +38,7 @@ func TestSelectAsset(t *testing.T) {
 		{Name: "handraw-mark-windows-amd64.exe", Size: 26000000, BrowserDownloadURL: "https://example.com/win.exe"},
 		{Name: "handraw-mark-windows-amd64.zip", Size: 12000000, BrowserDownloadURL: "https://example.com/win.zip"},
 	}
-	got := SelectAsset(assets)
+	got := SelectAssetFor(assets, "windows", "amd64")
 	if got == nil || got.Name != "handraw-mark-windows-amd64.exe" {
 		t.Fatalf("unexpected selected asset: %+v", got)
 	}
@@ -74,6 +74,8 @@ func TestCheckAgainstMockGitHubAPI(t *testing.T) {
 			HTMLURL: "https://github.com/yang0/handraw-mark/releases/tag/v1.1.0",
 			Assets: []ghAsset{
 				{Name: "handraw-mark.exe", Size: 27000000, BrowserDownloadURL: "https://example.com/handraw-mark.exe"},
+				{Name: "handraw-mark-darwin-arm64.zip", Size: 21000000, BrowserDownloadURL: "https://example.com/handraw-mark-darwin-arm64.zip"},
+				{Name: "handraw-mark-darwin-amd64.zip", Size: 22000000, BrowserDownloadURL: "https://example.com/handraw-mark-darwin-amd64.zip"},
 			},
 		})
 	}))
