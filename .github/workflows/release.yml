@@ -100,6 +100,7 @@ jobs:
         with:
           name: handraw-mark-windows-amd64
           path: dist/handraw-mark.exe
+          if-no-files-found: error
 
   build-macos:
     if: ${{ (github.event.inputs.platforms || 'all') != 'windows' }}
@@ -138,6 +139,7 @@ jobs:
         with:
           name: handraw-mark-macos-${{ matrix.arch }}
           path: dist/handraw-mark-darwin-${{ matrix.arch }}.zip
+          if-no-files-found: error
 
   publish:
     needs: [build-windows, build-macos]

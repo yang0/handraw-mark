@@ -14,11 +14,13 @@ cd "$REPO_ROOT"
 VERSION="${VERSION:-$(sed -n 's/^var Version = "\([^"]*\)"/\1/p' cmd/handraw-mark/main.go | head -n1)}"
 CLEAN_VER="${VERSION#v}"
 OUT_DIR="${OUT_DIR:-$REPO_ROOT/dist}"
+mkdir -p "$OUT_DIR"
+OUT_DIR="$(cd "$OUT_DIR" && pwd)"
 STAGE="$OUT_DIR/macos-$ARCH"
 APP_BUNDLE="$STAGE/手绘图注.app"
 
 rm -rf "$STAGE"
-mkdir -p "$APP_BUNDLE/Contents/MacOS" "$APP_BUNDLE/Contents/Resources" "$OUT_DIR"
+mkdir -p "$APP_BUNDLE/Contents/MacOS" "$APP_BUNDLE/Contents/Resources"
 
 export GOOS=darwin
 export GOARCH="$ARCH"
