@@ -40,8 +40,9 @@ type TableColumn struct {
 }
 
 type TableRow struct {
-	ID    string               `json:"id"`
-	Cells map[string]TableCell `json:"cells"`
+	ID     string               `json:"id"`
+	Height float64              `json:"height,omitempty"`
+	Cells  map[string]TableCell `json:"cells"`
 }
 
 type ProjectTable struct {
@@ -50,6 +51,7 @@ type ProjectTable struct {
 	X          float64       `json:"x"`
 	Y          float64       `json:"y"`
 	Width      float64       `json:"width,omitempty"`
+	Height     float64       `json:"height,omitempty"`
 	Scale      float64       `json:"scale,omitempty"` // default 1.0 (free visual scaling on canvas)
 	ZIndex     int           `json:"zIndex,omitempty"`
 	GroupID    string        `json:"groupId,omitempty"`
@@ -258,6 +260,10 @@ func shiftAnnotations(anns []schema.Annotation, dx, dy float64) {
 				a.Arrow.Control.Y += dy
 			}
 		}
+		for j := range a.Points {
+			a.Points[j].X += dx
+			a.Points[j].Y += dy
+		}
 	}
 }
 
@@ -339,8 +345,21 @@ func (m *Manager) UpdateTable(tbl ProjectTable) (*ProjectTable, error) {
 		if m.active.Tables[i].ID == tbl.ID {
 			tbl.X = math.Round(tbl.X)
 			tbl.Y = math.Round(tbl.Y)
-			if tbl.Width >= 360 {
+			if tbl.Width >= 320 {
 				tbl.Width = math.Round(tbl.Width)
+			}
+			if tbl.Height >= 140 {
+				tbl.Height = math.Round(tbl.Height)
+			}
+			for ci := range tbl.Columns {
+				if tbl.Columns[ci].Width >= 60 {
+					tbl.Columns[ci].Width = math.Round(tbl.Columns[ci].Width)
+				}
+			}
+			for ri := range tbl.Rows {
+				if tbl.Rows[ri].Height >= 56 {
+					tbl.Rows[ri].Height = math.Round(tbl.Rows[ri].Height)
+				}
 			}
 			if tbl.Scale > 0 {
 				if tbl.Scale < 0.08 {

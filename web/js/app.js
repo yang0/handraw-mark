@@ -24,6 +24,8 @@
   // Colorful Hand-Drawn Sketchbook Context Menu Icons
   const CTX_ICONS = {
     edit: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M12 20h9" stroke="#D97706" stroke-width="2" stroke-linecap="round"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" fill="#FCE6DF" stroke="#C94B30" stroke-width="1.85" stroke-linejoin="round"/></svg>',
+    blank: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M14 2.5H6a2 2 0 0 0-2 2v15a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8.5Z" fill="#FFFDF9" stroke="#C94B30" stroke-width="1.85" stroke-linejoin="round"/><path d="M14 2.5v5a1 1 0 0 0 1 1h5" stroke="#C94B30" stroke-width="1.7" stroke-linejoin="round"/><path d="M12 11.5v5M9.5 14h5" stroke="#C94B30" stroke-width="1.9" stroke-linecap="round"/></svg>',
+    pen: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8.5 17.5 4 19l1.5-4.5Z" fill="#FCE6DF" stroke="#C93B2B" stroke-width="1.85" stroke-linejoin="round"/><path d="M11 20c2.2-1.2 3.8.8 6-.4" stroke="#1E1B18" stroke-width="1.8" stroke-linecap="round"/></svg>',
     crop: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M6 2v14a2 2 0 0 0 2 2h14" stroke="#7C3AED" stroke-width="2" stroke-linecap="round"/><path d="M18 22V8a2 2 0 0 0-2-2H2" stroke="#2563EB" stroke-width="2" stroke-linecap="round"/></svg>',
     export: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" stroke="#1F7A4D" stroke-width="2" stroke-linecap="round"/><polyline points="7 10 12 15 17 10" stroke="#1F7A4D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><line x1="12" y1="15" x2="12" y2="3" stroke="#1F7A4D" stroke-width="2" stroke-linecap="round"/></svg>',
     note: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M16 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8Z" fill="#FEF3C7" stroke="#D97706" stroke-width="1.85" stroke-linejoin="round"/><path d="M15 3v4a2 2 0 0 0 2 2h4" stroke="#D97706" stroke-width="1.8"/></svg>',
@@ -221,19 +223,27 @@
     $('orb-dot').classList.toggle('on', Boolean(workspace.orbVisible));
   }
 
+  function closeProjectMenu() {
+    const m = $('proj-menu');
+    const b = $('btn-proj-hub');
+    if (m) m.classList.remove('open');
+    if (b) {
+      b.classList.remove('open');
+      b.setAttribute('aria-expanded', 'false');
+    }
+  }
+
   function renderProjectHubList() {
     const listEl = $('proj-list');
+    if (!listEl) return;
     listEl.innerHTML = '';
-    const q = ($('proj-search').value || '').trim().toLowerCase();
     const curId = workspace.project && workspace.project.id;
-    const filtered = (workspace.projects || []).filter(p =>
-      !q || (p.name || '').toLowerCase().includes(q) || (p.dir || '').toLowerCase().includes(q)
-    );
+    const filtered = workspace.projects || [];
 
     if (filtered.length === 0) {
       const empty = document.createElement('div');
-      empty.style.cssText = 'text-align:center;color:var(--ink-muted);padding:26px 12px;';
-      empty.textContent = '没有匹配的项目，可以点击右上角「新建项目」或打开已有项目文件夹。';
+      empty.style.cssText = 'text-align:center;color:var(--ink-muted);padding:18px 10px;font-size:12px;';
+      empty.textContent = '没有匹配的项目，可以点击上方「打开项目文件夹…」或「新建项目」。';
       listEl.appendChild(empty);
       return;
     }
@@ -242,6 +252,13 @@
       const isCur = p.id === curId;
       const card = document.createElement('div');
       card.className = 'proj-card' + (isCur ? ' active' : '');
+      card.title = p.dir || '';
+
+      const ico = document.createElement('span');
+      ico.className = 'proj-card-ico';
+      ico.innerHTML = isCur
+        ? '<svg width="14" height="14" viewBox="0 0 24 24" fill="none"><polyline points="20 6 9 17 4 12" stroke="#B74227" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+        : '<svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" fill="#FEF3C7" stroke="#D97706" stroke-width="1.8" stroke-linejoin="round"/></svg>';
 
       const info = document.createElement('div');
       info.className = 'proj-card-info';
@@ -261,7 +278,7 @@
 
       const meta = document.createElement('div');
       meta.className = 'proj-card-meta';
-      meta.innerHTML = `<span>${p.itemCount || 0} 张截图</span><span>${p.noteCount || 0} 条 Note 贴纸</span><span>更新：${formatRelativeTime(p.updatedAt)}</span>`;
+      meta.innerHTML = `<span>${p.itemCount || 0} 张截图</span><span>更新：${formatRelativeTime(p.updatedAt)}</span>`;
 
       const dir = document.createElement('div');
       dir.className = 'proj-card-dir';
@@ -272,18 +289,10 @@
       const acts = document.createElement('div');
       acts.className = 'proj-card-actions';
 
-      if (!isCur) {
-        const btnOpen = document.createElement('button');
-        btnOpen.className = 'btn btn-primary';
-        btnOpen.textContent = '打开';
-        btnOpen.onclick = async (e) => {
-          e.stopPropagation();
-          await switchProject(p.id);
-        };
-        acts.appendChild(btnOpen);
-      } else {
+      if (isCur) {
         const btnRename = document.createElement('button');
-        btnRename.className = 'btn btn-outline';
+        btnRename.className = 'btn btn-outline proj-mini-btn';
+        btnRename.type = 'button';
         btnRename.textContent = '重命名';
         btnRename.onclick = async (e) => {
           e.stopPropagation();
@@ -300,7 +309,8 @@
       }
 
       const btnDel = document.createElement('button');
-      btnDel.className = 'btn btn-danger';
+      btnDel.className = 'btn btn-danger proj-mini-btn';
+      btnDel.type = 'button';
       btnDel.textContent = '删除';
       btnDel.onclick = async (e) => {
         e.stopPropagation();
@@ -313,10 +323,10 @@
       };
       acts.appendChild(btnDel);
 
-      card.append(info, acts);
+      card.append(ico, info, acts);
       card.onclick = async () => {
         if (!isCur) await switchProject(p.id);
-        else $('proj-hub-modal').classList.remove('open');
+        else closeProjectMenu();
       };
       listEl.appendChild(card);
     }
@@ -327,7 +337,7 @@
       flushPendingDocSave();
       const res = await api('/api/projects/switch', { idOrPath });
       activeItemId = null;
-      $('proj-hub-modal').classList.remove('open');
+      closeProjectMenu();
       await applyWorkspace(res, false);
       enterBoardMode();
       setAutoSaveStatus('saved');
@@ -928,8 +938,7 @@
   async function enterFocusMode(itemId) {
     const items = (workspace.project && workspace.project.items) || [];
     if (items.length === 0) {
-      showToast('请先截屏或添加一张图片到当前项目');
-      return;
+      return createBlankPage({ afterItemId: '', enterFocus: true });
     }
     const target = items.find(i => i.id === itemId) || items[0];
     activeItemId = target.id;
@@ -950,6 +959,54 @@
     renderFilmstrip();
     updateStatusBar();
     scheduleUIStateSave({ viewMode: 'focus', activeItemId: target.id });
+  }
+
+  async function createBlankPage(opts = {}) {
+    const items = (workspace.project && workspace.project.items) || [];
+    const prefix = (window.I18N && window.I18N.tr('空白页')) || '空白页';
+    const blankCount = items.filter(it => it && it.doc && it.doc.source && it.doc.source.kind === 'blank').length + 1;
+    const defaultTitle = `${prefix} ${String(blankCount).padStart(2, '0')}`;
+    flushPendingDocSave();
+    setAutoSaveStatus('saving');
+    try {
+      const payload = {
+        title: (opts.title || '').trim() || defaultTitle,
+        width: opts.width || 1280,
+        height: opts.height || 800,
+        bgColor: opts.bgColor || '#FFFDF9',
+        afterItemId: opts.afterItemId !== undefined ? opts.afterItemId : (viewMode === 'focus' ? activeItemId : ''),
+      };
+      if (opts.dropPos) {
+        payload.boardX = opts.dropPos.x;
+        payload.boardY = opts.dropPos.y;
+      }
+      const fresh = await api('/api/items/blank', payload);
+      setAutoSaveStatus('saved');
+      await applyWorkspace(fresh, false);
+      const addedId = fresh && fresh.addedItem && fresh.addedItem.id;
+      if (opts.enterFocus !== false && addedId) {
+        await enterFocusMode(addedId);
+        const listEl = $('slide-list');
+        if (listEl) {
+          const cards = listEl.querySelectorAll('.slide-card');
+          cards.forEach(c => {
+            if (c.dataset && c.dataset.itemId === addedId) {
+              c.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+            }
+          });
+        }
+      } else if (viewMode === 'board') {
+        updateBoardEmptyVisibility();
+        board.setProject(workspace.project, true);
+        if (addedId) board.setSelection([{ kind: 'item', id: addedId }]);
+      }
+      showToast(`已新建空白页「${(fresh && fresh.addedItem && fresh.addedItem.title) || payload.title}」`);
+      return fresh && fresh.addedItem;
+    } catch (err) {
+      setAutoSaveStatus('saved');
+      showToast('新建空白页失败：' + err.message);
+      return null;
+    }
   }
 
   function fitFocusZoom() {
@@ -1425,6 +1482,7 @@
         { icon: 'note', label: '新建 Note 贴纸', shortcut: 'S', action: () => addBoardNote(worldPt) },
         { icon: 'table', label: '新建富媒体表格', shortcut: 'G', action: () => addBoardTable(worldPt) },
         { icon: 'group', label: '新建组织区域框', shortcut: 'F', action: () => addBoardSection({ x: worldPt.x - 60, y: worldPt.y - 40, width: 900, height: 600 }) },
+        { icon: 'blank', label: '新建空白页', action: () => createBlankPage({ dropPos: worldPt, enterFocus: true }) },
         { icon: 'spark', label: '插入手绘 Icon / 表情包…', action: () => openStickerModal('library') },
         { divider: true },
         { section: '采集与导入' },
@@ -1808,7 +1866,9 @@
         { icon: 'edit', label: '手绘箭头 + 批注', shortcut: 'C', action: () => clickTool('callout') },
         { icon: 'note', label: '放置 Note 贴纸', shortcut: 'S', action: () => clickTool('note') },
         { icon: 'spark', label: '绘制手绘箭头', shortcut: 'A', action: () => clickTool('arrow') },
+        { icon: 'pen', label: '自由画笔 / 手写', shortcut: 'P', action: () => clickTool('pen') },
         { divider: true },
+        { icon: 'blank', label: '新建空白页', shortcut: 'Shift+N', action: () => createBlankPage() },
         { icon: 'grid', label: '全选所有标注', shortcut: 'Ctrl+A', action: () => editor.selectAll() },
         { icon: 'reset', label: '适配画布缩放', shortcut: 'Shift+1', action: () => fitFocusZoom() },
         { icon: 'export', label: '导出可逆 PNG', shortcut: 'Ctrl+S', action: () => exportCurrentItem(false) },
@@ -2125,6 +2185,10 @@
     const sel = editor.getSelected();
     if (!sel) return;
     fn(sel);
+    if (sel.type === 'pen') {
+      if (sel.color) editor._penColor = sel.color;
+      if (sel.strokeWidth) editor._penWidth = sel.strokeWidth;
+    }
     editor.render();
     if (commit) editor.commitHistory();
     syncInspector(sel);
@@ -2296,17 +2360,27 @@
   }
 
   async function openProjectHub() {
-    $('proj-hub-modal').classList.add('open');
-    $('proj-search').value = '';
-    $('proj-new-inline').style.display = 'none';
+    const menu = $('proj-menu');
+    const btn = $('btn-proj-hub');
+    if (!menu) return;
+    if (menu.classList.contains('open')) {
+      closeProjectMenu();
+      return;
+    }
+    if ($('lang-menu')) $('lang-menu').classList.remove('open');
+    menu.classList.add('open');
+    if (btn) {
+      btn.classList.add('open');
+      btn.setAttribute('aria-expanded', 'true');
+    }
+    renderProjectHubList();
     try {
       const fresh = await api('/api/workspace');
       workspace.projects = fresh.projects || workspace.projects;
       workspace.project = fresh.project || workspace.project;
       renderProjectHeader();
+      if (menu.classList.contains('open')) renderProjectHubList();
     } catch {}
-    renderProjectHubList();
-    $('proj-search').focus();
   }
 
   function openHotkeysModal() {
@@ -2991,6 +3065,7 @@
     if (btnLang && langMenu) {
       btnLang.onclick = (e) => {
         e.stopPropagation();
+        closeProjectMenu();
         syncLanguageUI();
         langMenu.classList.toggle('open');
       };
@@ -3023,7 +3098,7 @@
       }
       const curEl = $('upd-cur-ver');
       const newEl = $('upd-new-ver');
-      if (curEl) curEl.textContent = st.currentVersion ? `v${st.currentVersion}` : 'v1.0.0';
+      if (curEl) curEl.textContent = st.currentVersion ? `v${st.currentVersion}` : 'v1.1.0';
       if (newEl) newEl.textContent = st.latestVersion ? `v${st.latestVersion}` : '';
 
       const notesEl = $('upd-notes');
@@ -3116,7 +3191,7 @@
     };
 
     const openNewProjectModal = () => {
-      $('proj-hub-modal').classList.remove('open');
+      closeProjectMenu();
       $('np-name').value = '';
       $('np-parent-dir').value = (workspace.uiState && workspace.uiState.lastProjectParent) || workspace.defaultProjectsRoot || '';
       $('np-create-subfolder').checked = true;
@@ -3126,7 +3201,6 @@
     };
 
     $('btn-new-proj').onclick = openNewProjectModal;
-    $('proj-new-toggle').onclick = openNewProjectModal;
     $('np-close').onclick = () => $('new-proj-modal').classList.remove('open');
     $('np-cancel').onclick = () => $('new-proj-modal').classList.remove('open');
     $('np-name').addEventListener('input', updateNewProjPreview);
@@ -3167,15 +3241,19 @@
       if (e.key === 'Enter') { e.preventDefault(); submitNewProject(); }
     });
 
-    // Project Hub Modal
-    $('btn-proj-hub').onclick = openProjectHub;
-    $('proj-hub-close').onclick = () => $('proj-hub-modal').classList.remove('open');
-    $('proj-search').addEventListener('input', renderProjectHubList);
+    // Project Dropdown Menu (anchored directly below #btn-proj-hub)
+    $('btn-proj-hub').onclick = (e) => {
+      e.stopPropagation();
+      openProjectHub();
+    };
+    window.addEventListener('mousedown', (e) => {
+      if (!e.target.closest('#proj-wrap')) closeProjectMenu();
+    });
     $('proj-open-external').onclick = async () => {
       try {
         const res = await api('/api/projects/open-dir', {});
         if (!res.canceled) {
-          $('proj-hub-modal').classList.remove('open');
+          closeProjectMenu();
           activeItemId = null;
           await applyWorkspace(res, false);
           enterBoardMode();
@@ -3183,20 +3261,11 @@
         }
       } catch (err) { showToast(err.message); }
     };
-    $('proj-open-file').onclick = async () => {
-      try {
-        const res = await api('/api/projects/open-file', {});
-        if (!res.canceled) {
-          $('proj-hub-modal').classList.remove('open');
-          activeItemId = null;
-          await applyWorkspace(res, false);
-          enterBoardMode();
-          showToast('已打开保存的项目：' + res.project.name);
-        }
-      } catch (err) { showToast(err.message); }
-    };
     $('proj-reveal-active').onclick = async () => {
-      try { await api('/api/projects/reveal', {}); } catch (err) { showToast(err.message); }
+      try {
+        await api('/api/projects/reveal', {});
+        closeProjectMenu();
+      } catch (err) { showToast(err.message); }
     };
 
     // Dual view mode switcher
@@ -3205,6 +3274,7 @@
     $('btn-back-board').onclick = () => enterBoardMode();
     $('btn-ppt-play').onclick = () => openPPTPlayer(true);
     $('btn-slide-play').onclick = () => openPPTPlayer(true);
+    $('btn-slide-blank').onclick = () => createBlankPage();
     $('btn-slide-add').onclick = () => $('btn-import-img').click();
     $('btn-slide-toggle').onclick = () => {
       const rail = $('slide-rail');
@@ -3648,6 +3718,7 @@
     };
     $('btn-import-img').onclick = triggerImport;
     $('empty-import').onclick = triggerImport;
+    $('empty-blank').onclick = () => createBlankPage({ afterItemId: '', enterFocus: true });
     $('file-input').onchange = (e) => {
       uploadFiles(Array.from(e.target.files || []));
       e.target.value = '';
@@ -4037,7 +4108,7 @@
 
     // Keyboard shortcuts
     const keyToolMap = {
-      v: 'select', c: 'callout', s: 'note', a: 'arrow', t: 'text',
+      v: 'select', c: 'callout', s: 'note', a: 'arrow', p: 'pen', t: 'text',
       r: 'rect', o: 'ellipse', n: 'badge', h: 'highlight', x: 'redact',
     };
     window.addEventListener('keydown', (e) => {
@@ -4091,7 +4162,7 @@
         if ($('sticker-modal').classList.contains('open')) { $('sticker-modal').classList.remove('open'); return; }
         if ($('crop-modal').classList.contains('open')) { $('crop-modal').classList.remove('open'); cropCtxState = null; return; }
         if ($('capture-modal').classList.contains('open')) { $('capture-modal').classList.remove('open'); return; }
-        if ($('proj-hub-modal').classList.contains('open')) { $('proj-hub-modal').classList.remove('open'); return; }
+        if ($('proj-menu') && $('proj-menu').classList.contains('open')) { closeProjectMenu(); return; }
         if ($('new-proj-modal').classList.contains('open')) { $('new-proj-modal').classList.remove('open'); return; }
         if ($('hotkey-modal').classList.contains('open')) { $('hotkey-modal').classList.remove('open'); return; }
         if (!typing && viewMode === 'focus') { enterBoardMode(); return; }
@@ -4188,6 +4259,7 @@
       }
       if (e.key === 'PageUp' || (e.altKey && e.key === 'ArrowUp')) { e.preventDefault(); stepFocusSlide(-1); return; }
       if (e.key === 'PageDown' || (e.altKey && e.key === 'ArrowDown')) { e.preventDefault(); stepFocusSlide(1); return; }
+      if (e.shiftKey && !mod && !e.altKey && k === 'n') { e.preventDefault(); createBlankPage(); return; }
       if (e.key === 'Delete' || e.key === 'Backspace') { if (editor.selectedIds.size > 0) { e.preventDefault(); editor.deleteSelected(); } return; }
       const step = e.shiftKey ? 10 : 2;
       if (e.key === 'ArrowLeft') { e.preventDefault(); editor.nudgeSelected(-step, 0); return; }

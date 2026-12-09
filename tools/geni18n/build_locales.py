@@ -223,6 +223,307 @@ UPDATE_PATTERNS = {
     "ar-SA": {"re": "^发现新版本 (v?[\\w.\\-]+)，点击更新$", "out": "يتوفر الإصدار $1 — انقر للتحديث"},
 }
 
+PEN_PHRASES = {
+    "en-US": {
+        "画笔": "Brush",
+        "自由画笔 / 手写（可画线或写字，P）": "Freehand Brush / Write (P)",
+        "自由画笔 / 手写": "Freehand Brush / Write",
+    },
+    "zh-TW": {
+        "画笔": "畫筆",
+        "自由画笔 / 手写（可画线或写字，P）": "自由畫筆 / 手寫（可畫線或寫字，P）",
+        "自由画笔 / 手写": "自由畫筆 / 手寫",
+    },
+    "ja-JP": {
+        "画笔": "ブラシ",
+        "自由画笔 / 手写（可画线或写字，P）": "フリーハンドペン / 手書き (P)",
+        "自由画笔 / 手写": "フリーハンドペン / 手書き",
+    },
+    "ko-KR": {
+        "画笔": "브러시",
+        "自由画笔 / 手写（可画线或写字，P）": "자유 브러시 / 손글씨 (P)",
+        "自由画笔 / 手写": "자유 브러시 / 손글씨",
+    },
+    "de-DE": {
+        "画笔": "Pinsel",
+        "自由画笔 / 手写（可画线或写字，P）": "Freihandpinsel / Handschrift (P)",
+        "自由画笔 / 手写": "Freihandpinsel / Handschrift",
+    },
+    "fr-FR": {
+        "画笔": "Pinceau",
+        "自由画笔 / 手写（可画线或写字，P）": "Pinceau libre / Écriture (P)",
+        "自由画笔 / 手写": "Pinceau libre / Écriture",
+    },
+    "es-ES": {
+        "画笔": "Pincel",
+        "自由画笔 / 手写（可画线或写字，P）": "Pincel libre / Escritura a mano (P)",
+        "自由画笔 / 手写": "Pincel libre / Escritura a mano",
+    },
+    "pt-BR": {
+        "画笔": "Pincel",
+        "自由画笔 / 手写（可画线或写字，P）": "Pincel livre / Escrita manual (P)",
+        "自由画笔 / 手写": "Pincel livre / Escrita manual",
+    },
+    "ru-RU": {
+        "画笔": "Кисть",
+        "自由画笔 / 手写（可画线或写字，P）": "Свободная кисть / От руки (P)",
+        "自由画笔 / 手写": "Свободная кисть / От руки",
+    },
+    "it-IT": {
+        "画笔": "Pennello",
+        "自由画笔 / 手写（可画线或写字，P）": "Pennello libero / Scrittura a mano (P)",
+        "自由画笔 / 手写": "Pennello libero / Scrittura a mano",
+    },
+    "ar-SA": {
+        "画笔": "فرشاة",
+        "自由画笔 / 手写（可画线或写字，P）": "فرشاة حرة / كتابة يدوية (P)",
+        "自由画笔 / 手写": "فرشاة حرة / كتابة يدوية",
+    },
+}
+
+PROJ_MENU_PHRASES = {
+    "en-US": {
+        "最近保存的项目": "Recent Saved Projects",
+        "打开与切换项目": "Open & Switch Projects",
+        "没有匹配的项目，可以点击上方「打开项目文件夹…」或「新建项目」。": "No matching projects — try \"Open Project Folder…\" or \"New Project\" above.",
+    },
+    "zh-TW": {
+        "最近保存的项目": "最近儲存的專案",
+        "打开与切换项目": "開啟與切換專案",
+        "没有匹配的项目，可以点击上方「打开项目文件夹…」或「新建项目」。": "沒有符合的專案，可點擊上方「開啟專案資料夾…」或「新增專案」。",
+    },
+    "ja-JP": {
+        "最近保存的项目": "最近保存したプロジェクト",
+        "打开与切换项目": "プロジェクトを開く・切り替え",
+        "没有匹配的项目，可以点击上方「打开项目文件夹…」或「新建项目」。": "一致するプロジェクトがありません。「フォルダを開く…」または「新規プロジェクト」をご利用ください。",
+    },
+    "ko-KR": {
+        "最近保存的项目": "최근 저장된 프로젝트",
+        "打开与切换项目": "프로젝트 열기 및 전환",
+        "没有匹配的项目，可以点击上方「打开项目文件夹…」或「新建项目」。": "일치하는 프로젝트가 없습니다. 위의 '폴더 열기…' 또는 '새 프로젝트'를 클릭하세요.",
+    },
+    "de-DE": {
+        "最近保存的项目": "Zuletzt gespeicherte Projekte",
+        "打开与切换项目": "Projekte öffnen & wechseln",
+        "没有匹配的项目，可以点击上方「打开项目文件夹…」或「新建项目」。": "Keine passenden Projekte — nutzen Sie oben „Projektordner öffnen…“ oder „Neues Projekt“.",
+    },
+    "fr-FR": {
+        "最近保存的项目": "Projets récemment enregistrés",
+        "打开与切换项目": "Ouvrir et changer de projet",
+        "没有匹配的项目，可以点击上方「打开项目文件夹…」或「新建项目」。": "Aucun projet correspondant — utilisez « Ouvrir un dossier… » ou « Nouveau projet » ci-dessus.",
+    },
+    "es-ES": {
+        "最近保存的项目": "Proyectos guardados recientes",
+        "打开与切换项目": "Abrir y cambiar de proyecto",
+        "没有匹配的项目，可以点击上方「打开项目文件夹…」或「新建项目」。": "No hay proyectos coincidentes — usa «Abrir carpeta…» o «Nuevo proyecto» arriba.",
+    },
+    "pt-BR": {
+        "最近保存的项目": "Projetos salvos recentemente",
+        "打开与切换项目": "Abrir e alternar projetos",
+        "没有匹配的项目，可以点击上方「打开项目文件夹…」或「新建项目」。": "Nenhum projeto encontrado — use “Abrir pasta do projeto…” ou “Novo projeto” acima.",
+    },
+    "ru-RU": {
+        "最近保存的项目": "Недавно сохранённые проекты",
+        "打开与切换项目": "Открыть и переключить проект",
+        "没有匹配的项目，可以点击上方「打开项目文件夹…」或「新建项目」。": "Проекты не найдены — нажмите «Открыть папку проекта…» или «Новый проект» выше.",
+    },
+    "it-IT": {
+        "最近保存的项目": "Progetti salvati di recente",
+        "打开与切换项目": "Apri e cambia progetto",
+        "没有匹配的项目，可以点击上方「打开项目文件夹…」或「新建项目」。": "Nessun progetto trovato — usa «Apri cartella progetto…» o «Nuovo progetto» sopra.",
+    },
+    "ar-SA": {
+        "最近保存的项目": "المشاريع المحفوظة مؤخراً",
+        "打开与切换项目": "فتح وتبديل المشاريع",
+        "没有匹配的项目，可以点击上方「打开项目文件夹…」或「新建项目」。": "لا توجد مشاريع مطابقة — استخدم «فتح مجلد مشروع…» أو «مشروع جديد» أعلاه.",
+    },
+}
+
+TABLE_RESIZE_PHRASES = {
+    "en-US": {
+        "拖拽调整表格宽度": "Drag to resize table width",
+        "拖拽调整表格高度": "Drag to resize table height",
+        "拖拽自由调整表格宽高（按住 Shift 等比缩放）": "Drag to resize table freely (Hold Shift to scale)",
+        "拖拽调整列宽": "Drag to resize column width",
+        "拖拽调整行高": "Drag to resize row height",
+    },
+    "zh-TW": {
+        "拖拽调整表格宽度": "拖曳調整表格寬度",
+        "拖拽调整表格高度": "拖曳調整表格高度",
+        "拖拽自由调整表格宽高（按住 Shift 等比缩放）": "拖曳自由調整表格寬高（按住 Shift 等比例縮放）",
+        "拖拽调整列宽": "拖曳調整欄寬",
+        "拖拽调整行高": "拖曳調整列高",
+    },
+    "ja-JP": {
+        "拖拽调整表格宽度": "ドラッグして表の幅を変更",
+        "拖拽调整表格高度": "ドラッグして表の高さを変更",
+        "拖拽自由调整表格宽高（按住 Shift 等比缩放）": "ドラッグで表のサイズを自由変更（Shiftで等比拡大縮小）",
+        "拖拽调整列宽": "ドラッグして列幅を変更",
+        "拖拽调整行高": "ドラッグして行の高さを変更",
+    },
+    "ko-KR": {
+        "拖拽调整表格宽度": "드래그하여 표 너비 조절",
+        "拖拽调整表格高度": "드래그하여 표 높이 조절",
+        "拖拽自由调整表格宽高（按住 Shift 等比缩放）": "드래그하여 표 크기 자유 조절 (Shift 누르면 비율 확대/축소)",
+        "拖拽调整列宽": "드래그하여 열 너비 조절",
+        "拖拽调整行高": "드래그하여 행 높이 조절",
+    },
+    "de-DE": {
+        "拖拽调整表格宽度": "Ziehen für Tabellenbreite",
+        "拖拽调整表格高度": "Ziehen für Tabellenhöhe",
+        "拖拽自由调整表格宽高（按住 Shift 等比缩放）": "Ziehen für freie Größe (Umschalt für proportionales Skalieren)",
+        "拖拽调整列宽": "Ziehen für Spaltenbreite",
+        "拖拽调整行高": "Ziehen für Zeilenhöhe",
+    },
+    "fr-FR": {
+        "拖拽调整表格宽度": "Glisser pour ajuster la largeur",
+        "拖拽调整表格高度": "Glisser pour ajuster la hauteur",
+        "拖拽自由调整表格宽高（按住 Shift 等比缩放）": "Redimensionner librement (Maj pour mise à l'échelle)",
+        "拖拽调整列宽": "Glisser pour ajuster la largeur de colonne",
+        "拖拽调整行高": "Glisser pour ajuster la hauteur de ligne",
+    },
+    "es-ES": {
+        "拖拽调整表格宽度": "Arrastra para ajustar el ancho",
+        "拖拽调整表格高度": "Arrastra para ajustar el alto",
+        "拖拽自由调整表格宽高（按住 Shift 等比缩放）": "Redimensionar libremente (Mayús para escalar)",
+        "拖拽调整列宽": "Arrastra para ajustar el ancho de columna",
+        "拖拽调整行高": "Arrastra para ajustar el alto de fila",
+    },
+    "pt-BR": {
+        "拖拽调整表格宽度": "Arraste para ajustar a largura",
+        "拖拽调整表格高度": "Arraste para ajustar a altura",
+        "拖拽自由调整表格宽高（按住 Shift 等比缩放）": "Redimensionar livremente (Shift para escalar)",
+        "拖拽调整列宽": "Arraste para ajustar a largura da coluna",
+        "拖拽调整行高": "Arraste para ajustar a altura da linha",
+    },
+    "ru-RU": {
+        "拖拽调整表格宽度": "Потяните для изменения ширины",
+        "拖拽调整表格高度": "Потяните для изменения высоты",
+        "拖拽自由调整表格宽高（按住 Shift 等比缩放）": "Свободное изменение размера (Shift — масштаб)",
+        "拖拽调整列宽": "Потяните для ширины столбца",
+        "拖拽调整行高": "Потяните для высоты строки",
+    },
+    "it-IT": {
+        "拖拽调整表格宽度": "Trascina per larghezza tabella",
+        "拖拽调整表格高度": "Trascina per altezza tabella",
+        "拖拽自由调整表格宽高（按住 Shift 等比缩放）": "Ridimensiona liberamente (Maiusc per scalare)",
+        "拖拽调整列宽": "Trascina per larghezza colonna",
+        "拖拽调整行高": "Trascina per altezza riga",
+    },
+    "ar-SA": {
+        "拖拽调整表格宽度": "اسحب لتغيير عرض الجدول",
+        "拖拽调整表格高度": "اسحب لتغيير ارتفاع الجدول",
+        "拖拽自由调整表格宽高（按住 Shift 等比缩放）": "اسحب لتغيير الأبعاد بحرية (Shift للتكبير المتناسب)",
+        "拖拽调整列宽": "اسحب لتغيير عرض العمود",
+        "拖拽调整行高": "اسحب لتغيير ارتفاع الصف",
+    },
+}
+
+BLANK_PAGE_PHRASES = {
+    "en-US": {
+        "新建空白页": "New Blank Page",
+        "新建空白页 (Shift+N)": "New Blank Page (Shift+N)",
+        "空白页": "Blank Page",
+    },
+    "zh-TW": {
+        "新建空白页": "新建空白頁",
+        "新建空白页 (Shift+N)": "新建空白頁 (Shift+N)",
+        "空白页": "空白頁",
+    },
+    "ja-JP": {
+        "新建空白页": "空白ページを作成",
+        "新建空白页 (Shift+N)": "空白ページを作成 (Shift+N)",
+        "空白页": "空白ページ",
+    },
+    "ko-KR": {
+        "新建空白页": "빈 페이지 만들기",
+        "新建空白页 (Shift+N)": "빈 페이지 만들기 (Shift+N)",
+        "空白页": "빈 페이지",
+    },
+    "de-DE": {
+        "新建空白页": "Neue leere Seite",
+        "新建空白页 (Shift+N)": "Neue leere Seite (Umschalt+N)",
+        "空白页": "Leere Seite",
+    },
+    "fr-FR": {
+        "新建空白页": "Nouvelle page vierge",
+        "新建空白页 (Shift+N)": "Nouvelle page vierge (Maj+N)",
+        "空白页": "Page vierge",
+    },
+    "es-ES": {
+        "新建空白页": "Nueva página en blanco",
+        "新建空白页 (Shift+N)": "Nueva página en blanco (Mayús+N)",
+        "空白页": "Página en blanco",
+    },
+    "pt-BR": {
+        "新建空白页": "Nova página em branco",
+        "新建空白页 (Shift+N)": "Nova página em branco (Shift+N)",
+        "空白页": "Página em branco",
+    },
+    "ru-RU": {
+        "新建空白页": "Новая пустая страница",
+        "新建空白页 (Shift+N)": "Новая пустая страница (Shift+N)",
+        "空白页": "Пустая страница",
+    },
+    "it-IT": {
+        "新建空白页": "Nuova pagina vuota",
+        "新建空白页 (Shift+N)": "Nuova pagina vuota (Maiusc+N)",
+        "空白页": "Pagina vuota",
+    },
+    "ar-SA": {
+        "新建空白页": "صفحة فارغة جديدة",
+        "新建空白页 (Shift+N)": "صفحة فارغة جديدة (Shift+N)",
+        "空白页": "صفحة فارغة",
+    },
+}
+
+BLANK_PAGE_PATTERNS = {
+    "en-US": [
+        {"re": r"^已新建空白页「(.+)」$", "out": r'Created blank page "$1"'},
+        {"re": r"^新建空白页失败：(.+)$", "out": r"Failed to create blank page: $1"},
+    ],
+    "zh-TW": [
+        {"re": r"^已新建空白页「(.+)」$", "out": r"已新建空白頁「$1」"},
+        {"re": r"^新建空白页失败：(.+)$", "out": r"新建空白頁失敗：$1"},
+    ],
+    "ja-JP": [
+        {"re": r"^已新建空白页「(.+)」$", "out": r"空白ページ「$1」を作成しました"},
+        {"re": r"^新建空白页失败：(.+)$", "out": r"空白ページの作成に失敗しました：$1"},
+    ],
+    "ko-KR": [
+        {"re": r"^已新建空白页「(.+)」$", "out": r'빈 페이지 "$1"을(를) 만들었습니다'},
+        {"re": r"^新建空白页失败：(.+)$", "out": r"빈 페이지 만들기 실패: $1"},
+    ],
+    "de-DE": [
+        {"re": r"^已新建空白页「(.+)」$", "out": r"Leere Seite „$1“ erstellt"},
+        {"re": r"^新建空白页失败：(.+)$", "out": r"Leere Seite konnte nicht erstellt werden: $1"},
+    ],
+    "fr-FR": [
+        {"re": r"^已新建空白页「(.+)」$", "out": r"Page vierge « $1 » créée"},
+        {"re": r"^新建空白页失败：(.+)$", "out": r"Échec de création de la page vierge : $1"},
+    ],
+    "es-ES": [
+        {"re": r"^已新建空白页「(.+)」$", "out": r"Página en blanco «$1» creada"},
+        {"re": r"^新建空白页失败：(.+)$", "out": r"No se pudo crear la página en blanco: $1"},
+    ],
+    "pt-BR": [
+        {"re": r"^已新建空白页「(.+)」$", "out": r"Página em branco «$1» criada"},
+        {"re": r"^新建空白页失败：(.+)$", "out": r"Falha ao criar página em branco: $1"},
+    ],
+    "ru-RU": [
+        {"re": r"^已新建空白页「(.+)」$", "out": r"Создана пустая страница «$1»"},
+        {"re": r"^新建空白页失败：(.+)$", "out": r"Не удалось создать пустую страницу: $1"},
+    ],
+    "it-IT": [
+        {"re": r"^已新建空白页「(.+)」$", "out": r"Pagina vuota «$1» creata"},
+        {"re": r"^新建空白页失败：(.+)$", "out": r"Impossibile creare la pagina vuota: $1"},
+    ],
+    "ar-SA": [
+        {"re": r"^已新建空白页「(.+)」$", "out": r"تم إنشاء صفحة فارغة «$1»"},
+        {"re": r"^新建空白页失败：(.+)$", "out": r"فشل إنشاء الصفحة الفارغة: $1"},
+    ],
+}
+
 for code, meta, data in PACKS:
     phrases = dict(data.get("phrases", {}))
     patterns = list(data.get("patterns", []))
@@ -230,8 +531,18 @@ for code, meta, data in PACKS:
         phrases["切换语言"] = SWITCH_LANG_LABEL[code]
     if code in UPDATE_PHRASES:
         phrases.update(UPDATE_PHRASES[code])
+    if code in PEN_PHRASES:
+        phrases.update(PEN_PHRASES[code])
+    if code in PROJ_MENU_PHRASES:
+        phrases.update(PROJ_MENU_PHRASES[code])
+    if code in TABLE_RESIZE_PHRASES:
+        phrases.update(TABLE_RESIZE_PHRASES[code])
+    if code in BLANK_PAGE_PHRASES:
+        phrases.update(BLANK_PAGE_PHRASES[code])
     if code in UPDATE_PATTERNS:
         patterns.append(UPDATE_PATTERNS[code])
+    if code in BLANK_PAGE_PATTERNS:
+        patterns.extend(BLANK_PAGE_PATTERNS[code])
     payload = {
         "meta": meta,
         "ui": {},

@@ -9,7 +9,7 @@
       "0409": {
         "identity": {
           "name": "com.handrawstyle.mark",
-          "version": "1.0.0.0"
+          "version": "1.1.0.0"
         },
         "description": "手绘图注",
         "minimum-os": "win10",
@@ -33,20 +33,20 @@
     "#1": {
       "0000": {
         "fixed": {
-          "file_version": "1.0.0.0",
-          "product_version": "1.0.0.0"
+          "file_version": "1.1.0.0",
+          "product_version": "1.1.0.0"
         },
         "info": {
           "0409": {
             "Comments": "Hand-drawn screenshot annotation & infinite canvas workbench",
             "CompanyName": "Handraw",
             "FileDescription": "Handraw Mark",
-            "FileVersion": "1.0.0",
+            "FileVersion": "1.1.0",
             "InternalName": "handraw-mark",
             "LegalCopyright": "Copyright © Handraw",
             "OriginalFilename": "handraw-mark.exe",
             "ProductName": "Handraw Mark",
-            "ProductVersion": "1.0.0"
+            "ProductVersion": "1.1.0"
           }
         }
       }

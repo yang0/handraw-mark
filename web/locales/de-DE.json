@@ -167,7 +167,21 @@
     "下载完成，正在替换并自动重启…": "Fertig – wird installiert und neu gestartet…",
     "暂无详细更新说明。": "Keine Versionshinweise vorhanden.",
     "下载失败": "Download fehlgeschlagen",
-    "启动更新失败": "Update konnte nicht gestartet werden"
+    "启动更新失败": "Update konnte nicht gestartet werden",
+    "画笔": "Pinsel",
+    "自由画笔 / 手写（可画线或写字，P）": "Freihandpinsel / Handschrift (P)",
+    "自由画笔 / 手写": "Freihandpinsel / Handschrift",
+    "最近保存的项目": "Zuletzt gespeicherte Projekte",
+    "打开与切换项目": "Projekte öffnen & wechseln",
+    "没有匹配的项目，可以点击上方「打开项目文件夹…」或「新建项目」。": "Keine passenden Projekte — nutzen Sie oben „Projektordner öffnen…“ oder „Neues Projekt“.",
+    "拖拽调整表格宽度": "Ziehen für Tabellenbreite",
+    "拖拽调整表格高度": "Ziehen für Tabellenhöhe",
+    "拖拽自由调整表格宽高（按住 Shift 等比缩放）": "Ziehen für freie Größe (Umschalt für proportionales Skalieren)",
+    "拖拽调整列宽": "Ziehen für Spaltenbreite",
+    "拖拽调整行高": "Ziehen für Zeilenhöhe",
+    "新建空白页": "Neue leere Seite",
+    "新建空白页 (Shift+N)": "Neue leere Seite (Umschalt+N)",
+    "空白页": "Leere Seite"
   },
   "patterns": [
     {
@@ -217,6 +231,14 @@
     {
       "re": "^发现新版本 (v?[\\w.\\-]+)，点击更新$",
       "out": "Update $1 verfügbar – zum Aktualisieren klicken"
+    },
+    {
+      "re": "^已新建空白页「(.+)」$",
+      "out": "Leere Seite „$1“ erstellt"
+    },
+    {
+      "re": "^新建空白页失败：(.+)$",
+      "out": "Leere Seite konnte nicht erstellt werden: $1"
     }
   ]
 }

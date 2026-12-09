@@ -98,6 +98,7 @@
   function applyPattern(str, pack) {
     if (!pack || !Array.isArray(pack.patterns)) return null;
     for (const pat of pack.patterns) {
+      if (!pat || typeof pat.re !== 'string' || typeof pat.out !== 'string') continue;
       if (!pat._re) pat._re = new RegExp(pat.re);
       const m = str.match(pat._re);
       if (m) {

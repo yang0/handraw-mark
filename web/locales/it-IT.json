@@ -167,7 +167,21 @@
     "下载完成，正在替换并自动重启…": "Completato — installazione e riavvio…",
     "暂无详细更新说明。": "Nessuna nota di rilascio.",
     "下载失败": "Download fallito",
-    "启动更新失败": "Impossibile avviare l'aggiornamento"
+    "启动更新失败": "Impossibile avviare l'aggiornamento",
+    "画笔": "Pennello",
+    "自由画笔 / 手写（可画线或写字，P）": "Pennello libero / Scrittura a mano (P)",
+    "自由画笔 / 手写": "Pennello libero / Scrittura a mano",
+    "最近保存的项目": "Progetti salvati di recente",
+    "打开与切换项目": "Apri e cambia progetto",
+    "没有匹配的项目，可以点击上方「打开项目文件夹…」或「新建项目」。": "Nessun progetto trovato — usa «Apri cartella progetto…» o «Nuovo progetto» sopra.",
+    "拖拽调整表格宽度": "Trascina per larghezza tabella",
+    "拖拽调整表格高度": "Trascina per altezza tabella",
+    "拖拽自由调整表格宽高（按住 Shift 等比缩放）": "Ridimensiona liberamente (Maiusc per scalare)",
+    "拖拽调整列宽": "Trascina per larghezza colonna",
+    "拖拽调整行高": "Trascina per altezza riga",
+    "新建空白页": "Nuova pagina vuota",
+    "新建空白页 (Shift+N)": "Nuova pagina vuota (Maiusc+N)",
+    "空白页": "Pagina vuota"
   },
   "patterns": [
     {
@@ -217,6 +231,14 @@
     {
       "re": "^发现新版本 (v?[\\w.\\-]+)，点击更新$",
       "out": "Aggiornamento $1 disponibile — clicca per aggiornare"
+    },
+    {
+      "re": "^已新建空白页「(.+)」$",
+      "out": "Pagina vuota «$1» creata"
+    },
+    {
+      "re": "^新建空白页失败：(.+)$",
+      "out": "Impossibile creare la pagina vuota: $1"
     }
   ]
 }

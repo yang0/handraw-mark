@@ -23,14 +23,41 @@
           </div>
         </div>
 
-        <button class="proj-pill" id="btn-proj-hub" title="管理与打开之前保存的项目">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
-            <path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" fill="#FEF3C7" stroke="#D97706" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="M2 10h20" stroke="#D97706" stroke-width="1.5" stroke-linecap="round"/>
-          </svg>
-          <span class="proj-pill-name" id="proj-pill-name">默认项目</span>
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#8C7E70" stroke-width="2.2" stroke-linecap="round"><polyline points="6 9 12 15 18 9"/></svg>
-        </button>
+        <div class="proj-wrap" id="proj-wrap">
+          <button class="proj-pill" id="btn-proj-hub" title="管理与打开之前保存的项目" aria-haspopup="true" aria-expanded="false">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+              <path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" fill="#FEF3C7" stroke="#D97706" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M2 10h20" stroke="#D97706" stroke-width="1.5" stroke-linecap="round"/>
+            </svg>
+            <span class="proj-pill-name" id="proj-pill-name">默认项目</span>
+            <svg class="proj-pill-caret" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#8C7E70" stroke-width="2.2" stroke-linecap="round"><polyline points="6 9 12 15 18 9"/></svg>
+          </button>
+
+          <div class="proj-menu" id="proj-menu" role="menu" aria-label="打开与切换项目">
+            <div class="proj-menu-actions">
+              <button class="proj-menu-action" id="proj-open-external" type="button">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none">
+                  <path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" fill="#FEF3C7" stroke="#D97706" stroke-width="1.85" stroke-linejoin="round"/>
+                  <path d="M2 10h20" stroke="#D97706" stroke-width="1.45" stroke-linecap="round"/>
+                </svg>
+                <span>打开项目文件夹…</span>
+              </button>
+            </div>
+            <div class="proj-menu-sep"></div>
+            <div class="proj-menu-sec-hdr">最近保存的项目</div>
+            <div class="proj-menu-list" id="proj-list"></div>
+            <div class="proj-menu-sep"></div>
+            <div class="proj-menu-foot">
+              <button class="proj-menu-action subtle" id="proj-reveal-active" type="button">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+                  <path d="M15 3h6v6M10 14 21 3" stroke="#1F7A4D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                  <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" stroke="#1F7A4D" stroke-width="1.85" stroke-linecap="round"/>
+                </svg>
+                <span>在资源管理器查看当前项目</span>
+              </button>
+            </div>
+          </div>
+        </div>
 
         <button class="btn btn-outline" id="btn-new-proj" title="新建项目并选择保存目录">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
@@ -218,6 +245,7 @@
               <button class="btn btn-primary" id="empty-snip">区域 / 窗口截屏</button>
               <button class="btn btn-outline" id="empty-capture">当前窗口滚动长截屏</button>
               <button class="btn btn-outline" id="empty-note">新建 Note 贴纸</button>
+              <button class="btn btn-outline" id="empty-blank">新建空白页</button>
               <button class="btn btn-outline" id="empty-import">导入图片</button>
             </div>
           </div>
@@ -352,6 +380,13 @@
               <button class="slide-rail-btn slide-rail-play" id="btn-slide-play" title="从当前页全屏 PPT 放映 (Shift+F5)">
                 <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>
               </button>
+              <button class="slide-rail-btn slide-rail-blank" id="btn-slide-blank" title="新建空白页 (Shift+N)">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none">
+                  <path d="M14 2.5H6a2 2 0 0 0-2 2v15a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8.5Z" fill="#FFFDF9" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+                  <path d="M14 2.5v5a1 1 0 0 0 1 1h5" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+                  <path d="M12 12v5M9.5 14.5h5" stroke="#C94B30" stroke-width="2" stroke-linecap="round"/>
+                </svg>
+              </button>
               <button class="slide-rail-btn" id="btn-slide-add" title="添加本地图片到当前项目">+</button>
               <button class="slide-rail-btn" id="btn-slide-toggle" title="折叠 / 展开左侧预览栏">«</button>
             </div>
@@ -409,6 +444,14 @@
                 <path d="M13 4.5 19 6.5 16.5 12" stroke="#EA580C" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
               </svg>
               <span>箭头</span>
+            </button>
+
+            <button class="dock-btn" data-tool="pen" title="自由画笔 / 手写（可画线或写字，P）">
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none">
+                <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8.5 17.5 4 19l1.5-4.5L16.5 3.5Z" stroke="#C93B2B" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M10.5 20c2.2-1.4 3.8 1 6-.4 1.3-.8 2.4-1.2 3.5-.8" stroke="#1E1B18" stroke-width="1.8" stroke-linecap="round"/>
+              </svg>
+              <span>画笔</span>
             </button>
 
             <button class="dock-btn" data-tool="text" title="手写文字标签 (T)">
@@ -671,31 +714,6 @@
       <span class="status-path" id="status-path">加载项目中…</span>
       <span id="status-meta">0 张图片 · 0 条贴纸</span>
     </footer>
-  </div>
-
-  <!-- Project Hub Modal (Open previously saved projects, search, create, rename, delete) -->
-  <div class="modal-backdrop" id="proj-hub-modal">
-    <div class="modal modal-lg">
-      <div class="modal-head">
-        <h3>项目中心 · 打开或新建项目</h3>
-        <button class="btn" id="proj-hub-close">关闭</button>
-      </div>
-
-      <div class="field-row">
-        <input id="proj-search" class="input" placeholder="搜索之前保存的项目名称或路径…">
-        <button class="btn btn-primary" id="proj-new-toggle">＋ 新建项目</button>
-      </div>
-
-      <div class="proj-list" id="proj-list"></div>
-
-      <div class="modal-footer">
-        <div class="bar-group">
-          <button class="btn btn-outline" id="proj-open-external">打开项目文件夹…</button>
-          <button class="btn btn-outline" id="proj-open-file">打开 project.hmark.json…</button>
-        </div>
-        <button class="btn btn-outline" id="proj-reveal-active">在资源管理器查看当前项目</button>
-      </div>
-    </div>
   </div>
 
   <!-- Dedicated New Project Modal (Name + Save Directory Picker) -->
@@ -1191,7 +1209,7 @@
       <div class="upd-ver-row">
         <div class="upd-ver-box">
           <span class="upd-ver-lbl">当前版本</span>
-          <strong class="upd-ver-num" id="upd-cur-ver" data-no-i18n>v1.0.0</strong>
+          <strong class="upd-ver-num" id="upd-cur-ver" data-no-i18n>v1.1.0</strong>
         </div>
         <span class="upd-ver-arrow">→</span>
         <div class="upd-ver-box latest">

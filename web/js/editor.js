@@ -339,8 +339,32 @@
         add(a.arrow.to.x, a.arrow.to.y);
         if (a.arrow.control) add(a.arrow.control.x, a.arrow.control.y);
       }
+      if (Array.isArray(a.points)) {
+        for (const p of a.points) add(p.x, p.y);
+      }
       if (!isFinite(minX)) return null;
       return { x: minX, y: minY, w: maxX - minX, h: maxY - minY };
+    }
+
+    _pointsBounds(pts) {
+      if (!Array.isArray(pts) || pts.length === 0) return null;
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      for (const p of pts) {
+        if (p.x < minX) minX = p.x;
+        if (p.y < minY) minY = p.y;
+        if (p.x > maxX) maxX = p.x;
+        if (p.y > maxY) maxY = p.y;
+      }
+      return { x: minX, y: minY, w: maxX - minX, h: maxY - minY };
+    }
+
+    _distToSegment(pt, a, b) {
+      const abx = b.x - a.x;
+      const aby = b.y - a.y;
+      const lenSq = abx * abx + aby * aby;
+      if (lenSq <= 1e-6) return Math.hypot(pt.x - a.x, pt.y - a.y);
+      const t = Math.max(0, Math.min(1, ((pt.x - a.x) * abx + (pt.y - a.y) * aby) / lenSq));
+      return Math.hypot(pt.x - (a.x + t * abx), pt.y - (a.y + t * aby));
     }
 
     renderOverlay() {
@@ -388,7 +412,7 @@
         }
       }
 
-      if (this.dragState && this.dragState.mode === 'create' && this.dragState.preview) {
+      if (this.dragState && (this.dragState.mode === 'create' || this.dragState.mode === 'create-pen') && this.dragState.preview) {
         const rc = global.rough.canvas(this.overlayCanvas);
         R.renderAnnotation(ctx, rc, this.bgImage, this.doc, this.dragState.preview);
       }
@@ -439,6 +463,16 @@
           this._drawHandle(ctx, a.arrow.control.x, a.arrow.control.y, '#286E49');
         }
       }
+      if (Array.isArray(a.points) && a.points.length > 0) {
+        const b = this._pointsBounds(a.points);
+        if (b) {
+          const pad = Math.max(6, (a.strokeWidth || 4) / 2 + 3);
+          ctx.strokeRect(b.x - pad, b.y - pad, b.w + pad * 2, b.h + pad * 2);
+          if (showHandles) {
+            this._drawHandle(ctx, b.x + b.w + pad, b.y + b.h + pad, '#1D5FA8');
+          }
+        }
+      }
       ctx.restore();
     }
 
@@ -459,6 +493,13 @@
       const x = (e.clientX - rect.left) / this.zoom - this.layout.offsetX;
       const y = (e.clientY - rect.top) / this.zoom - this.layout.offsetY;
       return { x: Math.round(x), y: Math.round(y) };
+    }
+
+    _toDocPointFloat(e) {
+      const rect = this.overlayCanvas.getBoundingClientRect();
+      const x = (e.clientX - rect.left) / this.zoom - this.layout.offsetX;
+      const y = (e.clientY - rect.top) / this.zoom - this.layout.offsetY;
+      return { x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10 };
     }
 
     _hitTest(pt) {
@@ -487,6 +528,14 @@
             const br = { x: sel.rect.x + sel.rect.w, y: sel.rect.y + sel.rect.h };
             if (dist(pt, tl) <= 11) return { ann: sel, part: 'rect-tl' };
             if (dist(pt, br) <= 11) return { ann: sel, part: 'rect-br' };
+          }
+          if (Array.isArray(sel.points) && sel.points.length > 0) {
+            const b = this._pointsBounds(sel.points);
+            if (b) {
+              const pad = Math.max(6, (sel.strokeWidth || 4) / 2 + 3);
+              const br = { x: b.x + b.w + pad, y: b.y + b.h + pad };
+              if (dist(pt, br) <= 12) return { ann: sel, part: 'pen-br' };
+            }
           }
         }
       }
@@ -525,6 +574,18 @@
           const r = a.rect;
           if (pt.x >= r.x - 6 && pt.x <= r.x + r.w + 6 && pt.y >= r.y - 6 && pt.y <= r.y + r.h + 6) {
             return { ann: a, part: 'rect' };
+          }
+        }
+        if (Array.isArray(a.points) && a.points.length > 0) {
+          const tol = Math.max(9, (a.strokeWidth || 4) / 2 + 6);
+          if (a.points.length === 1) {
+            if (dist(pt, a.points[0]) <= tol) return { ann: a, part: 'pen' };
+          } else {
+            for (let j = 0; j < a.points.length - 1; j++) {
+              if (this._distToSegment(pt, a.points[j], a.points[j + 1]) <= tol) {
+                return { ann: a, part: 'pen' };
+              }
+            }
           }
         }
       }
@@ -672,6 +733,23 @@
           return;
         }
 
+        if (this.tool === 'pen') {
+          const fpt = this._toDocPointFloat(e);
+          const ann = this._newBaseAnnotation('pen');
+          ann.strokeWidth = this._penWidth || 4;
+          if (this._penColor) ann.color = this._penColor;
+          ann.points = [fpt];
+          this.dragState = {
+            mode: 'create-pen',
+            startPt: pt,
+            lastPt: fpt,
+            preview: ann,
+            moved: false,
+          };
+          this.renderOverlay();
+          return;
+        }
+
         this.dragState = {
           mode: 'create',
           tool: this.tool,
@@ -699,6 +777,14 @@
             this._restoreAndShift(a, o, dx, dy);
           }
           this.render();
+        } else if (this.dragState.mode === 'create-pen') {
+          const fpt = this._toDocPointFloat(e);
+          const lp = this.dragState.lastPt;
+          if (Math.hypot(fpt.x - lp.x, fpt.y - lp.y) >= 1.8) {
+            this.dragState.preview.points.push(fpt);
+            this.dragState.lastPt = fpt;
+            this.renderOverlay();
+          }
         } else if (this.dragState.mode === 'create') {
           this.dragState.preview = this._buildCreatePreview(this.dragState.tool, this.dragState.startPt, pt);
           this.renderOverlay();
@@ -714,6 +800,16 @@
           if (ds.moved) {
             this.commitHistory();
             this.render();
+          }
+        } else if (ds.mode === 'create-pen') {
+          if (ds.preview && Array.isArray(ds.preview.points) && ds.preview.points.length > 0) {
+            this.doc.annotations.push(ds.preview);
+            this.select(ds.preview.id);
+            this.commitHistory();
+            this.render();
+            this.setTool('select');
+          } else {
+            this.renderOverlay();
           }
         } else if (ds.mode === 'create') {
           if (ds.preview && ds.moved) {
@@ -753,6 +849,9 @@
         if (a.arrow.control && orig.arrow.control) {
           a.arrow.control.x = orig.arrow.control.x + dx; a.arrow.control.y = orig.arrow.control.y + dy;
         }
+      }
+      if (Array.isArray(a.points) && Array.isArray(orig.points)) {
+        a.points = orig.points.map(p => ({ x: p.x + dx, y: p.y + dy }));
       }
     }
 
@@ -823,6 +922,25 @@
         case 'center':
           a.center.x = orig.center.x + dx;
           a.center.y = orig.center.y + dy;
+          break;
+        case 'pen':
+          if (Array.isArray(orig.points)) {
+            a.points = orig.points.map(p => ({ x: p.x + dx, y: p.y + dy }));
+          }
+          break;
+        case 'pen-br':
+          if (Array.isArray(orig.points)) {
+            const ob = this._pointsBounds(orig.points);
+            if (ob) {
+              const pad = Math.max(6, (a.strokeWidth || 4) / 2 + 3);
+              const sx = ob.w >= 2 ? Math.max(12, pt.x - pad - ob.x) / ob.w : 1;
+              const sy = ob.h >= 2 ? Math.max(12, pt.y - pad - ob.y) / ob.h : 1;
+              a.points = orig.points.map(p => ({
+                x: Math.round((ob.x + (p.x - ob.x) * sx) * 10) / 10,
+                y: Math.round((ob.y + (p.y - ob.y) * sy) * 10) / 10,
+              }));
+            }
+          }
           break;
       }
     }
@@ -906,6 +1024,9 @@
         a.arrow.from.x += dx; a.arrow.from.y += dy;
         a.arrow.to.x += dx; a.arrow.to.y += dy;
         if (a.arrow.control) { a.arrow.control.x += dx; a.arrow.control.y += dy; }
+      }
+      if (Array.isArray(a.points)) {
+        for (const p of a.points) { p.x += dx; p.y += dy; }
       }
     }
 

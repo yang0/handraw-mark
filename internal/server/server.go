@@ -329,6 +329,7 @@ func (s *Server) registerRoutes() {
 
 	s.mux.HandleFunc("/api/items/", s.handleItemAsset)
 	s.mux.HandleFunc("/api/items/upload", s.handleUploadItem)
+	s.mux.HandleFunc("/api/items/blank", s.handleAddBlankPage)
 	s.mux.HandleFunc("/api/items/open-dialog", s.handleOpenImageDialog)
 	s.mux.HandleFunc("/api/items/update-doc", s.handleUpdateItemDoc)
 	s.mux.HandleFunc("/api/items/update-meta", s.handleUpdateItemMeta)
@@ -978,6 +979,44 @@ func (s *Server) handleUploadItem(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.Emit("item_added", map[string]any{"count": 1, "item": item, "source": req.Source, "project": s.projects.Active()})
+	res := s.workspacePayload()
+	res["addedItem"] = item
+	writeJSON(w, http.StatusOK, res)
+}
+
+func (s *Server) handleAddBlankPage(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	var req struct {
+		Title       string   `json:"title"`
+		Width       int      `json:"width"`
+		Height      int      `json:"height"`
+		BgColor     string   `json:"bgColor"`
+		BoardX      *float64 `json:"boardX"`
+		BoardY      *float64 `json:"boardY"`
+		AfterItemID string   `json:"afterItemId"`
+	}
+	if r.Body != nil {
+		body, _ := io.ReadAll(io.LimitReader(r.Body, 1<<20))
+		if len(strings.TrimSpace(string(body))) > 0 {
+			if err := json.Unmarshal(body, &req); err != nil {
+				writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
+				return
+			}
+		}
+	}
+	var dropPos *schema.Point
+	if req.BoardX != nil && req.BoardY != nil {
+		dropPos = &schema.Point{X: *req.BoardX, Y: *req.BoardY}
+	}
+	item, err := s.projects.AddBlankPage(req.Title, req.Width, req.Height, req.BgColor, dropPos, req.AfterItemID)
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
+		return
+	}
+	s.Emit("item_added", map[string]any{"count": 1, "item": item, "source": "blank", "project": s.projects.Active()})
 	res := s.workspacePayload()
 	res["addedItem"] = item
 	writeJSON(w, http.StatusOK, res)

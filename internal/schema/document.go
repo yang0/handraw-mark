@@ -30,7 +30,7 @@ type CanvasSpec struct {
 }
 
 type SourceMeta struct {
-	Kind        string `json:"kind,omitempty"` // web | window | image
+	Kind        string `json:"kind,omitempty"` // web | window | image | blank
 	TargetID    string `json:"targetId,omitempty"`
 	URL         string `json:"url,omitempty"`
 	WindowTitle string `json:"windowTitle,omitempty"`
@@ -79,11 +79,12 @@ type LabelSpec struct {
 
 type Annotation struct {
 	ID          string     `json:"id"`
-	Type        string     `json:"type"` // callout | arrow | text | note | rect | ellipse | badge | highlight | redact
+	Type        string     `json:"type"` // callout | arrow | pen | text | note | rect | ellipse | badge | highlight | redact
 	TargetBox   *Rect      `json:"targetBox,omitempty"`
 	Rect        *Rect      `json:"rect,omitempty"`
 	Highlight   string     `json:"highlight,omitempty"` // none | round-rect | rect | ellipse | underline
 	Arrow       *ArrowSpec `json:"arrow,omitempty"`
+	Points      []Point    `json:"points,omitempty"` // freehand brush/pen stroke points
 	Label       *LabelSpec `json:"label,omitempty"`
 	Number      int        `json:"number,omitempty"`
 	Center      *Point     `json:"center,omitempty"`

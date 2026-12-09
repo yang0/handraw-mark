@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"image"
+	"image/color"
+	"image/draw"
 	_ "image/gif"
 	_ "image/jpeg"
 	"image/png"
@@ -691,6 +693,130 @@ func (m *Manager) AddImageBytes(title string, data []byte, source schema.SourceM
 
 	cp := item
 	return &cp, nil
+}
+
+func parseHexRGBA(raw string, fallback color.RGBA) color.RGBA {
+	s := strings.TrimSpace(strings.TrimPrefix(raw, "#"))
+	if len(s) == 3 {
+		s = string([]byte{s[0], s[0], s[1], s[1], s[2], s[2]})
+	}
+	if len(s) != 6 {
+		return fallback
+	}
+	hexVal := func(b byte) (uint8, bool) {
+		switch {
+		case b >= '0' && b <= '9':
+			return b - '0', true
+		case b >= 'a' && b <= 'f':
+			return b - 'a' + 10, true
+		case b >= 'A' && b <= 'F':
+			return b - 'A' + 10, true
+		default:
+			return 0, false
+		}
+	}
+	parseByte := func(hi, lo byte) (uint8, bool) {
+		a, ok1 := hexVal(hi)
+		b, ok2 := hexVal(lo)
+		return (a << 4) | b, ok1 && ok2
+	}
+	r, okR := parseByte(s[0], s[1])
+	g, okG := parseByte(s[2], s[3])
+	b, okB := parseByte(s[4], s[5])
+	if !okR || !okG || !okB {
+		return fallback
+	}
+	return color.RGBA{R: r, G: g, B: b, A: 255}
+}
+
+// AddBlankPage creates a standalone blank canvas page (default 1280x800 warm paper)
+// backed by a crisp 1x PNG asset so Focus View, Board artboards, PPT slides, and lossless
+// hmMk PNG export all work uniformly.
+func (m *Manager) AddBlankPage(title string, width, height int, bgColor string, dropPos *schema.Point, afterItemID string) (*ProjectItem, error) {
+	act := m.Active()
+	if act == nil {
+		return nil, errors.New("no active project")
+	}
+
+	if width <= 0 {
+		width = 1280
+	} else if width < 320 {
+		width = 320
+	} else if width > 4096 {
+		width = 4096
+	}
+	if height <= 0 {
+		height = 800
+	} else if height < 240 {
+		height = 240
+	} else if height > 4096 {
+		height = 4096
+	}
+
+	col := parseHexRGBA(bgColor, color.RGBA{R: 0xFF, G: 0xFD, B: 0xF9, A: 0xFF})
+	rgba := image.NewRGBA(image.Rect(0, 0, width, height))
+	draw.Draw(rgba, rgba.Bounds(), &image.Uniform{C: col}, image.Point{}, draw.Src)
+
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, rgba); err != nil {
+		return nil, err
+	}
+
+	blankIdx := 1
+	for _, it := range act.Items {
+		if it.Doc.Source.Kind == "blank" {
+			blankIdx++
+		}
+	}
+	finalTitle := strings.TrimSpace(title)
+	if finalTitle == "" {
+		finalTitle = fmt.Sprintf("空白页 %02d", blankIdx)
+	}
+
+	source := schema.SourceMeta{
+		Kind:       "blank",
+		CapturedAt: time.Now().Format(time.RFC3339),
+	}
+	doc := schema.Document{
+		Version: schema.CurrentVersion,
+		Canvas: schema.CanvasSpec{
+			Width:            width,
+			Height:           height,
+			DevicePixelRatio: 1,
+			Frame:            "none",
+			Title:            finalTitle,
+		},
+		Source:      source,
+		Theme:       schema.DefaultTheme("balsamiq-warm"),
+		Annotations: []schema.Annotation{},
+	}
+
+	item, err := m.AddImageBytes(finalTitle, buf.Bytes(), source, dropPos, &doc)
+	if err != nil {
+		return nil, err
+	}
+
+	if afterItemID = strings.TrimSpace(afterItemID); afterItemID != "" {
+		if latest := m.Active(); latest != nil {
+			order := make([]string, 0, len(latest.Items))
+			inserted := false
+			for _, it := range latest.Items {
+				if it.ID == item.ID {
+					continue
+				}
+				order = append(order, it.ID)
+				if it.ID == afterItemID {
+					order = append(order, item.ID)
+					inserted = true
+				}
+			}
+			if inserted {
+				_, _ = m.ReorderItems(order)
+			}
+		}
+	}
+
+	return item, nil
 }
 
 func (m *Manager) GetItem(itemID string) (*ProjectItem, error) {

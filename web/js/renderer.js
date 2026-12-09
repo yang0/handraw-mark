@@ -801,6 +801,46 @@
     ctx.restore();
   }
 
+  function drawFreehandStroke(ctx, points, color, strokeWidth) {
+    if (!Array.isArray(points) || points.length === 0) return;
+    const width = Math.max(1, Number(strokeWidth) || 4);
+    ctx.save();
+    ctx.strokeStyle = color || '#C93B2B';
+    ctx.fillStyle = color || '#C93B2B';
+    ctx.lineWidth = width;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    if (points.length === 1) {
+      ctx.beginPath();
+      ctx.arc(points[0].x, points[0].y, Math.max(1.8, width * 0.52), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      return;
+    }
+
+    if (points.length === 2) {
+      ctx.beginPath();
+      ctx.moveTo(points[0].x, points[0].y);
+      ctx.lineTo(points[1].x, points[1].y);
+      ctx.stroke();
+      ctx.restore();
+      return;
+    }
+
+    ctx.beginPath();
+    ctx.moveTo(points[0].x, points[0].y);
+    for (let i = 1; i < points.length - 1; i += 1) {
+      const midX = (points[i].x + points[i + 1].x) / 2;
+      const midY = (points[i].y + points[i + 1].y) / 2;
+      ctx.quadraticCurveTo(points[i].x, points[i].y, midX, midY);
+    }
+    const last = points[points.length - 1];
+    ctx.lineTo(last.x, last.y);
+    ctx.stroke();
+    ctx.restore();
+  }
+
   function renderAnnotation(ctx, rc, bgImage, doc, a) {
     const color = a.color || (doc.theme && doc.theme.defaultColor) || '#C93B2B';
     const strokeWidth = a.strokeWidth || (doc.theme && doc.theme.strokeWidth) || 4.8;
@@ -833,6 +873,12 @@
       case 'arrow':
         if (a.arrow) {
           drawSketchArrow(ctx, rc, a.arrow, opts);
+        }
+        break;
+
+      case 'pen':
+        if (Array.isArray(a.points) && a.points.length > 0) {
+          drawFreehandStroke(ctx, a.points, color, strokeWidth);
         }
         break;
 

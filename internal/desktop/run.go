@@ -5,6 +5,7 @@ package desktop
 import (
 	_ "embed"
 	"log"
+	"os"
 	"path/filepath"
 	"strings"
 	"sync/atomic"
@@ -46,12 +47,40 @@ func (h *wailsHost) curNS() i18n.NativeStrings {
 	return i18n.Get(i18n.DefaultLang)
 }
 
+func (h *wailsHost) defaultProjectDialogDir() string {
+	candidates := []string{}
+	if h.srv != nil && h.srv.Projects() != nil {
+		if active := h.srv.Projects().Active(); active != nil && active.Dir != "" {
+			candidates = append(candidates, filepath.Dir(active.Dir))
+		}
+		if lp := strings.TrimSpace(h.srv.Projects().Config().UI.LastProjectParent); lp != "" {
+			candidates = append(candidates, lp)
+		}
+		if root := strings.TrimSpace(h.srv.Projects().RootDir()); root != "" {
+			candidates = append(candidates, root)
+		}
+	}
+	if home, err := os.UserHomeDir(); err == nil && home != "" {
+		candidates = append(candidates, home)
+	}
+	for _, c := range candidates {
+		c = filepath.Clean(c)
+		if st, err := os.Stat(c); err == nil && st.IsDir() {
+			return c
+		}
+	}
+	return ""
+}
+
 func (h *wailsHost) OpenFileDialog() (string, error) {
 	ns := h.curNS()
-	res, err := h.app.Dialog.OpenFile().
+	dlg := h.app.Dialog.OpenFile().
 		SetTitle(ns.DialogOpenImageTitle).
-		AddFilter(ns.DialogOpenImageFilter, "*.png;*.jpg;*.jpeg;*.webp;*.json").
-		PromptForSingleSelection()
+		AddFilter(ns.DialogOpenImageFilter, "*.png;*.jpg;*.jpeg;*.webp;*.json")
+	if h.mainWin != nil {
+		dlg.AttachToWindow(h.mainWin)
+	}
+	res, err := dlg.PromptForSingleSelection()
 	if err != nil {
 		if strings.Contains(strings.ToLower(err.Error()), "cancel") {
 			return "", nil
@@ -63,10 +92,16 @@ func (h *wailsHost) OpenFileDialog() (string, error) {
 
 func (h *wailsHost) OpenProjectFileDialog() (string, error) {
 	ns := h.curNS()
-	res, err := h.app.Dialog.OpenFile().
+	dlg := h.app.Dialog.OpenFile().
 		SetTitle(ns.DialogOpenProjTitle).
-		AddFilter(ns.DialogOpenProjFilter, "*.hmark.json;*.json").
-		PromptForSingleSelection()
+		AddFilter(ns.DialogOpenProjFilter, "*.hmark.json;*.json")
+	if h.mainWin != nil {
+		dlg.AttachToWindow(h.mainWin)
+	}
+	if dir := h.defaultProjectDialogDir(); dir != "" {
+		dlg.SetDirectory(dir)
+	}
+	res, err := dlg.PromptForSingleSelection()
 	if err != nil {
 		if strings.Contains(strings.ToLower(err.Error()), "cancel") {
 			return "", nil
@@ -78,12 +113,18 @@ func (h *wailsHost) OpenProjectFileDialog() (string, error) {
 
 func (h *wailsHost) OpenDirectoryDialog() (string, error) {
 	ns := h.curNS()
-	res, err := h.app.Dialog.OpenFile().
+	dlg := h.app.Dialog.OpenFile().
 		SetTitle(ns.DialogPickDirTitle).
 		CanChooseDirectories(true).
 		CanChooseFiles(false).
-		CanCreateDirectories(true).
-		PromptForSingleSelection()
+		CanCreateDirectories(true)
+	if h.mainWin != nil {
+		dlg.AttachToWindow(h.mainWin)
+	}
+	if dir := h.defaultProjectDialogDir(); dir != "" {
+		dlg.SetDirectory(dir)
+	}
+	res, err := dlg.PromptForSingleSelection()
 	if err != nil {
 		if strings.Contains(strings.ToLower(err.Error()), "cancel") {
 			return "", nil
@@ -95,11 +136,14 @@ func (h *wailsHost) OpenDirectoryDialog() (string, error) {
 
 func (h *wailsHost) SaveFileDialog(defaultName string) (string, error) {
 	ns := h.curNS()
-	res, err := h.app.Dialog.SaveFile().
+	dlg := h.app.Dialog.SaveFile().
 		SetMessage(ns.DialogSavePNGTitle).
 		SetFilename(defaultName).
-		AddFilter(ns.DialogSavePNGFilter, "*.png").
-		PromptForSingleSelection()
+		AddFilter(ns.DialogSavePNGFilter, "*.png")
+	if h.mainWin != nil {
+		dlg.AttachToWindow(h.mainWin)
+	}
+	res, err := dlg.PromptForSingleSelection()
 	if err != nil {
 		if strings.Contains(strings.ToLower(err.Error()), "cancel") {
 			return "", nil

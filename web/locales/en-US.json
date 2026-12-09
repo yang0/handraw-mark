@@ -670,7 +670,21 @@
     "下载完成，正在替换并自动重启…": "Download complete — installing and restarting…",
     "暂无详细更新说明。": "No release notes provided.",
     "下载失败": "Download failed",
-    "启动更新失败": "Failed to start update"
+    "启动更新失败": "Failed to start update",
+    "画笔": "Brush",
+    "自由画笔 / 手写（可画线或写字，P）": "Freehand Brush / Write (P)",
+    "自由画笔 / 手写": "Freehand Brush / Write",
+    "最近保存的项目": "Recent Saved Projects",
+    "打开与切换项目": "Open & Switch Projects",
+    "没有匹配的项目，可以点击上方「打开项目文件夹…」或「新建项目」。": "No matching projects — try \"Open Project Folder…\" or \"New Project\" above.",
+    "拖拽调整表格宽度": "Drag to resize table width",
+    "拖拽调整表格高度": "Drag to resize table height",
+    "拖拽自由调整表格宽高（按住 Shift 等比缩放）": "Drag to resize table freely (Hold Shift to scale)",
+    "拖拽调整列宽": "Drag to resize column width",
+    "拖拽调整行高": "Drag to resize row height",
+    "新建空白页": "New Blank Page",
+    "新建空白页 (Shift+N)": "New Blank Page (Shift+N)",
+    "空白页": "Blank Page"
   },
   "patterns": [
     {
@@ -912,6 +926,14 @@
     {
       "re": "^发现新版本 (v?[\\w.\\-]+)，点击更新$",
       "out": "Update $1 available — click to update"
+    },
+    {
+      "re": "^已新建空白页「(.+)」$",
+      "out": "Created blank page \"$1\""
+    },
+    {
+      "re": "^新建空白页失败：(.+)$",
+      "out": "Failed to create blank page: $1"
     }
   ]
 }

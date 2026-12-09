@@ -168,4 +168,18 @@ func TestProjectLifecycleAndRoundTripImport(t *testing.T) {
 	if err != nil || extractedItem == nil || len(afterExtract.Items) != 2 {
 		t.Fatalf("ExtractCellImageToBoard failed: err=%v item=%+v", err, extractedItem)
 	}
+
+	// Add blank page inserted right after the first item
+	firstID := afterExtract.Items[0].ID
+	blankItem, err := mgr2.AddBlankPage("草稿白板", 1280, 800, "#FFFDF9", nil, firstID)
+	if err != nil {
+		t.Fatalf("AddBlankPage: %v", err)
+	}
+	if blankItem.Doc.Source.Kind != "blank" || blankItem.Doc.Canvas.Width != 1280 || blankItem.Doc.Canvas.Height != 800 {
+		t.Fatalf("unexpected blank item metadata: %+v", blankItem)
+	}
+	actAfterBlank := mgr2.Active()
+	if len(actAfterBlank.Items) != 3 || actAfterBlank.Items[1].ID != blankItem.ID {
+		t.Fatalf("expected blank page inserted right after first item, got order: %+v", actAfterBlank.Items)
+	}
 }

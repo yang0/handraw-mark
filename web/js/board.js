@@ -122,6 +122,8 @@
       this.resizingCard = null;
       this.resizingNote = null;
       this.resizingTable = null;
+      this.resizingCol = null;
+      this.resizingRow = null;
       this.scalingTable = null;
       this.draggingSection = null;
       this.resizingSection = null;
@@ -321,7 +323,7 @@
         const sc = obj.scale || 1;
         const el = this.worldEl.querySelector(`.canvas-table[data-table-id="${obj.id}"]`);
         const baseW = obj.width || 960;
-        const baseH = el ? el.offsetHeight : (120 + ((obj.rows || []).length * 135));
+        const baseH = obj.height || (el ? el.offsetHeight : (120 + ((obj.rows || []).length * 135)));
         return {
           x: obj.x || 0,
           y: obj.y || 0,
@@ -716,6 +718,10 @@
 
     render() {
       this.closePopover();
+      if (this._tableRO) {
+        this._tableRO.disconnect();
+        this._tableRO = null;
+      }
       this.worldEl.innerHTML = '';
       const items = (this.project && this.project.items) || [];
       const notes = (this.project && this.project.notes) || [];
@@ -1327,6 +1333,9 @@
       card.style.left = Math.round(tbl.x) + 'px';
       card.style.top = Math.round(tbl.y) + 'px';
       card.style.width = Math.round(tbl.width || 960) + 'px';
+      if (tbl.height && tbl.height > 0) {
+        card.style.height = Math.round(tbl.height) + 'px';
+      }
       card.style.transform = sc !== 1 ? `scale(${sc})` : '';
       card.style.transformOrigin = '0 0';
       card.style.zIndex = 10 + (tbl.zIndex || (fallbackIdx + 1));
@@ -1445,7 +1454,8 @@
         if (e.button !== 0 || this.spaceDown) return;
         if (e.target.closest('button') || e.target.closest('a') || e.target.closest('.artboard-scale-pill') ||
             e.target.closest('.cell-tag') || e.target.closest('.cell-popover') ||
-            e.target.closest('.ctbl-resize') || e.target.closest('.ctbl-scale-handle')) return;
+            e.target.closest('.ctbl-col-resizer') || e.target.closest('.ctbl-row-resizer') ||
+            e.target.closest('.ctbl-resize') || e.target.closest('.ctbl-resize-b') || e.target.closest('.ctbl-scale-handle')) return;
         const isEditable = e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA';
         if (isEditable && document.activeElement === e.target) {
           e.stopPropagation();
@@ -1487,8 +1497,43 @@
 
       const thead = document.createElement('thead');
       const headTr = document.createElement('tr');
+      const colHeaderEls = [];
+      const applyNormalizedColWidths = () => {
+        const cols = tbl.columns || [];
+        if (cols.length === 0) return;
+        const tblW = Math.max(360, tbl.width || 960);
+        const fallbackW = Math.max(100, (tblW - 36) / cols.length);
+        const weights = cols.map(c => (c.width && c.width > 0) ? c.width : fallbackW);
+        const totalW = weights.reduce((a, b) => a + b, 0) || 1;
+        const actPct = Math.min(12, Math.max(2.5, (36 / tblW) * 100));
+        const dataPct = 100 - actPct;
+        cols.forEach((c, idx) => {
+          if (colHeaderEls[idx]) {
+            colHeaderEls[idx].style.width = ((weights[idx] / totalW) * dataPct).toFixed(4) + '%';
+          }
+        });
+        if (actTh) {
+          actTh.style.width = actPct.toFixed(4) + '%';
+        }
+      };
+        const startColResize = (cIdx) => (e) => {
+        e.stopPropagation();
+        e.preventDefault();
+        const origColsW = colHeaderEls.map(h => Math.max(80, h.offsetWidth || 160));
+        this.resizingCol = {
+          tbl, card, colIdx: cIdx,
+          ths: colHeaderEls,
+          actTh,
+          origColsW,
+          origTblW: tbl.width || card.offsetWidth || 960,
+          startClientX: e.clientX,
+          scale: tbl.scale || 1,
+          moved: false,
+        };
+      };
       (tbl.columns || []).forEach((col, cIdx) => {
         const th = document.createElement('th');
+        colHeaderEls.push(th);
         const colWrap = document.createElement('div');
         colWrap.className = 'ctbl-th-wrap';
 
@@ -1516,21 +1561,48 @@
           colWrap.appendChild(delCol);
         }
         th.appendChild(colWrap);
+
+        const colResizer = document.createElement('div');
+        colResizer.className = 'ctbl-col-resizer';
+        colResizer.title = '拖拽调整列宽';
+        colResizer.addEventListener('mousedown', startColResize(cIdx));
+        th.appendChild(colResizer);
+
         headTr.appendChild(th);
       });
       const actTh = document.createElement('th');
-      actTh.style.width = '36px';
       headTr.appendChild(actTh);
+      applyNormalizedColWidths();
       thead.appendChild(headTr);
       grid.appendChild(thead);
 
       // Rows & Rich Cells
       const tbody = document.createElement('tbody');
+      const bodyRowEls = [];
       (tbl.rows || []).forEach((row, rIdx) => {
         const tr = document.createElement('tr');
+        bodyRowEls.push(tr);
+        if (row.height && row.height > 0) {
+          tr.classList.add('has-row-height');
+          tr.style.height = Math.round(row.height) + 'px';
+          tr.style.setProperty('--row-h', Math.round(row.height) + 'px');
+        }
         if (!row.cells) row.cells = {};
 
-        (tbl.columns || []).forEach((col) => {
+        const startRowResize = (e) => {
+          e.stopPropagation();
+          e.preventDefault();
+          this.resizingRow = {
+            tbl, card, row, tr,
+            origRowH: row.height || tr.offsetHeight || 110,
+            origTblH: tbl.height || 0,
+            startClientY: e.clientY,
+            scale: tbl.scale || 1,
+            moved: false,
+          };
+        };
+
+        (tbl.columns || []).forEach((col, cIdx) => {
           const td = document.createElement('td');
           if (!row.cells[col.id]) row.cells[col.id] = { text: '' };
           const cell = row.cells[col.id];
@@ -1541,6 +1613,12 @@
           td.dataset.tableId = tbl.id;
           td.dataset.rowId = row.id;
           td.dataset.colId = col.id;
+          const textLines = String(cell.text || '').trim() ? String(cell.text).split('\n').length : 1;
+          const imgReserve = 24 + (cell.tag && cell.tag.text ? 34 : 0) + (cell.links && cell.links.length ? 34 : 0) + textLines * 24;
+          td.style.setProperty('--img-reserve', imgReserve + 'px');
+
+          const cellBody = document.createElement('div');
+          cellBody.className = 'ctbl-cell-body';
 
           // OS file drag-and-drop directly into this cell
           td.addEventListener('dragover', (e) => {
@@ -1574,7 +1652,7 @@
               e.stopPropagation();
               this._openCellTagPopover(td, tbl, cell);
             };
-            td.appendChild(tagEl);
+            cellBody.appendChild(tagEl);
           }
 
           // 2. Embedded Cell Image (with Pop-out to Canvas + Remove buttons)
@@ -1610,21 +1688,38 @@
 
             imgActions.append(popBtn, rmImg);
             imgWrap.append(img, imgActions);
-            td.appendChild(imgWrap);
+            cellBody.appendChild(imgWrap);
           }
 
           // 3. Multi-line Editable Text
           const ta = document.createElement('textarea');
           ta.className = 'cell-text';
-          ta.rows = Math.max(2, String(cell.text || '').split('\n').length);
+          const minRows = cell.imageAsset ? 1 : 2;
+          ta.rows = Math.max(minRows, String(cell.text || '').split('\n').length);
           ta.placeholder = '单击输入文字，按住拖动表格，或拖入图片…';
           ta.value = cell.text || '';
+          const syncCellMetrics = () => {
+            ta.style.height = 'auto';
+            ta.style.height = Math.max(22, ta.scrollHeight) + 'px';
+            if (cell.imageAsset) {
+              let used = 18;
+              for (const ch of cellBody.children) {
+                if (!ch.classList.contains('cell-img-wrap')) {
+                  used += ch.offsetHeight + 4;
+                }
+              }
+              td.style.setProperty('--img-reserve', Math.max(36, used) + 'px');
+            }
+          };
           ta.addEventListener('input', (e) => {
             cell.text = e.target.value;
-            ta.rows = Math.max(2, String(cell.text).split('\n').length);
+            const mr = cell.imageAsset ? 1 : 2;
+            ta.rows = Math.max(mr, String(cell.text).split('\n').length);
+            syncCellMetrics();
             this._scheduleTableSave(tbl);
           });
-          td.appendChild(ta);
+          cellBody.appendChild(ta);
+          requestAnimationFrame(syncCellMetrics);
 
           // 4. Link Chips
           if (cell.links && cell.links.length > 0) {
@@ -1654,8 +1749,10 @@
               chip.append(a, rm);
               linksWrap.appendChild(chip);
             });
-            td.appendChild(linksWrap);
+            cellBody.appendChild(linksWrap);
           }
+
+          td.appendChild(cellBody);
 
           // 5. Cell Hover Action Bar
           const cellTools = document.createElement('div');
@@ -1706,6 +1803,19 @@
 
           cellTools.append(bTag, bImg, bLink);
           td.appendChild(cellTools);
+
+          const cellColResizer = document.createElement('div');
+          cellColResizer.className = 'ctbl-col-resizer';
+          cellColResizer.title = '拖拽调整列宽';
+          cellColResizer.addEventListener('mousedown', startColResize(cIdx));
+          td.appendChild(cellColResizer);
+
+          const cellRowResizer = document.createElement('div');
+          cellRowResizer.className = 'ctbl-row-resizer';
+          cellRowResizer.title = '拖拽调整行高';
+          cellRowResizer.addEventListener('mousedown', startRowResize);
+          td.appendChild(cellRowResizer);
+
           tr.appendChild(td);
         });
 
@@ -1724,47 +1834,100 @@
           };
           delTd.appendChild(delRow);
         }
+        const actRowResizer = document.createElement('div');
+        actRowResizer.className = 'ctbl-row-resizer';
+        actRowResizer.title = '拖拽调整行高';
+        actRowResizer.addEventListener('mousedown', startRowResize);
+        delTd.appendChild(actRowResizer);
         tr.appendChild(delTd);
         tbody.appendChild(tr);
       });
       grid.appendChild(tbody);
 
-      // Right-edge table width resizer
-      const tblResize = document.createElement('div');
-      tblResize.className = 'ctbl-resize';
-      tblResize.title = '拖拽调整表格列宽';
-      tblResize.addEventListener('mousedown', (e) => {
+      const bodyScroll = document.createElement('div');
+      bodyScroll.className = 'ctbl-body-scroll';
+      bodyScroll.addEventListener('scroll', () => {
+        if (bodyScroll.scrollLeft !== 0) bodyScroll.scrollLeft = 0;
+      });
+      bodyScroll.appendChild(grid);
+
+      const startTableResize = (axes) => (e) => {
         e.stopPropagation();
         e.preventDefault();
         this.resizingTable = {
-          tbl, card,
+          tbl, card, axes,
+          ths: colHeaderEls,
+          actTh,
+          trs: bodyRowEls,
+          origColsW: (tbl.columns || []).map((c, idx) => c.width || (colHeaderEls[idx] && colHeaderEls[idx].offsetWidth) || 0),
+          origRowsH: (tbl.rows || []).map((r, idx) => r.height || (bodyRowEls[idx] && bodyRowEls[idx].offsetHeight) || 0),
+          hasExplicitCols: (tbl.columns || []).some(c => c.width > 0),
+          hasExplicitRows: (tbl.rows || []).some(r => r.height > 0),
           startClientX: e.clientX,
-          origW: tbl.width || 960,
+          startClientY: e.clientY,
+          origW: tbl.width || card.offsetWidth || 960,
+          origH: tbl.height || card.offsetHeight || 360,
           scale: tbl.scale || 1,
           moved: false,
         };
-      });
+      };
 
-      // Bottom-right proportional table scale handle (stepless unlimited scaling!)
+      // Right-edge table width resizer
+      const tblResize = document.createElement('div');
+      tblResize.className = 'ctbl-resize';
+      tblResize.title = '拖拽调整表格宽度';
+      tblResize.addEventListener('mousedown', startTableResize('x'));
+
+      // Bottom-edge table height resizer
+      const tblResizeB = document.createElement('div');
+      tblResizeB.className = 'ctbl-resize-b';
+      tblResizeB.title = '拖拽调整表格高度';
+      tblResizeB.addEventListener('mousedown', startTableResize('y'));
+
+      // Bottom-right corner handle: free width + height resize like Note stickers (Shift+drag for proportional scale)
       const tblScale = document.createElement('div');
       tblScale.className = 'ctbl-scale-handle';
-      tblScale.title = '按住拖拽无极缩放整个表格';
+      tblScale.title = '拖拽自由调整表格宽高（按住 Shift 等比缩放）';
       tblScale.addEventListener('mousedown', (e) => {
-        e.stopPropagation();
-        e.preventDefault();
-        this.scalingTable = {
-          tbl, card,
-          baseW: tbl.width || 960,
-          baseH: Math.max(180, card.offsetHeight || 360),
-          startClientX: e.clientX,
-          startClientY: e.clientY,
-          origScale: tbl.scale || 1,
-          moved: false,
-        };
+        if (e.shiftKey) {
+          e.stopPropagation();
+          e.preventDefault();
+          this.scalingTable = {
+            tbl, card,
+            baseW: tbl.width || 960,
+            baseH: Math.max(180, tbl.height || card.offsetHeight || 360),
+            startClientX: e.clientX,
+            startClientY: e.clientY,
+            origScale: tbl.scale || 1,
+            moved: false,
+          };
+          return;
+        }
+        startTableResize('xy')(e);
       });
 
-      card.append(header, grid, tblResize, tblScale);
+      card.append(header, bodyScroll, tblResize, tblResizeB, tblScale);
       this.worldEl.appendChild(card);
+
+      // Keep --row-h synced to actual rendered row height so images maximize space even if table or sibling column stretches a row
+      if (typeof ResizeObserver !== 'undefined') {
+        if (!this._tableRO) {
+          this._tableRO = new ResizeObserver((entries) => {
+            for (const entry of entries) {
+              const rowEl = entry.target;
+              const h = Math.round(rowEl.clientHeight || 0);
+              if (h <= 0) continue;
+              const prev = parseFloat(rowEl.style.getPropertyValue('--row-h') || '0');
+              if (Math.abs(h - prev) >= 2) {
+                rowEl.style.setProperty('--row-h', h + 'px');
+              }
+            }
+          });
+        }
+        bodyRowEls.forEach((rowEl) => {
+          this._tableRO.observe(rowEl);
+        });
+      }
     }
 
     _openCellTagPopover(tdEl, tbl, cell) {
@@ -2061,15 +2224,99 @@
           rn.el.style.setProperty('--el-scale', this._calcNoteElScale(rn.note.width).toFixed(3));
           return;
         }
+        if (this.resizingCol) {
+          const rc = this.resizingCol;
+          const dx = (e.clientX - rc.startClientX) / (this.zoom * rc.scale);
+          if (Math.abs(dx) > 2) {
+            if (!rc.snapshotTaken) { rc.snapshotTaken = true; this.onBeforeMutate(); }
+            rc.moved = true;
+          }
+          const origW = rc.origColsW[rc.colIdx];
+          const nextColW = Math.max(80, Math.round(origW + dx));
+          const cols = rc.tbl.columns || [];
+          cols.forEach((c, idx) => {
+            c.width = idx === rc.colIdx ? nextColW : rc.origColsW[idx];
+          });
+          rc.tbl.width = Math.max(360, Math.round(rc.origTblW + (nextColW - origW)));
+          rc.card.style.width = rc.tbl.width + 'px';
+          const totalColW = cols.reduce((acc, c) => acc + (c.width || 80), 0) || 1;
+          const actPct = Math.min(12, Math.max(2.5, (36 / rc.tbl.width) * 100));
+          const dataPct = 100 - actPct;
+          cols.forEach((c, idx) => {
+            if (rc.ths[idx]) {
+              rc.ths[idx].style.width = ((c.width / totalColW) * dataPct).toFixed(4) + '%';
+            }
+          });
+          if (rc.actTh) rc.actTh.style.width = actPct.toFixed(4) + '%';
+          return;
+        }
+        if (this.resizingRow) {
+          const rr = this.resizingRow;
+          const dy = (e.clientY - rr.startClientY) / (this.zoom * rr.scale);
+          if (Math.abs(dy) > 2) {
+            if (!rr.snapshotTaken) { rr.snapshotTaken = true; this.onBeforeMutate(); }
+            rr.moved = true;
+          }
+          const nextRowH = Math.max(64, Math.round(rr.origRowH + dy));
+          rr.row.height = nextRowH;
+          rr.tr.classList.add('has-row-height');
+          rr.tr.style.height = nextRowH + 'px';
+          rr.tr.style.setProperty('--row-h', nextRowH + 'px');
+          if (rr.origTblH > 0) {
+            rr.tbl.height = Math.max(140, Math.round(rr.origTblH + (nextRowH - rr.origRowH)));
+            rr.card.style.height = rr.tbl.height + 'px';
+          }
+          return;
+        }
         if (this.resizingTable) {
           const rt = this.resizingTable;
           const dx = (e.clientX - rt.startClientX) / (this.zoom * rt.scale);
-          if (Math.abs(dx) > 2) {
+          const dy = (e.clientY - rt.startClientY) / (this.zoom * rt.scale);
+          if (Math.hypot(dx, dy) > 2) {
             if (!rt.snapshotTaken) { rt.snapshotTaken = true; this.onBeforeMutate(); }
             rt.moved = true;
           }
-          rt.tbl.width = Math.max(460, Math.round(rt.origW + dx));
-          rt.card.style.width = rt.tbl.width + 'px';
+          if (!rt.axes || rt.axes.includes('x')) {
+            const nextW = Math.max(360, Math.round(rt.origW + dx));
+            rt.tbl.width = nextW;
+            rt.card.style.width = nextW + 'px';
+            if (rt.hasExplicitCols && rt.origW > 60) {
+              const ratio = Math.max(0.35, (nextW - 36) / Math.max(120, rt.origW - 36));
+              const cols = rt.tbl.columns || [];
+              cols.forEach((c, idx) => {
+                if (rt.origColsW[idx] > 0) {
+                  c.width = Math.max(60, Math.round(rt.origColsW[idx] * ratio));
+                }
+              });
+              const totalColW = cols.reduce((acc, c) => acc + (c.width || 60), 0) || 1;
+              const actPct = Math.min(12, Math.max(2.5, (36 / nextW) * 100));
+              const dataPct = 100 - actPct;
+              cols.forEach((c, idx) => {
+                if (rt.ths[idx] && c.width > 0) {
+                  rt.ths[idx].style.width = ((c.width / totalColW) * dataPct).toFixed(4) + '%';
+                }
+              });
+              if (rt.actTh) rt.actTh.style.width = actPct.toFixed(4) + '%';
+            }
+          }
+          if (rt.axes && rt.axes.includes('y')) {
+            const nextH = Math.max(140, Math.round(rt.origH + dy));
+            rt.tbl.height = nextH;
+            rt.card.style.height = nextH + 'px';
+            if (rt.hasExplicitRows && rt.origH > 100) {
+              const headerH = 84;
+              const ratioY = Math.max(0.35, (nextH - headerH) / Math.max(80, rt.origH - headerH));
+              (rt.tbl.rows || []).forEach((r, idx) => {
+                if (r.height > 0 && rt.origRowsH[idx] > 0) {
+                  r.height = Math.max(64, Math.round(rt.origRowsH[idx] * ratioY));
+                  if (rt.trs && rt.trs[idx]) {
+                    rt.trs[idx].style.height = r.height + 'px';
+                    rt.trs[idx].style.setProperty('--row-h', r.height + 'px');
+                  }
+                }
+              });
+            }
+          }
           return;
         }
         if (this.scalingTable) {
@@ -2192,6 +2439,22 @@
             this._renderGroupFrames();
           }
         }
+        if (this.resizingCol) {
+          const rc = this.resizingCol;
+          this.resizingCol = null;
+          if (rc.moved) {
+            this.onUpdateTable(rc.tbl);
+            this._renderGroupFrames();
+          }
+        }
+        if (this.resizingRow) {
+          const rr = this.resizingRow;
+          this.resizingRow = null;
+          if (rr.moved) {
+            this.onUpdateTable(rr.tbl);
+            this._renderGroupFrames();
+          }
+        }
         if (this.resizingTable) {
           const rt = this.resizingTable;
           this.resizingTable = null;
@@ -2212,6 +2475,14 @@
 
       this.container.addEventListener('wheel', (e) => {
         if (e.target.closest('textarea')) return;
+        const cellBody = e.target.closest('.ctbl-cell-body');
+        if (cellBody && !(e.ctrlKey || e.metaKey) && cellBody.scrollHeight > cellBody.clientHeight + 2) {
+          return;
+        }
+        const tblScroll = e.target.closest('.ctbl-body-scroll');
+        if (tblScroll && !(e.ctrlKey || e.metaKey) && tblScroll.scrollHeight > tblScroll.clientHeight + 2) {
+          return;
+        }
         e.preventDefault();
         if (e.ctrlKey || e.metaKey) {
           const factor = e.deltaY < 0 ? 1.12 : 0.89;
