@@ -153,15 +153,23 @@ jobs:
           merge-multiple: true
 
       - name: Compute unified SHA256SUMS.txt
+        id: sums
         run: |
           cd artifacts
           sha256sum handraw-mark* | sort -k2 > SHA256SUMS.txt
           cat SHA256SUMS.txt
+          cd ..
+          {
+            echo "subjects<<EOF"
+            ls artifacts/*.exe artifacts/*.zip 2>/dev/null || true
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Generate build provenance attestations
+        if: steps.sums.outputs.subjects != ''
         uses: actions/attest-build-provenance@v2
         with:
-          subject-path: artifacts/handraw-mark.*
+          subject-path: ${{ steps.sums.outputs.subjects }}
 
       - name: Upload combined release bundle artifact
         uses: actions/upload-artifact@v4
