@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 )
 
@@ -90,8 +91,12 @@ func TestCheckAgainstMockGitHubAPI(t *testing.T) {
 	if !st.HasUpdate || st.LatestVersion != "1.1.0" || st.State != "available" {
 		t.Fatalf("unexpected status: %+v", st)
 	}
-	if st.AssetName != "handraw-mark.exe" || st.ReleaseURL == "" {
-		t.Fatalf("expected asset & release url, got %+v", st)
+	wantAsset := "handraw-mark.exe"
+	if runtime.GOOS == "darwin" {
+		wantAsset = "handraw-mark-darwin-" + runtime.GOARCH + ".zip"
+	}
+	if st.AssetName != wantAsset || st.ReleaseURL == "" {
+		t.Fatalf("expected asset %q & release url, got %+v", wantAsset, st)
 	}
 
 	// Up-to-date check
