@@ -872,6 +872,15 @@
   let uiStateTimer = null;
   let uiStatePending = {};
   let uiRestoring = false;
+  let appVersion = '1.1.0';
+
+  function syncBrandVersion() {
+    const verTag = appVersion ? `v${String(appVersion).replace(/^v/, '')}` : '';
+    const bv = $('brand-ver');
+    if (bv && verTag) bv.textContent = verTag;
+    const baseName = window.I18N ? window.I18N.tr('手绘图注') : '手绘图注';
+    document.title = verTag ? `${baseName} ${verTag}` : baseName;
+  }
 
   function scheduleUIStateSave(patch) {
     if (uiRestoring) return;
@@ -887,6 +896,8 @@
   }
 
   async function applyWorkspace(data, preserveBoardViewport = false) {
+    const rawVer = (data.version || (data.update && data.update.currentVersion) || '').replace(/^v/, '');
+    if (rawVer) appVersion = rawVer;
     workspace = {
       project: data.project || workspace.project,
       projects: data.projects || workspace.projects,
@@ -896,6 +907,7 @@
       uiState: data.uiState || workspace.uiState || {},
       defaultProjectsRoot: data.defaultProjectsRoot || workspace.defaultProjectsRoot || '',
     };
+    syncBrandVersion();
     renderProjectHeader();
     updateBoardEmptyVisibility();
     board.setProject(workspace.project, preserveBoardViewport);
@@ -3034,6 +3046,7 @@
     // 12-Language Switcher (Topbar Globe Button)
     const syncLanguageUI = () => {
       if (!window.I18N) return;
+      syncBrandVersion();
       const cur = window.I18N.getLanguage();
       const meta = window.I18N.getLangMeta(cur);
       const lbl = $('lang-btn-label');
@@ -3098,6 +3111,10 @@
       }
       const curEl = $('upd-cur-ver');
       const newEl = $('upd-new-ver');
+      if (st.currentVersion) {
+        appVersion = String(st.currentVersion).replace(/^v/, '');
+        syncBrandVersion();
+      }
       if (curEl) curEl.textContent = st.currentVersion ? `v${st.currentVersion}` : 'v1.1.0';
       if (newEl) newEl.textContent = st.latestVersion ? `v${st.latestVersion}` : '';
 
@@ -4304,6 +4321,7 @@
         } else if (msg.type === 'language_changed' && msg.payload && msg.payload.language) {
           if (window.I18N) {
             await window.I18N.setLanguage(msg.payload.language, { persist: false });
+            syncBrandVersion();
             if (board) board.render();
             renderFilmstrip();
             updateStatusBar();

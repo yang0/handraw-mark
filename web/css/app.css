@@ -82,12 +82,29 @@ svg { display: block; flex-shrink: 0; }
   align-items: flex-start;
   line-height: 1;
 }
+.brand-name-row {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+}
 .brand-name {
   font-family: "VirgilLatin", "ZCOOLKuaiLe", cursive, sans-serif;
   font-size: 18px;
   font-weight: 700;
   letter-spacing: 0.04em;
   color: var(--ink);
+}
+.brand-ver {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--ink-muted);
+  background: var(--bg-soft);
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  padding: 1px 6px;
+  line-height: 1.25;
+  transform: translateY(-1px);
 }
 .brand-swoosh {
   margin-top: -1px;
@@ -2736,6 +2753,7 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
   .view-switch button { padding: 5px 8px; font-size: 12px; gap: 4px; }
   .brand { padding-right: 8px; gap: 6px; }
   .brand-name { font-size: 16.5px; }
+  .brand-ver { font-size: 10px; padding: 0px 5px; }
   .proj-pill { max-width: 145px; padding: 5px 8px; font-size: 12px; }
   .autosave-pill { padding: 3px 7px; font-size: 11px; }
   .divider { margin: 0 1px; }

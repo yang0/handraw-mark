@@ -31,6 +31,7 @@ type wailsHost struct {
 	app        *application.App
 	srv        *server.Server
 	addr       string
+	version    string
 	mainWin    *application.WebviewWindow
 	orbWin     *application.WebviewWindow
 	snipWin    *application.WebviewWindow
@@ -38,6 +39,14 @@ type wailsHost struct {
 	hotkeys    *multiHotkeyManager
 	quitting   atomic.Bool
 	orbVisible atomic.Bool
+}
+
+func (h *wailsHost) windowTitle(appName string) string {
+	v := strings.TrimPrefix(strings.TrimSpace(h.version), "v")
+	if v == "" {
+		return appName
+	}
+	return appName + " v" + v
 }
 
 func (h *wailsHost) curNS() i18n.NativeStrings {
@@ -498,7 +507,7 @@ func (h *wailsHost) rebuildTrayMenu(lang string) {
 		h.quitting.Store(true)
 		h.app.Quit()
 	})
-	h.tray.SetTooltip(ns.AppName)
+	h.tray.SetTooltip(h.windowTitle(ns.AppName))
 	h.tray.SetMenu(menu)
 }
 
@@ -506,7 +515,7 @@ func (h *wailsHost) SetLanguage(lang string) {
 	ns := i18n.Get(lang)
 	application.InvokeSync(func() {
 		if h.mainWin != nil {
-			h.mainWin.SetTitle(ns.AppName)
+			h.mainWin.SetTitle(h.windowTitle(ns.AppName))
 		}
 		h.rebuildTrayMenu(lang)
 	})
@@ -579,6 +588,7 @@ func Run(version string, srv *server.Server, addr string, startOrbOnly bool) err
 	h := &wailsHost{
 		srv:     srv,
 		addr:    addr,
+		version: strings.TrimPrefix(strings.TrimSpace(version), "v"),
 		hotkeys: newMultiHotkeyManager(),
 	}
 
@@ -633,7 +643,7 @@ func Run(version string, srv *server.Server, addr string, startOrbOnly bool) err
 
 	h.mainWin = h.app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Name:             "main",
-		Title:            i18n.Get(srv.Projects().Language()).AppName,
+		Title:            h.windowTitle(i18n.Get(srv.Projects().Language()).AppName),
 		URL:              addr + "/",
 		Width:            winW,
 		Height:           winH,

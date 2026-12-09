@@ -99,6 +99,7 @@ type Server struct {
 	host         Host
 	projects     *project.Manager
 	updater      *updater.Updater
+	version      string
 	initialFocus string // optional item ID to focus immediately on launch
 
 	snip *SnipSession
@@ -149,6 +150,7 @@ func (s *Server) StartUpdater(ctx context.Context, version string) {
 		s.Emit("update_status", st)
 	})
 	s.mu.Lock()
+	s.version = strings.TrimPrefix(strings.TrimSpace(version), "v")
 	s.updater = u
 	s.mu.Unlock()
 	u.StartBackground(ctx)
@@ -407,8 +409,13 @@ func (s *Server) workspacePayload() map[string]any {
 	s.mu.RLock()
 	host := s.host
 	focusID := s.initialFocus
+	ver := s.version
 	s.mu.RUnlock()
 
+	upd := s.updaterStatus()
+	if ver == "" && upd.CurrentVersion != "" {
+		ver = upd.CurrentVersion
+	}
 	cfg := s.projects.Config()
 	lang := s.projects.Language()
 	ui := cfg.UI
@@ -422,8 +429,9 @@ func (s *Server) workspacePayload() map[string]any {
 		"initialFocus":        focusID,
 		"uiState":             ui,
 		"language":            lang,
+		"version":             ver,
 		"defaultProjectsRoot": s.projects.RootDir(),
-		"update":              s.updaterStatus(),
+		"update":              upd,
 	}
 }
 
