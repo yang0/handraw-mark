@@ -479,8 +479,13 @@ func verifyBinaryFile(path string) error {
 	return nil
 }
 
-// SelectAsset picks the best Windows amd64 executable or zip archive from a GitHub Release.
+// SelectAsset picks the best release archive or executable for the current OS and architecture.
 func SelectAsset(assets []ghAsset) *ghAsset {
+	return SelectAssetFor(assets, runtime.GOOS, runtime.GOARCH)
+}
+
+// SelectAssetFor picks the best release archive or executable for the specified GOOS/GOARCH.
+func SelectAssetFor(assets []ghAsset, goos, goarch string) *ghAsset {
 	bestScore := -1
 	var best *ghAsset
 	for i := range assets {
@@ -489,23 +494,53 @@ func SelectAsset(assets []ghAsset) *ghAsset {
 			continue
 		}
 		lower := strings.ToLower(a.Name)
-		if strings.Contains(lower, "nogui") || strings.Contains(lower, "cli") || strings.Contains(lower, "darwin") || strings.Contains(lower, "macos") || strings.Contains(lower, "linux") || strings.Contains(lower, "arm64") {
+		if strings.Contains(lower, "nogui") || strings.Contains(lower, "cli") || strings.Contains(lower, "linux") || strings.Contains(lower, "sha256") {
 			continue
 		}
 		score := -1
-		switch {
-		case lower == "handraw-mark.exe":
-			score = 100
-		case strings.HasSuffix(lower, ".exe") && strings.Contains(lower, "windows") && (strings.Contains(lower, "amd64") || strings.Contains(lower, "x64")):
-			score = 95
-		case strings.HasSuffix(lower, ".exe") && strings.Contains(lower, "handraw-mark"):
-			score = 90
-		case strings.HasSuffix(lower, ".exe"):
-			score = 80
-		case strings.HasSuffix(lower, ".zip") && strings.Contains(lower, "windows") && (strings.Contains(lower, "amd64") || strings.Contains(lower, "x64")):
-			score = 70
-		case strings.HasSuffix(lower, ".zip") && strings.Contains(lower, "win"):
-			score = 60
+		switch goos {
+		case "darwin":
+			if !strings.HasSuffix(lower, ".zip") && !strings.HasSuffix(lower, ".dmg") {
+				continue
+			}
+			isDarwin := strings.Contains(lower, "darwin") || strings.Contains(lower, "macos")
+			if !isDarwin {
+				continue
+			}
+			switch goarch {
+			case "arm64":
+				if strings.Contains(lower, "arm64") {
+					score = 100
+				} else if !strings.Contains(lower, "amd64") && !strings.Contains(lower, "x64") {
+					score = 70
+				}
+			case "amd64":
+				if strings.Contains(lower, "amd64") || strings.Contains(lower, "x64") || strings.Contains(lower, "x86_64") {
+					score = 100
+				} else if !strings.Contains(lower, "arm64") {
+					score = 70
+				}
+			default:
+				score = 60
+			}
+		default: // windows
+			if strings.Contains(lower, "darwin") || strings.Contains(lower, "macos") || strings.Contains(lower, "arm64") {
+				continue
+			}
+			switch {
+			case lower == "handraw-mark.exe":
+				score = 100
+			case strings.HasSuffix(lower, ".exe") && strings.Contains(lower, "windows") && (strings.Contains(lower, "amd64") || strings.Contains(lower, "x64")):
+				score = 95
+			case strings.HasSuffix(lower, ".exe") && strings.Contains(lower, "handraw-mark"):
+				score = 90
+			case strings.HasSuffix(lower, ".exe"):
+				score = 80
+			case strings.HasSuffix(lower, ".zip") && strings.Contains(lower, "windows") && (strings.Contains(lower, "amd64") || strings.Contains(lower, "x64")):
+				score = 70
+			case strings.HasSuffix(lower, ".zip") && strings.Contains(lower, "win"):
+				score = 60
+			}
 		}
 		if score > bestScore {
 			bestScore = score

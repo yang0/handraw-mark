@@ -45,6 +45,7 @@ func CopyImageBytes(pngBytes []byte) error {
 			escaped,
 		)
 		cmd := exec.Command("powershell.exe", "-NoProfile", "-NonInteractive", "-STA", "-WindowStyle", "Hidden", "-Command", script)
+		hideCmdWindow(cmd)
 		if out, err := cmd.CombinedOutput(); err != nil {
 			return fmt.Errorf("clipboard copy failed: %v (%s)", err, strings.TrimSpace(string(out)))
 		}
@@ -111,6 +112,7 @@ Write-Output 'EMPTY'
 `, escaped, escaped)
 
 		cmd := exec.Command("powershell.exe", "-NoProfile", "-NonInteractive", "-STA", "-WindowStyle", "Hidden", "-Command", script)
+		hideCmdWindow(cmd)
 		out, err := cmd.CombinedOutput()
 		if err != nil {
 			return nil, fmt.Errorf("%s: %v", ns.ClipboardReadFailed, err)

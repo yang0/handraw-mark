@@ -83,7 +83,8 @@ Example prompt:
 
 ## Quick Start
 
-- **Run standalone**: Download `handraw-mark.exe` from [Releases](https://github.com/yang0/handraw-mark/releases) and double-click to launch—runs offline, remembers window layout/mode, and auto-checks GitHub for updates with a subtle breathing icon.
+- **Windows (portable)**: Download `handraw-mark.exe` from [Releases](https://github.com/yang0/handraw-mark/releases) and double-click to launch—runs offline, remembers window layout/mode, and auto-checks GitHub for updates with a subtle breathing icon.
+- **macOS (Apple Silicon & Intel)**: Download `handraw-mark-darwin-arm64.zip` (M1–M4) or `handraw-mark-darwin-amd64.zip` (Intel) from [Releases](https://github.com/yang0/handraw-mark/releases), unzip, and drag `手绘图注.app` to `Applications`. For the first unsigned launch, right-click → **Open** (or allow via **System Settings → Privacy & Security**).
 - **Build from source** (Go 1.26+):
 
 ```bash

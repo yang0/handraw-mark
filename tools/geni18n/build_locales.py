@@ -524,6 +524,64 @@ BLANK_PAGE_PATTERNS = {
     ],
 }
 
+BOARD_PAN_PHRASES = {
+    "en-US": {
+        "抓手": "Hand",
+        "抓手拖拽画布（松开自动回到选择；也可按住 空格 + 鼠标左键 直接抓画布）": "Hand tool: drag canvas to pan, release to return to Select (Tip: hold Space + drag anytime)",
+        "抓手模式：按住鼠标拖动画布，松开自动切回选择（也可按住 空格 + 鼠标左键 抓取）": "Hand tool active: drag to pan canvas, release to return to Select (or hold Space + drag anytime)",
+    },
+    "zh-TW": {
+        "抓手": "抓手",
+        "抓手拖拽画布（松开自动回到选择；也可按住 空格 + 鼠标左键 直接抓画布）": "抓手拖曳畫布（放開自動切回選取；也可按住 空白鍵 + 滑鼠左鍵 直接抓畫布）",
+        "抓手模式：按住鼠标拖动画布，松开自动切回选择（也可按住 空格 + 鼠标左键 抓取）": "抓手模式：按住滑鼠拖曳畫布，放開自動切回選取（也可按住 空白鍵 + 滑鼠左鍵 抓取）",
+    },
+    "ja-JP": {
+        "抓手": "手のひら",
+        "抓手拖拽画布（松开自动回到选择；也可按住 空格 + 鼠标左键 直接抓画布）": "手のひらツール（離すと選択に戻る／Space＋ドラッグでも移動可）",
+        "抓手模式：按住鼠标拖动画布，松开自动切回选择（也可按住 空格 + 鼠标左键 抓取）": "手のひらモード：ドラッグで移動、離すと選択に戻ります（Space＋ドラッグも可）",
+    },
+    "ko-KR": {
+        "抓手": "손바닥",
+        "抓手拖拽画布（松开自动回到选择；也可按住 空格 + 鼠标左键 直接抓画布）": "손바닥 도구(드래그 이동, 놓으면 선택 복귀 · Space + 드래그도 가능)",
+        "抓手模式：按住鼠标拖动画布，松开自动切回选择（也可按住 空格 + 鼠标左键 抓取）": "손바닥 모드: 드래그하여 캔버스를 이동하고 놓으면 선택으로 돌아갑니다(Space + 드래그 가능)",
+    },
+    "de-DE": {
+        "抓手": "Hand",
+        "抓手拖拽画布（松开自动回到选择；也可按住 空格 + 鼠标左键 直接抓画布）": "Hand-Werkzeug: Ziehen zum Verschieben, Loslassen kehrt zur Auswahl zurück (oder Leertaste + Ziehen)",
+        "抓手模式：按住鼠标拖动画布，松开自动切回选择（也可按住 空格 + 鼠标左键 抓取）": "Hand-Modus: Ziehen zum Verschieben, beim Loslassen zurück zur Auswahl (oder Leertaste + Ziehen)",
+    },
+    "fr-FR": {
+        "抓手": "Main",
+        "抓手拖拽画布（松开自动回到选择；也可按住 空格 + 鼠标左键 直接抓画布）": "Outil Main : faites glisser pour déplacer, relâchez pour revenir à Sélection (ou Espace + glisser)",
+        "抓手模式：按住鼠标拖动画布，松开自动切回选择（也可按住 空格 + 鼠标左键 抓取）": "Mode Main : faites glisser le canevas, relâchez pour revenir à Sélection (ou Espace + glisser)",
+    },
+    "es-ES": {
+        "抓手": "Mano",
+        "抓手拖拽画布（松开自动回到选择；也可按住 空格 + 鼠标左键 直接抓画布）": "Herramienta Mano: arrastra para mover, suelta para volver a Selección (o Espacio + arrastrar)",
+        "抓手模式：按住鼠标拖动画布，松开自动切回选择（也可按住 空格 + 鼠标左键 抓取）": "Modo Mano: arrastra el lienzo y suelta para volver a Selección (o Espacio + arrastrar)",
+    },
+    "pt-BR": {
+        "抓手": "Mão",
+        "抓手拖拽画布（松开自动回到选择；也可按住 空格 + 鼠标左键 直接抓画布）": "Ferramenta Mão: arraste para mover e solte para voltar à Seleção (ou Espaço + arrastar)",
+        "抓手模式：按住鼠标拖动画布，松开自动切回选择（也可按住 空格 + 鼠标左键 抓取）": "Modo Mão: arraste a tela e solte para voltar à Seleção (ou Espaço + arrastar)",
+    },
+    "ru-RU": {
+        "抓手": "Рука",
+        "抓手拖拽画布（松开自动回到选择；也可按住 空格 + 鼠标左键 直接抓画布）": "Инструмент «Рука»: перетащите холст и отпустите для возврата (или Пробел + перетаскивание)",
+        "抓手模式：按住鼠标拖动画布，松开自动切回选择（也可按住 空格 + 鼠标左键 抓取）": "Режим «Рука»: перетащите холст и отпустите для возврата к выбору (или Пробел + мышь)",
+    },
+    "it-IT": {
+        "抓手": "Mano",
+        "抓手拖拽画布（松开自动回到选择；也可按住 空格 + 鼠标左键 直接抓画布）": "Strumento Mano: trascina per spostare, rilascia per tornare a Selezione (o Spazio + trascina)",
+        "抓手模式：按住鼠标拖动画布，松开自动切回选择（也可按住 空格 + 鼠标左键 抓取）": "Modalità Mano: trascina l'area, rilascia per tornare a Selezione (o Spazio + trascina)",
+    },
+    "ar-SA": {
+        "抓手": "يد التحريك",
+        "抓手拖拽画布（松开自动回到选择；也可按住 空格 + 鼠标左键 直接抓画布）": "أداة اليد: اسحب لتحريك اللوحة وأفلت للعودة للتحديد (أو اضغط مسافة + السحب)",
+        "抓手模式：按住鼠标拖动画布，松开自动切回选择（也可按住 空格 + 鼠标左键 抓取）": "وضع اليد: اسحب لتحريك اللوحة وأفلت للعودة للتحديد (أو مسافة + السحب بالماوس)",
+    },
+}
+
 for code, meta, data in PACKS:
     phrases = dict(data.get("phrases", {}))
     patterns = list(data.get("patterns", []))
@@ -539,6 +597,8 @@ for code, meta, data in PACKS:
         phrases.update(TABLE_RESIZE_PHRASES[code])
     if code in BLANK_PAGE_PHRASES:
         phrases.update(BLANK_PAGE_PHRASES[code])
+    if code in BOARD_PAN_PHRASES:
+        phrases.update(BOARD_PAN_PHRASES[code])
     if code in UPDATE_PATTERNS:
         patterns.append(UPDATE_PATTERNS[code])
     if code in BLANK_PAGE_PATTERNS:

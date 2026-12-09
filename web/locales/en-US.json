@@ -684,7 +684,10 @@
     "拖拽调整行高": "Drag to resize row height",
     "新建空白页": "New Blank Page",
     "新建空白页 (Shift+N)": "New Blank Page (Shift+N)",
-    "空白页": "Blank Page"
+    "空白页": "Blank Page",
+    "抓手": "Hand",
+    "抓手拖拽画布（松开自动回到选择；也可按住 空格 + 鼠标左键 直接抓画布）": "Hand tool: drag canvas to pan, release to return to Select (Tip: hold Space + drag anytime)",
+    "抓手模式：按住鼠标拖动画布，松开自动切回选择（也可按住 空格 + 鼠标左键 抓取）": "Hand tool active: drag to pan canvas, release to return to Select (or hold Space + drag anytime)"
   },
   "patterns": [
     {

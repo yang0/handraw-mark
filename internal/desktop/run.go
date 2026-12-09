@@ -601,11 +601,24 @@ func Run(version string, srv *server.Server, addr string, startOrbOnly bool) err
 			DisableQuitOnLastWindowClosed: true,
 			WebviewUserDataPath:           filepath.Join(targets.ConfigDir(), "webview2"),
 		},
+		Mac: application.MacOptions{
+			ActivationPolicy:                                application.ActivationPolicyRegular,
+			ApplicationShouldTerminateAfterLastWindowClosed: false,
+		},
+		Linux: application.LinuxOptions{
+			DisableQuitOnLastWindowClosed: true,
+			ProgramName:                   "handraw-mark",
+		},
 		OnShutdown: func() {
 			h.quitting.Store(true)
 			h.hotkeys.Stop()
 		},
 		ErrorHandler: func(err error) { log.Println("手绘图注:", err) },
+	})
+
+	h.app.Event.RegisterApplicationEventHook(events.Mac.ApplicationShouldHandleReopen, func(e *application.ApplicationEvent) {
+		h.ShowMain("")
+		e.Cancel()
 	})
 
 	srv.SetHost(h)

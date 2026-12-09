@@ -78,7 +78,7 @@
       onUpdateSection, onDeleteSection, onCreateSectionRect,
       onDropFilesAt, onViewChange,
       onBatchPatch, onDuplicateObject, onDropElementToCell, onExtractCellImage,
-      onSelectionChange, onContextMenu, onBeforeMutate,
+      onSelectionChange, onContextMenu, onBeforeMutate, onHandModeChange,
     }) {
       this.container = container;
       this.worldEl = worldEl;
@@ -109,6 +109,7 @@
       this.onSelectionChange = onSelectionChange || (() => {});
       this.onContextMenu = onContextMenu || (() => {});
       this.onBeforeMutate = onBeforeMutate || (() => {});
+      this.onHandModeChange = onHandModeChange || (() => {});
 
       this.project = null;
       this.panX = 60;
@@ -128,6 +129,7 @@
       this.draggingSection = null;
       this.resizingSection = null;
       this.drawSectionMode = false;
+      this.handMode = false;
       this.hoveredDropCell = null;
       this.spaceDown = false;
       this.noteSaveTimers = new Map();
@@ -145,9 +147,39 @@
       }
     }
 
+    _isPanActive() {
+      return this.spaceDown || this.handMode;
+    }
+
+    _syncCursor() {
+      const panning = Boolean(this.panning);
+      const hand = !this.drawSectionMode && (this.handMode || this.spaceDown);
+      this.container.classList.toggle('hand-panning', panning);
+      this.container.classList.toggle('hand-mode', !panning && hand);
+      this.container.style.cursor = panning
+        ? 'grabbing'
+        : (this.drawSectionMode ? 'crosshair' : (hand ? 'grab' : 'default'));
+    }
+
+    setHandMode(enabled) {
+      const next = Boolean(enabled);
+      if (next && this.drawSectionMode) {
+        this.setDrawSectionMode(false);
+      }
+      if (this.handMode !== next) {
+        this.handMode = next;
+        this.onHandModeChange(next);
+      }
+      this._syncCursor();
+    }
+
     setDrawSectionMode(enabled) {
       this.drawSectionMode = Boolean(enabled);
-      this.container.style.cursor = this.drawSectionMode ? 'crosshair' : (this.spaceDown ? 'grab' : 'default');
+      if (this.drawSectionMode && this.handMode) {
+        this.handMode = false;
+        this.onHandModeChange(false);
+      }
+      this._syncCursor();
       this.container.classList.toggle('draw-section-mode', this.drawSectionMode);
     }
 
@@ -843,7 +875,7 @@
       };
 
       head.addEventListener('mousedown', (e) => {
-        if (e.button !== 0 || this.spaceDown) return;
+        if (e.button !== 0 || this._isPanActive()) return;
         if (e.target.closest('button')) return;
         if (e.target === titleInp && document.activeElement === titleInp) {
           e.stopPropagation();
@@ -856,7 +888,7 @@
       dragEdgeL.className = 'csec-drag-edge csec-drag-l';
       dragEdgeL.title = '拖拽移动整个组织区域及内部元素';
       dragEdgeL.addEventListener('mousedown', (e) => {
-        if (e.button !== 0 || this.spaceDown) return;
+        if (e.button !== 0 || this._isPanActive()) return;
         beginSecDrag(e, null);
       });
 
@@ -948,7 +980,7 @@
 
         // Dragging the group badge selects and moves the entire group!
         pill.addEventListener('mousedown', (e) => {
-          if (e.button !== 0 || this.spaceDown || e.target.closest('button')) return;
+          if (e.button !== 0 || this._isPanActive() || e.target.closest('button')) return;
           e.stopPropagation();
           this.selected.clear();
           members.forEach(m => this.selected.add(objKey(m.kind, m.id)));
@@ -1128,7 +1160,7 @@
       });
 
       card.addEventListener('mousedown', (e) => {
-        if (e.button !== 0 || this.spaceDown) return;
+        if (e.button !== 0 || this._isPanActive()) return;
         if (e.target.closest('button') || e.target.closest('.artboard-resize')) return;
         const isTitleInp = e.target === titleInput;
         if (isTitleInp && document.activeElement === titleInput) {
@@ -1282,7 +1314,7 @@
       // Effortless Dragging: Grab ANYWHERE on the entire Note card to move!
       // Simple click (<5px move) on title or body smoothly focuses it for editing.
       el.addEventListener('mousedown', (e) => {
-        if (e.button !== 0 || this.spaceDown) return;
+        if (e.button !== 0 || this._isPanActive()) return;
         if (e.target.closest('button') || e.target.closest('.sticky-fs-val') || e.target.closest('.sticky-resize')) return;
         const isEditable = e.target === ta || e.target === titleInput;
         if (isEditable && document.activeElement === e.target) {
@@ -1451,7 +1483,7 @@
       // Effortless Dragging: Grab ANYWHERE on the Table card (header, borders, cells!) to move!
       // Clicking (<5px move) any unfocused input/textarea smoothly focuses it for editing.
       card.addEventListener('mousedown', (e) => {
-        if (e.button !== 0 || this.spaceDown) return;
+        if (e.button !== 0 || this._isPanActive()) return;
         if (e.target.closest('button') || e.target.closest('a') || e.target.closest('.artboard-scale-pill') ||
             e.target.closest('.cell-tag') || e.target.closest('.cell-popover') ||
             e.target.closest('.ctbl-col-resizer') || e.target.closest('.ctbl-row-resizer') ||
@@ -2039,13 +2071,14 @@
         const onEmpty = e.target === this.container || e.target === this.worldEl ||
           e.target.classList.contains('board-group-frame') || e.target.classList.contains('canvas-section');
 
-        if (e.button === 1 || (e.button === 0 && this.spaceDown)) {
+        if (e.button === 1 || (e.button === 0 && this._isPanActive())) {
           e.preventDefault();
           this.panning = {
             startX: e.clientX, startY: e.clientY,
             origPanX: this.panX, origPanY: this.panY,
+            fromHandMode: e.button === 0 && this.handMode && !this.spaceDown,
           };
-          this.container.style.cursor = 'grabbing';
+          this._syncCursor();
           return;
         }
 
@@ -2339,8 +2372,13 @@
 
       window.addEventListener('mouseup', (e) => {
         if (this.panning) {
+          const wasHandPan = Boolean(this.panning.fromHandMode);
           this.panning = null;
-          this.container.style.cursor = this.drawSectionMode ? 'crosshair' : (this.spaceDown ? 'grab' : 'default');
+          if (wasHandPan && this.handMode) {
+            this.setHandMode(false);
+          } else {
+            this._syncCursor();
+          }
         }
         if (this.marquee) {
           const m = this.marquee;
@@ -2495,15 +2533,25 @@
       }, { passive: false });
 
       window.addEventListener('keydown', (e) => {
-        if (e.code === 'Space' && !['INPUT', 'TEXTAREA'].includes((e.target && e.target.tagName) || '')) {
-          this.spaceDown = true;
-          this.container.style.cursor = 'grab';
+        const tag = (e.target && e.target.tagName) || '';
+        if (e.code === 'Space' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(tag)) {
+          e.preventDefault();
+          if (!this.spaceDown) {
+            this.spaceDown = true;
+            this._syncCursor();
+          }
         }
       });
       window.addEventListener('keyup', (e) => {
         if (e.code === 'Space') {
           this.spaceDown = false;
-          if (!this.panning) this.container.style.cursor = 'default';
+          this._syncCursor();
+        }
+      });
+      window.addEventListener('blur', () => {
+        if (this.spaceDown) {
+          this.spaceDown = false;
+          this._syncCursor();
         }
       });
 

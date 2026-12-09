@@ -1510,7 +1510,7 @@
         { icon: 'grid', label: '网格整齐排列', action: () => $('btn-arrange-grid').click() },
         { icon: 'align', label: '横向流程排列', action: () => $('btn-arrange-row').click() },
         { icon: 'reset', label: '适配全部画布', shortcut: 'Shift+1', action: () => board.fitAll() },
-        { icon: 'popout', label: '打开项目文件夹', action: () => $('btn-open-folder').click() },
+        { icon: 'popout', label: '打开项目文件夹', action: () => api('/api/projects/reveal', {}).catch(err => showToast(err.message)) },
       );
       openContextMenu(clientX, clientY, items);
       return;
@@ -3757,8 +3757,12 @@
       setAutoSaveStatus('saved');
       showToast('已按横向流程排列');
     };
-    $('btn-open-folder').onclick = async () => {
-      try { await api('/api/projects/reveal', {}); } catch (err) { showToast(err.message); }
+    $('btn-board-pan').onclick = () => {
+      const next = !board.handMode;
+      board.setHandMode(next);
+      if (next) {
+        showToast('抓手模式：按住鼠标拖动画布，松开自动切回选择（也可按住 空格 + 鼠标左键 抓取）');
+      }
     };
     $('btn-export-all').onclick = async () => {
       const btn = $('btn-export-all');
@@ -4169,6 +4173,7 @@
 
       if (e.key === 'Escape') {
         closeContextMenu();
+        if (board && board.handMode) { board.setHandMode(false); return; }
         if (board && board.drawSectionMode) { board.setDrawSectionMode(false); $('btn-add-section').classList.remove('active'); return; }
         if ($('ai-config-modal').classList.contains('open')) { $('ai-config-modal').classList.remove('open'); return; }
         if ($('table-import-modal').classList.contains('open')) { $('table-import-modal').classList.remove('open'); return; }
@@ -4237,6 +4242,16 @@
         } else if (k === 'f' && !mod && !e.altKey) {
           e.preventDefault();
           $('btn-add-section').click();
+        } else if (k === 'h' && !mod && !e.altKey) {
+          e.preventDefault();
+          $('btn-board-pan').click();
+        } else if (k === 'v' && !mod && !e.altKey) {
+          e.preventDefault();
+          if (board.handMode) board.setHandMode(false);
+          if (board.drawSectionMode) {
+            board.setDrawSectionMode(false);
+            $('btn-add-section').classList.remove('active');
+          }
         }
         return;
       }
@@ -4430,6 +4445,11 @@
       onCreateSectionRect: (rect) => {
         $('btn-add-section').classList.remove('active');
         addBoardSection(rect);
+      },
+      onHandModeChange: (active) => {
+        const panBtn = $('btn-board-pan');
+        if (panBtn) panBtn.classList.toggle('active', active);
+        if (active && $('btn-add-section')) $('btn-add-section').classList.remove('active');
       },
       onUpdateSection: (sec) => {
         setAutoSaveStatus('saving');

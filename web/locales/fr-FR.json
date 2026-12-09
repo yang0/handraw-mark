@@ -181,7 +181,10 @@
     "拖拽调整行高": "Glisser pour ajuster la hauteur de ligne",
     "新建空白页": "Nouvelle page vierge",
     "新建空白页 (Shift+N)": "Nouvelle page vierge (Maj+N)",
-    "空白页": "Page vierge"
+    "空白页": "Page vierge",
+    "抓手": "Main",
+    "抓手拖拽画布（松开自动回到选择；也可按住 空格 + 鼠标左键 直接抓画布）": "Outil Main : faites glisser pour déplacer, relâchez pour revenir à Sélection (ou Espace + glisser)",
+    "抓手模式：按住鼠标拖动画布，松开自动切回选择（也可按住 空格 + 鼠标左键 抓取）": "Mode Main : faites glisser le canevas, relâchez pour revenir à Sélection (ou Espace + glisser)"
   },
   "patterns": [
     {

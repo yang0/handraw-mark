@@ -181,7 +181,10 @@
     "拖拽调整行高": "Trascina per altezza riga",
     "新建空白页": "Nuova pagina vuota",
     "新建空白页 (Shift+N)": "Nuova pagina vuota (Maiusc+N)",
-    "空白页": "Pagina vuota"
+    "空白页": "Pagina vuota",
+    "抓手": "Mano",
+    "抓手拖拽画布（松开自动回到选择；也可按住 空格 + 鼠标左键 直接抓画布）": "Strumento Mano: trascina per spostare, rilascia per tornare a Selezione (o Spazio + trascina)",
+    "抓手模式：按住鼠标拖动画布，松开自动切回选择（也可按住 空格 + 鼠标左键 抓取）": "Modalità Mano: trascina l'area, rilascia per tornare a Selezione (o Spazio + trascina)"
   },
   "patterns": [
     {

@@ -35,10 +35,11 @@ try {
     New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
     $ExeOut = Join-Path $OutDir "handraw-mark.exe"
 
-    # Build WITHOUT -s -w so standard Go symbols/metadata remain intact (reduces AV false positives),
+    # Build with -H windowsgui so launching the desktop app never flashes a console window,
+    # WITHOUT -s -w so standard Go symbols remain intact (reduces AV false positives),
     # and WITH -trimpath so no local developer machine paths are embedded in the binary.
-    Write-Host "==> Building $ExeOut (-trimpath, full symbols)"
-    go build -trimpath -ldflags "-X main.Version=$Version" -o $ExeOut ./cmd/handraw-mark
+    Write-Host "==> Building $ExeOut (-H windowsgui -trimpath, full symbols)"
+    go build -trimpath -ldflags "-H windowsgui -X main.Version=$Version" -o $ExeOut ./cmd/handraw-mark
     if ($LASTEXITCODE -ne 0) { throw "go build failed with exit code $LASTEXITCODE" }
 
     if ($CertThumbprint -or $PfxPath) {

@@ -44,6 +44,27 @@ func TestSelectAsset(t *testing.T) {
 	}
 }
 
+func TestSelectAssetForDarwin(t *testing.T) {
+	assets := []ghAsset{
+		{Name: "handraw-mark.exe", Size: 28000000, BrowserDownloadURL: "https://example.com/win.exe"},
+		{Name: "handraw-mark-darwin-amd64.zip", Size: 22000000, BrowserDownloadURL: "https://example.com/mac-amd64.zip"},
+		{Name: "handraw-mark-darwin-arm64.zip", Size: 21000000, BrowserDownloadURL: "https://example.com/mac-arm64.zip"},
+		{Name: "SHA256SUMS.txt", Size: 256, BrowserDownloadURL: "https://example.com/SHA256SUMS.txt"},
+	}
+	arm := SelectAssetFor(assets, "darwin", "arm64")
+	if arm == nil || arm.Name != "handraw-mark-darwin-arm64.zip" {
+		t.Fatalf("expected darwin arm64 zip, got %+v", arm)
+	}
+	intel := SelectAssetFor(assets, "darwin", "amd64")
+	if intel == nil || intel.Name != "handraw-mark-darwin-amd64.zip" {
+		t.Fatalf("expected darwin amd64 zip, got %+v", intel)
+	}
+	win := SelectAssetFor(assets, "windows", "amd64")
+	if win == nil || win.Name != "handraw-mark.exe" {
+		t.Fatalf("expected windows exe, got %+v", win)
+	}
+}
+
 func TestCheckAgainstMockGitHubAPI(t *testing.T) {
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_ = json.NewEncoder(w).Encode(ghRelease{

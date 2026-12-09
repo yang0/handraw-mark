@@ -1377,6 +1377,8 @@ svg { display: block; flex-shrink: 0; }
 }
 .viewport.drag-over { outline: 3px dashed var(--accent); outline-offset: -12px; }
 .viewport.panning, .viewport.panning * { cursor: grabbing !important; }
+.board-viewport.hand-mode, .board-viewport.hand-mode * { cursor: grab !important; }
+.board-viewport.hand-panning, .board-viewport.hand-panning * { cursor: grabbing !important; }
 .stage-wrap { position: relative; margin: auto; flex-shrink: 0; box-shadow: var(--shadow); border-radius: 6px; background: #FFFDF9; line-height: 0; }
 #base-canvas { display: block; border-radius: 6px; }
 #overlay-canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: default; }

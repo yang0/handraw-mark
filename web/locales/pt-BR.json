@@ -181,7 +181,10 @@
     "拖拽调整行高": "Arraste para ajustar a altura da linha",
     "新建空白页": "Nova página em branco",
     "新建空白页 (Shift+N)": "Nova página em branco (Shift+N)",
-    "空白页": "Página em branco"
+    "空白页": "Página em branco",
+    "抓手": "Mão",
+    "抓手拖拽画布（松开自动回到选择；也可按住 空格 + 鼠标左键 直接抓画布）": "Ferramenta Mão: arraste para mover e solte para voltar à Seleção (ou Espaço + arrastar)",
+    "抓手模式：按住鼠标拖动画布，松开自动切回选择（也可按住 空格 + 鼠标左键 抓取）": "Modo Mão: arraste a tela e solte para voltar à Seleção (ou Espaço + arrastar)"
   },
   "patterns": [
     {

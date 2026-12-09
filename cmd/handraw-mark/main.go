@@ -47,6 +47,7 @@ func (m *multiFlag) Set(v string) error {
 
 func main() {
 	args := os.Args[1:]
+	attachConsoleForCLI(args)
 	if len(args) == 0 {
 		runGUI(nil, false)
 		return
