@@ -63,6 +63,25 @@ try {
     $sumFile = Join-Path $OutDir "SHA256SUMS.txt"
     "$hash  handraw-mark.exe" | Out-File -FilePath $sumFile -Encoding ascii -NoNewline
 
+    $RootExe = Join-Path $RepoRoot "handraw-mark.exe"
+    if ((Resolve-Path $ExeOut).Path -ne $RootExe) {
+        Get-ChildItem -Path $RepoRoot -Filter "handraw-mark.prev*.exe" -ErrorAction SilentlyContinue | ForEach-Object {
+            Remove-Item -LiteralPath $_.FullName -Force -ErrorAction SilentlyContinue
+        }
+        Remove-Item -LiteralPath (Join-Path $RepoRoot "handraw-mark.exe~") -Force -ErrorAction SilentlyContinue
+        try {
+            Copy-Item -Force $ExeOut $RootExe -ErrorAction Stop
+        } catch {
+            if (Test-Path $RootExe) {
+                $backupExe = Join-Path $RepoRoot ("handraw-mark.prev.{0}.exe" -f [DateTimeOffset]::UtcNow.ToUnixTimeSeconds())
+                Write-Host "==> Root handraw-mark.exe is in use; renaming old binary to $(Split-Path -Leaf $backupExe)"
+                Rename-Item -LiteralPath $RootExe -NewName (Split-Path -Leaf $backupExe) -ErrorAction Stop
+            }
+            Copy-Item -Force $ExeOut $RootExe -ErrorAction Stop
+        }
+        Write-Host "==> Updated root binary: $RootExe"
+    }
+
     $vi = (Get-Item $ExeOut).VersionInfo
     Write-Host "==> Verified PE VersionInfo:"
     Write-Host ("    FileDescription : {0}" -f $vi.FileDescription)

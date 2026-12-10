@@ -184,7 +184,15 @@
     "空白页": "Page vierge",
     "抓手": "Main",
     "抓手拖拽画布（松开自动回到选择；也可按住 空格 + 鼠标左键 直接抓画布）": "Outil Main : faites glisser pour déplacer, relâchez pour revenir à Sélection (ou Espace + glisser)",
-    "抓手模式：按住鼠标拖动画布，松开自动切回选择（也可按住 空格 + 鼠标左键 抓取）": "Mode Main : faites glisser le canevas, relâchez pour revenir à Sélection (ou Espace + glisser)"
+    "抓手模式：按住鼠标拖动画布，松开自动切回选择（也可按住 空格 + 鼠标左键 抓取）": "Mode Main : faites glisser le canevas, relâchez pour revenir à Sélection (ou Espace + glisser)",
+    "打开导出目录与文件夹": "Ouvrir le dossier d'export et du projet",
+    "打开导出目录与另存选项": "Ouvrir le dossier d'export et Enregistrer sous",
+    "打开导出目录": "Ouvrir le dossier d'export",
+    "打开项目文件夹": "Ouvrir le dossier du projet",
+    "另存为 PNG…": "Enregistrer sous PNG…",
+    "框选": "Zone",
+    "框选多个元素一起移动 (M)": "Sélectionner un cadre pour déplacer plusieurs éléments (M)",
+    "选择、框选与拖拽移动 (V)": "Sélectionner, encadrer et déplacer (V)"
   },
   "patterns": [
     {

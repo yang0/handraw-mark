@@ -747,7 +747,7 @@ func (s *Server) toolExportProject(ctx context.Context, rawArgs json.RawMessage)
 		if base == "" {
 			base = fmt.Sprintf("slide-%02d", i+1)
 		}
-		fp := filepath.Join(outDir, fmt.Sprintf("%s%02d_%s.png", a.Prefix, i+1, base))
+		fp := project.UniqueExportPNGPath(outDir, fmt.Sprintf("%s%02d_%s", a.Prefix, i+1, base))
 		if err := os.WriteFile(fp, b, 0o644); err != nil {
 			return map[string]any{"error": err.Error()}, true
 		}

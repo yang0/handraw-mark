@@ -535,7 +535,7 @@
     "适配全部画布": "Fit All",
     "全选画布元素": "Select All Items",
     "多选对齐": "Align Selection",
-    "打开项目文件夹": "Reveal Project Folder",
+    "打开项目文件夹": "Open Project Folder",
     "解散此组合 (Ctrl+Shift+G)": "Ungroup (Ctrl+Shift+G)",
     "解散标注组合": "Ungroup Annotations",
     "解散组合": "Ungroup",
@@ -687,7 +687,14 @@
     "空白页": "Blank Page",
     "抓手": "Hand",
     "抓手拖拽画布（松开自动回到选择；也可按住 空格 + 鼠标左键 直接抓画布）": "Hand tool: drag canvas to pan, release to return to Select (Tip: hold Space + drag anytime)",
-    "抓手模式：按住鼠标拖动画布，松开自动切回选择（也可按住 空格 + 鼠标左键 抓取）": "Hand tool active: drag to pan canvas, release to return to Select (or hold Space + drag anytime)"
+    "抓手模式：按住鼠标拖动画布，松开自动切回选择（也可按住 空格 + 鼠标左键 抓取）": "Hand tool active: drag to pan canvas, release to return to Select (or hold Space + drag anytime)",
+    "打开导出目录与文件夹": "Open export folder & project directory",
+    "打开导出目录与另存选项": "Open export folder & Save As options",
+    "打开导出目录": "Open Export Folder",
+    "另存为 PNG…": "Save As PNG…",
+    "框选": "Box Select",
+    "框选多个元素一起移动 (M)": "Marquee box select multiple items to move together (M)",
+    "选择、框选与拖拽移动 (V)": "Select, drag-box select, and move items (V)"
   },
   "patterns": [
     {

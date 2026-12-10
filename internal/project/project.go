@@ -1120,9 +1120,8 @@ func (m *Manager) SaveItemExportPNG(itemID string, doc schema.Document, rendered
 		if fname == "" {
 			fname = item.ID
 		}
-		outPath = filepath.Join(exportsDir, fname+".png")
-	}
-	if !strings.EqualFold(filepath.Ext(outPath), ".png") {
+		outPath = UniqueExportPNGPath(exportsDir, fname)
+	} else if !strings.EqualFold(filepath.Ext(outPath), ".png") {
 		outPath += ".png"
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
@@ -1417,6 +1416,26 @@ func sanitizeFileName(s string) string {
 		s = string([]rune(s)[:48])
 	}
 	return s
+}
+
+// UniqueExportPNGPath picks a non-colliding .png path under dir by appending
+// -2, -3, ... when <stem>.png already exists.
+func UniqueExportPNGPath(dir, stem string) string {
+	clean := sanitizeFileName(stem)
+	if clean == "" {
+		clean = "export"
+	}
+	cand := filepath.Join(dir, clean+".png")
+	if _, err := os.Stat(cand); os.IsNotExist(err) {
+		return cand
+	}
+	for n := 2; n < 10000; n++ {
+		cand = filepath.Join(dir, fmt.Sprintf("%s-%d.png", clean, n))
+		if _, err := os.Stat(cand); os.IsNotExist(err) {
+			return cand
+		}
+	}
+	return filepath.Join(dir, fmt.Sprintf("%s-%d.png", clean, time.Now().UnixNano()))
 }
 
 func normalizeToPNG(data []byte) ([]byte, int, int, error) {

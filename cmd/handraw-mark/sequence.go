@@ -344,8 +344,8 @@ func exportProjectItems(ctx context.Context, mgr *project.Manager, outDir, prefi
 		if base == "" {
 			base = fmt.Sprintf("slide-%02d", i+1)
 		}
-		fileName := fmt.Sprintf("%s%02d_%s.png", prefix, i+1, base)
-		fullPath := filepath.Join(outDir, fileName)
+		stem := fmt.Sprintf("%s%02d_%s", prefix, i+1, base)
+		fullPath := project.UniqueExportPNGPath(outDir, stem)
 		if err := os.WriteFile(fullPath, pngBytes, 0o644); err != nil {
 			return nil, fmt.Errorf("写入导出文件 %s 失败：%w", fullPath, err)
 		}

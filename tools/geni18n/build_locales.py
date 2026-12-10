@@ -582,6 +582,144 @@ BOARD_PAN_PHRASES = {
     },
 }
 
+EXPORT_MENU_PHRASES = {
+    "en-US": {
+        "打开导出目录与文件夹": "Open export folder & project directory",
+        "打开导出目录与另存选项": "Open export folder & Save As options",
+        "打开导出目录": "Open Export Folder",
+        "打开项目文件夹": "Open Project Folder",
+        "另存为 PNG…": "Save As PNG…",
+    },
+    "zh-TW": {
+        "打开导出目录与文件夹": "開啟匯出目錄與專案資料夾",
+        "打开导出目录与另存选项": "開啟匯出目錄與另存選項",
+        "打开导出目录": "開啟匯出目錄",
+        "打开项目文件夹": "開啟專案資料夾",
+        "另存为 PNG…": "另存新檔 PNG…",
+    },
+    "ja-JP": {
+        "打开导出目录与文件夹": "書き出しフォルダとプロジェクトフォルダを開く",
+        "打开导出目录与另存选项": "書き出しフォルダと別名保存オプション",
+        "打开导出目录": "書き出しフォルダを開く",
+        "打开项目文件夹": "プロジェクトフォルダを開く",
+        "另存为 PNG…": "別名で PNG 保存…",
+    },
+    "ko-KR": {
+        "打开导出目录与文件夹": "내보내기 폴더 및 프로젝트 폴더 열기",
+        "打开导出目录与另存选项": "내보내기 폴더 및 다른 이름으로 저장 옵션",
+        "打开导出目录": "내보내기 폴더 열기",
+        "打开项目文件夹": "프로젝트 폴더 열기",
+        "另存为 PNG…": "PNG 다른 이름으로 저장…",
+    },
+    "de-DE": {
+        "打开导出目录与文件夹": "Exportordner & Projektordner öffnen",
+        "打开导出目录与另存选项": "Exportordner & Optionen zum Speichern unter",
+        "打开导出目录": "Exportordner öffnen",
+        "打开项目文件夹": "Projektordner öffnen",
+        "另存为 PNG…": "Als PNG speichern unter…",
+    },
+    "fr-FR": {
+        "打开导出目录与文件夹": "Ouvrir le dossier d'export et du projet",
+        "打开导出目录与另存选项": "Ouvrir le dossier d'export et Enregistrer sous",
+        "打开导出目录": "Ouvrir le dossier d'export",
+        "打开项目文件夹": "Ouvrir le dossier du projet",
+        "另存为 PNG…": "Enregistrer sous PNG…",
+    },
+    "es-ES": {
+        "打开导出目录与文件夹": "Abrir carpeta de exportación y del proyecto",
+        "打开导出目录与另存选项": "Abrir carpeta de exportación y Guardar como",
+        "打开导出目录": "Abrir carpeta de exportación",
+        "打开项目文件夹": "Abrir carpeta del proyecto",
+        "另存为 PNG…": "Guardar como PNG…",
+    },
+    "pt-BR": {
+        "打开导出目录与文件夹": "Abrir pasta de exportação e do projeto",
+        "打开导出目录与另存选项": "Abrir pasta de exportação e Salvar como",
+        "打开导出目录": "Abrir pasta de exportação",
+        "打开项目文件夹": "Abrir pasta do projeto",
+        "另存为 PNG…": "Salvar como PNG…",
+    },
+    "ru-RU": {
+        "打开导出目录与文件夹": "Открыть папку экспорта и проекта",
+        "打开导出目录与另存选项": "Открыть папку экспорта и «Сохранить как»",
+        "打开导出目录": "Открыть папку экспорта",
+        "打开项目文件夹": "Открыть папку проекта",
+        "另存为 PNG…": "Сохранить как PNG…",
+    },
+    "it-IT": {
+        "打开导出目录与文件夹": "Apri cartella esportazioni e progetto",
+        "打开导出目录与另存选项": "Apri cartella esportazioni e Salva con nome",
+        "打开导出目录": "Apri cartella esportazioni",
+        "打开项目文件夹": "Apri cartella progetto",
+        "另存为 PNG…": "Salva come PNG…",
+    },
+    "ar-SA": {
+        "打开导出目录与文件夹": "فتح مجلد التصدير ومجلد المشروع",
+        "打开导出目录与另存选项": "فتح مجلد التصدير وخيارات الحفظ باسم",
+        "打开导出目录": "فتح مجلد التصدير",
+        "打开项目文件夹": "فتح مجلد المشروع",
+        "另存为 PNG…": "حفظ كـ PNG باسم…",
+    },
+}
+
+FOCUS_MARQUEE_PHRASES = {
+    "en-US": {
+        "框选": "Box Select",
+        "框选多个元素一起移动 (M)": "Marquee box select multiple items to move together (M)",
+        "选择、框选与拖拽移动 (V)": "Select, drag-box select, and move items (V)",
+    },
+    "zh-TW": {
+        "框选": "框選",
+        "框选多个元素一起移动 (M)": "框選多個元素一起移動 (M)",
+        "选择、框选与拖拽移动 (V)": "選擇、框選與拖曳移動 (V)",
+    },
+    "ja-JP": {
+        "框选": "範囲選択",
+        "框选多个元素一起移动 (M)": "複数要素を囲んでまとめて移動 (M)",
+        "选择、框选与拖拽移动 (V)": "選択・範囲選択・ドラッグ移動 (V)",
+    },
+    "ko-KR": {
+        "框选": "영역 선택",
+        "框选多个元素一起移动 (M)": "여러 요소를 드래그해 한꺼번에 이동 (M)",
+        "选择、框选与拖拽移动 (V)": "선택, 영역 선택 및 드래그 이동 (V)",
+    },
+    "de-DE": {
+        "框选": "Rahmen",
+        "框选多个元素一起移动 (M)": "Mehrere Elemente per Rahmen auswählen & verschieben (M)",
+        "选择、框选与拖拽移动 (V)": "Auswählen, Rahmenauswahl & Verschieben (V)",
+    },
+    "fr-FR": {
+        "框选": "Zone",
+        "框选多个元素一起移动 (M)": "Sélectionner un cadre pour déplacer plusieurs éléments (M)",
+        "选择、框选与拖拽移动 (V)": "Sélectionner, encadrer et déplacer (V)",
+    },
+    "es-ES": {
+        "框选": "Marco",
+        "框选多个元素一起移动 (M)": "Seleccionar por recuadro varios elementos para moverlos (M)",
+        "选择、框选与拖拽移动 (V)": "Seleccionar, recuadrar y mover (V)",
+    },
+    "pt-BR": {
+        "框选": "Caixa",
+        "框选多个元素一起移动 (M)": "Selecionar em caixa vários itens para mover juntos (M)",
+        "选择、框选与拖拽移动 (V)": "Selecionar, caixa de seleção e mover (V)",
+    },
+    "ru-RU": {
+        "框选": "Рамка",
+        "框选多个元素一起移动 (M)": "Выделить рамкой несколько элементов для перемещения (M)",
+        "选择、框选与拖拽移动 (V)": "Выбор, рамка и перетаскивание (V)",
+    },
+    "it-IT": {
+        "框选": "Riquadro",
+        "框选多个元素一起移动 (M)": "Seleziona più elementi con riquadro per spostarli (M)",
+        "选择、框选与拖拽移动 (V)": "Seleziona, riquadro e trascina (V)",
+    },
+    "ar-SA": {
+        "框选": "تحديد بمربع",
+        "框选多个元素一起移动 (M)": "تحديد عدة عناصر بمربع لتحريكها معاً (M)",
+        "选择、框选与拖拽移动 (V)": "تحديد وسحب بمربع وتحريك العناصر (V)",
+    },
+}
+
 for code, meta, data in PACKS:
     phrases = dict(data.get("phrases", {}))
     patterns = list(data.get("patterns", []))
@@ -599,6 +737,10 @@ for code, meta, data in PACKS:
         phrases.update(BLANK_PAGE_PHRASES[code])
     if code in BOARD_PAN_PHRASES:
         phrases.update(BOARD_PAN_PHRASES[code])
+    if code in EXPORT_MENU_PHRASES:
+        phrases.update(EXPORT_MENU_PHRASES[code])
+    if code in FOCUS_MARQUEE_PHRASES:
+        phrases.update(FOCUS_MARQUEE_PHRASES[code])
     if code in UPDATE_PATTERNS:
         patterns.append(UPDATE_PATTERNS[code])
     if code in BLANK_PAGE_PATTERNS:

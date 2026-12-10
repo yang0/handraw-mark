@@ -416,7 +416,104 @@
         const rc = global.rough.canvas(this.overlayCanvas);
         R.renderAnnotation(ctx, rc, this.bgImage, this.doc, this.dragState.preview);
       }
+      if (this.dragState && this.dragState.mode === 'marquee' && this.dragState.moved) {
+        const s = this.dragState.startPt;
+        const c = this.dragState.curPt;
+        const rx = Math.min(s.x, c.x);
+        const ry = Math.min(s.y, c.y);
+        const rw = Math.abs(c.x - s.x);
+        const rh = Math.abs(c.y - s.y);
+        ctx.save();
+        ctx.fillStyle = 'rgba(29, 95, 168, 0.11)';
+        ctx.strokeStyle = '#1D5FA8';
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([6, 4]);
+        ctx.fillRect(rx, ry, rw, rh);
+        ctx.strokeRect(rx, ry, rw, rh);
+        ctx.restore();
+      }
       ctx.restore();
+    }
+
+    _multiSelectionBounds(ctx) {
+      const selList = this.getSelectedList();
+      if (selList.length <= 1) return null;
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      for (const a of selList) {
+        const b = this._annotationBounds(ctx, a);
+        if (b) {
+          minX = Math.min(minX, b.x); minY = Math.min(minY, b.y);
+          maxX = Math.max(maxX, b.x + b.w); maxY = Math.max(maxY, b.y + b.h);
+        }
+      }
+      if (!isFinite(minX)) return null;
+      return { x: minX - 10, y: minY - 10, w: maxX - minX + 20, h: maxY - minY + 20 };
+    }
+
+    _rectsIntersect(a, b) {
+      return a.x <= b.x + b.w && a.x + a.w >= b.x && a.y <= b.y + b.h && a.y + a.h >= b.y;
+    }
+
+    _arrowIntersectsBox(arrow, box) {
+      const steps = 16;
+      const from = arrow.from;
+      const to = arrow.to;
+      const c = arrow.control;
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        let x, y;
+        if (arrow.style === 'curved' && c) {
+          const inv = 1 - t;
+          x = inv * inv * from.x + 2 * inv * t * c.x + t * t * to.x;
+          y = inv * inv * from.y + 2 * inv * t * c.y + t * t * to.y;
+        } else {
+          x = from.x + (to.x - from.x) * t;
+          y = from.y + (to.y - from.y) * t;
+        }
+        if (x >= box.x && x <= box.x + box.w && y >= box.y && y <= box.y + box.h) return true;
+      }
+      return false;
+    }
+
+    _annotationIntersectsBox(ctx, a, box) {
+      if (a.type === 'arrow' && a.arrow) {
+        return this._arrowIntersectsBox(a.arrow, box);
+      }
+      if (a.type === 'callout') {
+        const themeFont = this.doc && this.doc.theme && this.doc.theme.fontFamily;
+        if (a.targetBox && this._rectsIntersect(a.targetBox, box)) return true;
+        if (a.label && this._rectsIntersect(R.measureLabelBox(ctx, a.label, themeFont), box)) return true;
+        if (a.arrow && this._arrowIntersectsBox(a.arrow, box)) return true;
+        return false;
+      }
+      const b = this._annotationBounds(ctx, a);
+      return b ? this._rectsIntersect(b, box) : false;
+    }
+
+    _selectInMarquee(startPt, curPt, baseIds, expandGroup) {
+      if (!this.doc) return;
+      const box = {
+        x: Math.min(startPt.x, curPt.x),
+        y: Math.min(startPt.y, curPt.y),
+        w: Math.abs(curPt.x - startPt.x),
+        h: Math.abs(curPt.y - startPt.y),
+      };
+      const ctx = this.overlayCanvas.getContext('2d');
+      const anns = this.doc.annotations || [];
+      const nextIds = new Set(baseIds || []);
+      let lastHitId = null;
+      for (const a of anns) {
+        if (!this._annotationIntersectsBox(ctx, a, box)) continue;
+        nextIds.add(a.id);
+        lastHitId = a.id;
+        if (expandGroup && a.groupId) {
+          for (const member of anns) {
+            if (member.groupId === a.groupId) nextIds.add(member.id);
+          }
+        }
+      }
+      this.selectedIds = nextIds;
+      this.selectedId = lastHitId || (nextIds.size ? Array.from(nextIds)[nextIds.size - 1] : null);
     }
 
     _drawSelectionUI(ctx, a, showHandles = true) {
@@ -626,7 +723,11 @@
             this.select(hit.ann.id, { additive: false, expandGroup: true });
           }
         } else {
-          this.select(null);
+          const ctx = this.overlayCanvas.getContext('2d');
+          const mb = this._multiSelectionBounds(ctx);
+          if (!(mb && pt.x >= mb.x && pt.x <= mb.x + mb.w && pt.y >= mb.y && pt.y <= mb.y + mb.h)) {
+            this.select(null);
+          }
         }
         this.onContextMenu({
           clientX: e.clientX,
@@ -645,7 +746,34 @@
         if (this.tool === 'select') {
           const hit = this._hitTest(pt);
           if (!hit) {
+            // Allow grabbing anywhere inside an active multi-selection bounding box to move all together
+            if (!e.shiftKey && this.selectedIds.size > 1) {
+              const ctx = this.overlayCanvas.getContext('2d');
+              const mb = this._multiSelectionBounds(ctx);
+              if (mb && pt.x >= mb.x && pt.x <= mb.x + mb.w && pt.y >= mb.y && pt.y <= mb.y + mb.h) {
+                const list = this.getSelectedList();
+                this.dragState = {
+                  mode: 'edit-multi',
+                  anns: list,
+                  origs: list.map(a => JSON.parse(JSON.stringify(a))),
+                  startPt: pt,
+                  moved: false,
+                  hitNull: true,
+                };
+                return;
+              }
+            }
+            const baseIds = e.shiftKey ? new Set(this.selectedIds) : new Set();
             if (!e.shiftKey) this.select(null);
+            this.dragState = {
+              mode: 'marquee',
+              startPt: pt,
+              curPt: pt,
+              baseIds,
+              expandGroup: !e.altKey,
+              fromTool: 'select',
+              moved: false,
+            };
             return;
           }
           if (e.shiftKey) {
@@ -675,6 +803,21 @@
               moved: false,
             };
           }
+          return;
+        }
+
+        if (this.tool === 'marquee') {
+          const baseIds = e.shiftKey ? new Set(this.selectedIds) : new Set();
+          if (!e.shiftKey) this.select(null);
+          this.dragState = {
+            mode: 'marquee',
+            startPt: pt,
+            curPt: pt,
+            baseIds,
+            expandGroup: !e.altKey,
+            fromTool: 'marquee',
+            moved: false,
+          };
           return;
         }
 
@@ -750,17 +893,39 @@
           return;
         }
 
+        const previewSeed = Math.floor(1000 + Math.random() * 89000);
         this.dragState = {
           mode: 'create',
           tool: this.tool,
           startPt: pt,
+          previewSeed,
           preview: null,
           moved: false,
         };
+        if (this.tool === 'callout') {
+          this.dragState.preview = this._buildCreatePreview('callout', pt, pt, previewSeed);
+          this.renderOverlay();
+        }
       });
 
       window.addEventListener('mousemove', (e) => {
-        if (!this.dragState || !this.doc) return;
+        if (!this.dragState) {
+          if (this.doc && this.tool === 'select' && e.target === this.overlayCanvas) {
+            const hpt = this._toDocPoint(e);
+            let cur = 'default';
+            if (this._hitTest(hpt)) {
+              cur = 'move';
+            } else if (this.selectedIds.size > 1) {
+              const mb = this._multiSelectionBounds(this.overlayCanvas.getContext('2d'));
+              if (mb && hpt.x >= mb.x && hpt.x <= mb.x + mb.w && hpt.y >= mb.y && hpt.y <= mb.y + mb.h) {
+                cur = 'move';
+              }
+            }
+            this.overlayCanvas.style.cursor = cur;
+          }
+          return;
+        }
+        if (!this.doc) return;
         const pt = this._toDocPoint(e);
         const dx = pt.x - this.dragState.startPt.x;
         const dy = pt.y - this.dragState.startPt.y;
@@ -777,6 +942,12 @@
             this._restoreAndShift(a, o, dx, dy);
           }
           this.render();
+        } else if (this.dragState.mode === 'marquee') {
+          this.dragState.curPt = pt;
+          if (this.dragState.moved) {
+            this._selectInMarquee(this.dragState.startPt, pt, this.dragState.baseIds, this.dragState.expandGroup);
+          }
+          this.renderOverlay();
         } else if (this.dragState.mode === 'create-pen') {
           const fpt = this._toDocPointFloat(e);
           const lp = this.dragState.lastPt;
@@ -786,7 +957,12 @@
             this.renderOverlay();
           }
         } else if (this.dragState.mode === 'create') {
-          this.dragState.preview = this._buildCreatePreview(this.dragState.tool, this.dragState.startPt, pt);
+          this.dragState.preview = this._buildCreatePreview(
+            this.dragState.tool,
+            this.dragState.startPt,
+            pt,
+            this.dragState.previewSeed
+          );
           this.renderOverlay();
         }
       });
@@ -800,6 +976,17 @@
           if (ds.moved) {
             this.commitHistory();
             this.render();
+          } else if (ds.hitNull) {
+            this.select(null);
+          }
+        } else if (ds.mode === 'marquee') {
+          if (ds.moved) {
+            this._selectInMarquee(ds.startPt, ds.curPt, ds.baseIds, ds.expandGroup);
+          }
+          this.renderOverlay();
+          this.onSelect(this.getSelected());
+          if (ds.fromTool === 'marquee' && ds.moved) {
+            this.setTool('select');
           }
         } else if (ds.mode === 'create-pen') {
           if (ds.preview && Array.isArray(ds.preview.points) && ds.preview.points.length > 0) {
@@ -812,7 +999,7 @@
             this.renderOverlay();
           }
         } else if (ds.mode === 'create') {
-          if (ds.preview && ds.moved) {
+          if (ds.preview && ds.moved && (ds.preview.type !== 'callout' || ds.preview.arrow)) {
             this.doc.annotations.push(ds.preview);
             this.select(ds.preview.id);
             this.commitHistory();
@@ -873,9 +1060,15 @@
               a.arrow.to = { x: Math.round(anchors.to.x), y: Math.round(anchors.to.y) };
               a.arrow.control = this._defaultControl(a.arrow.from, a.arrow.to);
             } else {
-              a.arrow.from = { x: orig.arrow.from.x + dx, y: orig.arrow.from.y + dy };
-              if (orig.arrow.control) {
-                a.arrow.control = { x: Math.round(orig.arrow.control.x + dx * 0.5), y: Math.round(orig.arrow.control.y + dy * 0.5) };
+              const edgeFrom = this._labelEdgeAnchor(newBox, a.arrow.to);
+              if (edgeFrom) {
+                a.arrow.from = edgeFrom;
+                a.arrow.control = this._defaultControl(a.arrow.from, a.arrow.to);
+              } else {
+                a.arrow.from = { x: orig.arrow.from.x + dx, y: orig.arrow.from.y + dy };
+                if (orig.arrow.control) {
+                  a.arrow.control = { x: Math.round(orig.arrow.control.x + dx * 0.5), y: Math.round(orig.arrow.control.y + dy * 0.5) };
+                }
               }
             }
           }
@@ -945,29 +1138,78 @@
       }
     }
 
-    _buildCreatePreview(tool, start, cur) {
+    syncCalloutArrow(ann) {
+      if (!ann || ann.type !== 'callout' || !ann.arrow || !ann.label || !this.doc) return;
+      const ctx = this.overlayCanvas.getContext('2d');
+      const themeFont = this.doc.theme && this.doc.theme.fontFamily;
+      const newBox = R.measureLabelBox(ctx, ann.label, themeFont);
+      if (ann.targetBox) {
+        const anchors = R.computeArrowAnchors(newBox, ann.targetBox);
+        ann.arrow.from = { x: Math.round(anchors.from.x), y: Math.round(anchors.from.y) };
+        ann.arrow.to = { x: Math.round(anchors.to.x), y: Math.round(anchors.to.y) };
+        ann.arrow.control = this._defaultControl(ann.arrow.from, ann.arrow.to);
+      } else {
+        const edgeFrom = this._labelEdgeAnchor(newBox, ann.arrow.to);
+        if (edgeFrom) {
+          ann.arrow.from = edgeFrom;
+          ann.arrow.control = this._defaultControl(ann.arrow.from, ann.arrow.to);
+        }
+      }
+    }
+
+    _labelEdgeAnchor(box, targetPt) {
+      const lcx = box.x + box.w / 2;
+      const lcy = box.y + box.h / 2;
+      const dx = targetPt.x - lcx;
+      const dy = targetPt.y - lcy;
+      const hx = box.w / 2 + 4;
+      const hy = box.h / 2 + 4;
+      const tx = Math.abs(dx) > 1e-6 ? hx / Math.abs(dx) : Infinity;
+      const ty = Math.abs(dy) > 1e-6 ? hy / Math.abs(dy) : Infinity;
+      const t = Math.min(tx, ty);
+      if (!isFinite(t) || t >= 1) return null;
+      return {
+        x: Math.round(lcx + dx * t),
+        y: Math.round(lcy + dy * t),
+      };
+    }
+
+    _buildCreatePreview(tool, start, cur, seed) {
       const ann = this._newBaseAnnotation(tool);
+      if (seed != null) ann.seed = seed;
       const rx = Math.min(start.x, cur.x);
       const ry = Math.min(start.y, cur.y);
       const rw = Math.max(10, Math.abs(cur.x - start.x));
       const rh = Math.max(10, Math.abs(cur.y - start.y));
 
       if (tool === 'callout') {
-        ann.arrow = {
-          style: 'curved',
-          from: { x: cur.x, y: cur.y },
-          to: { x: start.x, y: start.y },
-          control: this._defaultControl(cur, start),
-          head: 'sketch-filled',
-        };
-        ann.label = {
+        const ctx = this.overlayCanvas.getContext('2d');
+        const themeFont = this.doc && this.doc.theme && this.doc.theme.fontFamily;
+        const label = {
           text: window.I18N ? window.I18N.tr('点这里') : '点这里',
-          x: cur.x - 50, y: cur.y - 20,
+          x: start.x,
+          y: start.y,
           fontSize: 24,
           fontFamily: 'marker',
           style: 'sticky-paper',
           align: 'center',
         };
+        const box = R.measureLabelBox(ctx, label, themeFont);
+        label.x = Math.round(start.x - box.w / 2);
+        label.y = Math.round(start.y - box.h / 2);
+        ann.label = label;
+
+        const from = this._labelEdgeAnchor({ ...box, x: label.x, y: label.y }, cur);
+        if (from) {
+          const to = { x: cur.x, y: cur.y };
+          ann.arrow = {
+            style: 'curved',
+            from,
+            to,
+            control: this._defaultControl(from, to),
+            head: 'sketch-filled',
+          };
+        }
         return ann;
       }
 
@@ -995,7 +1237,7 @@
       const dy = to.y - from.y;
       const dist = Math.hypot(dx, dy);
       if (dist < 10) return { x: mx, y: my };
-      const bend = Math.min(36, Math.max(12, dist * 0.18));
+      const bend = Math.min(36, dist * 0.18);
       return {
         x: Math.round(mx - (dy / dist) * bend),
         y: Math.round(my + (dx / dist) * bend),
@@ -1095,6 +1337,7 @@
         const val = ed.value.trim();
         if (val !== '') {
           ann.label.text = val;
+          this.syncCalloutArrow(ann);
           this.commitHistory();
           this.render();
           this.onSelect(ann);

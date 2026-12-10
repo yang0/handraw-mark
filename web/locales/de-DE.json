@@ -184,7 +184,15 @@
     "空白页": "Leere Seite",
     "抓手": "Hand",
     "抓手拖拽画布（松开自动回到选择；也可按住 空格 + 鼠标左键 直接抓画布）": "Hand-Werkzeug: Ziehen zum Verschieben, Loslassen kehrt zur Auswahl zurück (oder Leertaste + Ziehen)",
-    "抓手模式：按住鼠标拖动画布，松开自动切回选择（也可按住 空格 + 鼠标左键 抓取）": "Hand-Modus: Ziehen zum Verschieben, beim Loslassen zurück zur Auswahl (oder Leertaste + Ziehen)"
+    "抓手模式：按住鼠标拖动画布，松开自动切回选择（也可按住 空格 + 鼠标左键 抓取）": "Hand-Modus: Ziehen zum Verschieben, beim Loslassen zurück zur Auswahl (oder Leertaste + Ziehen)",
+    "打开导出目录与文件夹": "Exportordner & Projektordner öffnen",
+    "打开导出目录与另存选项": "Exportordner & Optionen zum Speichern unter",
+    "打开导出目录": "Exportordner öffnen",
+    "打开项目文件夹": "Projektordner öffnen",
+    "另存为 PNG…": "Als PNG speichern unter…",
+    "框选": "Rahmen",
+    "框选多个元素一起移动 (M)": "Mehrere Elemente per Rahmen auswählen & verschieben (M)",
+    "选择、框选与拖拽移动 (V)": "Auswählen, Rahmenauswahl & Verschieben (V)"
   },
   "patterns": [
     {

@@ -838,14 +838,43 @@ func (s *Server) handleRevealProject(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusNotFound, map[string]any{"error": "no active project"})
 		return
 	}
+	var req struct {
+		Sub  string `json:"sub"`
+		Path string `json:"path"`
+	}
+	if r.Body != nil {
+		_ = json.NewDecoder(io.LimitReader(r.Body, 4096)).Decode(&req)
+	}
+
+	dir := p.Dir
+	switch strings.TrimSpace(strings.ToLower(req.Sub)) {
+	case "exports":
+		dir = filepath.Join(p.Dir, "exports")
+		_ = os.MkdirAll(dir, 0o755)
+	case "assets":
+		dir = filepath.Join(p.Dir, "assets")
+		_ = os.MkdirAll(dir, 0o755)
+	}
+
+	target := dir
+	if req.Path != "" && filepath.IsAbs(req.Path) {
+		cleanReq := filepath.Clean(req.Path)
+		cleanDir := filepath.Clean(dir)
+		if strings.EqualFold(filepath.Dir(cleanReq), cleanDir) {
+			if st, err := os.Stat(cleanReq); err == nil && !st.IsDir() {
+				target = cleanReq
+			}
+		}
+	}
+
 	s.mu.RLock()
 	host := s.host
 	s.mu.RUnlock()
-	if err := host.OpenFolder(p.Dir); err != nil {
-		writeJSON(w, http.StatusInternalServerError, map[string]any{"error": err.Error()})
+	if err := host.OpenFolder(target); err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]any{"error": err.Error(), "dir": dir})
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "dir": p.Dir})
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "dir": dir, "target": target})
 }
 
 func (s *Server) handleRenameProject(w http.ResponseWriter, r *http.Request) {
@@ -1225,7 +1254,7 @@ func (s *Server) handleExportAll(w http.ResponseWriter, r *http.Request) {
 		}
 		exportsDir := filepath.Join(p.Dir, "exports")
 		_ = os.MkdirAll(exportsDir, 0o755)
-		outPath := filepath.Join(exportsDir, fmt.Sprintf("%02d-%s.png", i+1, sanitizeExportTitle(it.Title)))
+		outPath := project.UniqueExportPNGPath(exportsDir, fmt.Sprintf("%02d-%s", i+1, sanitizeExportTitle(it.Title)))
 		if err := os.WriteFile(outPath, outBytes, 0o644); err != nil {
 			writeJSON(w, http.StatusInternalServerError, map[string]any{"error": err.Error()})
 			return

@@ -184,7 +184,15 @@
     "空白页": "Pagina vuota",
     "抓手": "Mano",
     "抓手拖拽画布（松开自动回到选择；也可按住 空格 + 鼠标左键 直接抓画布）": "Strumento Mano: trascina per spostare, rilascia per tornare a Selezione (o Spazio + trascina)",
-    "抓手模式：按住鼠标拖动画布，松开自动切回选择（也可按住 空格 + 鼠标左键 抓取）": "Modalità Mano: trascina l'area, rilascia per tornare a Selezione (o Spazio + trascina)"
+    "抓手模式：按住鼠标拖动画布，松开自动切回选择（也可按住 空格 + 鼠标左键 抓取）": "Modalità Mano: trascina l'area, rilascia per tornare a Selezione (o Spazio + trascina)",
+    "打开导出目录与文件夹": "Apri cartella esportazioni e progetto",
+    "打开导出目录与另存选项": "Apri cartella esportazioni e Salva con nome",
+    "打开导出目录": "Apri cartella esportazioni",
+    "打开项目文件夹": "Apri cartella progetto",
+    "另存为 PNG…": "Salva come PNG…",
+    "框选": "Riquadro",
+    "框选多个元素一起移动 (M)": "Seleziona più elementi con riquadro per spostarli (M)",
+    "选择、框选与拖拽移动 (V)": "Seleziona, riquadro e trascina (V)"
   },
   "patterns": [
     {
