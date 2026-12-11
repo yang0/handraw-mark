@@ -2,9 +2,9 @@
 
 # Handraw Mark
 
-A **screenshot management and annotation tool built for AI Agents**.
+A **screenshot, GIF & annotation tool built for AI Agents**.
 
-Collect screenshots manually via the desktop Floating Bar or let an AI agent capture them for you, have the AI auto-annotate the shots, then manage and browse everything in **PPT single-slide view** or on an **infinite canvas**—while keeping full control to fine-tune any detail.
+Collect screenshots and animated GIFs manually via the desktop Floating Bar or let an AI agent capture them for you, have the AI auto-annotate the shots, then manage and browse everything in **PPT single-slide view** or on an **infinite canvas**—while keeping full control to fine-tune any detail.
 
 ![Handraw Mark AI-ready screenshot annotation and slide manager](docs/screenshots/en-US/01-hero-focus.webp)
 
@@ -12,34 +12,45 @@ Collect screenshots manually via the desktop Floating Bar or let an AI agent cap
 
 ## Core Workflow
 
-### 1. Capture & Collect: Floating Bar (4 Ways) or AI Auto-Capture
+### 1. Capture & Collect: Floating Bar (5 Ways) or AI Auto-Capture
 
 <img src="docs/screenshots/en-US/05-orb-bar.webp" alt="Desktop Floating Bar" width="320">
 
-- **Desktop Floating Bar (4 ways to collect images manually)**:
+- **Desktop Floating Bar (5 ways to collect media manually)**:
   - Window-snap & region snip (`Alt+Shift+A`)
-  - One-click paste from system clipboard images or copied files (`Alt+Shift+W`)
   - Cross-app scrolling capture for browsers, chat apps, and desktop windows (`Alt+Shift+F`)
+  - One-click **GIF screen recording** with cursor capture and automatic project collection (Windows)
+  - Paste clipboard images or copied files via hotkey (`Alt+Shift+W`) or right-click menu
   - Drag and drop any web image, local file, or chat image directly onto the bar
 - **AI auto-capture**: Connect via `handraw-mark mcp` and let Claude Code, Cursor, or Codex open your app or webpage and capture single screens or multi-step flows automatically.
+
+#### Animated GIF Recording, Live Annotation & Export (Windows)
+
+Click the **GIF** button on the Floating Bar (or right-click the bar / system tray), drag any screen region, and record at 10 FPS for up to 30 seconds with the mouse cursor included and a subtle border that never appears in the recording. Once stopped, the GIF is saved to `exports/` and automatically collected into your active project—playing live on the Infinite Board, Focus Editor, and PPT mode. Pause any moment to draw arrows, step badges, highlights, redactions, or pasted stickers, then export a **composited animated GIF** with every annotation baked into all frames.
+
+**Real-world use cases:**
+
+- **Bug reports & PR reviews**: Record a 6-second UI glitch with cursor movement, draw a red hand-drawn arrow and callout on the broken control, export the annotated GIF, and drop it straight into GitHub Issues, Linear, or Slack.
+- **Product tutorials & SOP docs**: Capture a drag-and-drop or multi-click workflow, overlay step numbers (`1` `2` `3`) and highlight boxes on the looping GIF, and embed it directly into Markdown, Notion, or help docs without needing a video player.
+- **UI animation & AI run comparison**: Place recorded GIFs beside static screenshots on the Infinite Board or inside a canvas table to compare before/after micro-interactions and AI agent runs side by side, or present them in fullscreen PPT mode.
 
 ### 2. Annotate: Let AI Mark Up Your Screenshots (Editable Anytime)
 
 Once screenshots enter a project, the AI detects UI control bounds, avoids covering text, and adds hand-drawn curved arrows, step badges, highlights, and sensitive-data redactions—syncing live to your window.
 
-Every mark remains an editable vector inside reversible PNGs: drag any arrow to adjust, edit labels, or drop an exported PNG back in later without retaking screenshots.
+Every mark remains an editable vector inside reversible PNGs (and overlays cleanly onto animated GIFs): drag any arrow to adjust, edit labels, or drop an exported PNG back in later without retaking screenshots.
 
 ### 3. Manage & Browse Screenshots in Two Ways
 
 #### 1) Single-Image PPT Slideshow Mode
 
-Browse screenshots one slide at a time from the left filmstrip, reorder pages by dragging, or cycle through multi-screen decks in PPT slideshow mode.
+Browse screenshots and animated GIFs one slide at a time from the left filmstrip, reorder pages by dragging, or cycle through multi-screen decks in PPT slideshow mode.
 
 ![PPT slideshow mode for browsing screenshots](docs/screenshots/en-US/04-ppt-present.webp)
 
 #### 2) Infinite Canvas Management & Review
 
-Lay out all screenshots side by side on an infinite board—group steps into sections, attach sticky notes, and organize screenshots, notes, links, and status tags in canvas tables.
+Lay out all screenshots and looping GIFs side by side on an infinite board—group steps into sections, attach sticky notes, and organize media, notes, links, and status tags in canvas tables.
 
 ![Infinite canvas organizing multi-step screenshots](docs/screenshots/en-US/02-ai-board.webp)
 
@@ -83,8 +94,7 @@ Example prompt:
 
 ## Quick Start
 
-- **Windows (portable)**: Download `handraw-mark.exe` from [Releases](https://github.com/yang0/handraw-mark/releases) and double-click to launch—runs offline, remembers window layout/mode, and auto-checks GitHub for updates with a subtle breathing icon.
-- **macOS (Apple Silicon & Intel)**: Download `handraw-mark-darwin-arm64.zip` (M1–M4) or `handraw-mark-darwin-amd64.zip` (Intel) from [Releases](https://github.com/yang0/handraw-mark/releases), unzip, and drag `手绘图注.app` to `Applications`. For the first unsigned launch, right-click → **Open** (or allow via **System Settings → Privacy & Security**).
+- **Run standalone**: Download `handraw-mark.exe` (Windows) or `handraw-mark-darwin-arm64.zip` / `amd64.zip` (macOS Apple Silicon M1–M6 & Intel) from [Releases](https://github.com/yang0/handraw-mark/releases)—runs offline, remembers window layout/mode, and auto-checks GitHub for updates with a subtle breathing icon.
 - **Build from source** (Go 1.26+):
 
 ```bash
@@ -104,11 +114,3 @@ go build -o handraw-mark.exe ./cmd/handraw-mark
 
 - **Plain local folders**: Each project lives in its own directory (`project.hmark.json` + `assets/` + `exports/`), ready for Git with zero cloud lock-in.
 - **12 languages**: Defaults to English (US) with instant zero-reload switching across English, Chinese (Simplified & Traditional), Japanese, Korean, German, French, Spanish, Portuguese, Russian, Italian, and Arabic (RTL UI with LTR-locked canvas coordinates).
-
----
-
-## Code Signing Policy & License
-
-- Free code signing provided by [SignPath.io](https://signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
-- Binary verification, signing governance, and privacy disclosures: see [SECURITY.md](SECURITY.md).
-- Licensed under the [MIT License](LICENSE).

@@ -40,6 +40,11 @@
           await document.fonts.ready;
         }
 
+        // Preload and decode all embedded sticker/emoji images before synchronous canvas draw.
+        if (window.HandrawRenderer && typeof window.HandrawRenderer.preloadDocumentAssets === 'function') {
+          await window.HandrawRenderer.preloadDocumentAssets(doc);
+        }
+
         const canvas = document.getElementById('stage');
         const dpr = (doc.canvas && doc.canvas.devicePixelRatio) || 2;
         window.HandrawRenderer.renderDocument(canvas, img, doc, dpr);

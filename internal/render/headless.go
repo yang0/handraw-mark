@@ -16,6 +16,7 @@ import (
 
 	"github.com/yang0/handraw-mark/internal/capture"
 	"github.com/yang0/handraw-mark/internal/schema"
+	"github.com/yang0/handraw-mark/internal/stickers"
 )
 
 // BatchRenderItem pairs one editable Document with its raw base screenshot PNG.
@@ -84,6 +85,22 @@ func RenderBatchHeadlessPNG(parentCtx context.Context, webFS fs.FS, items []Batc
 		w.Header().Set("Content-Type", "image/png")
 		w.Header().Set("Cache-Control", "no-store")
 		_, _ = w.Write(prep[idx].rawPNG)
+	})
+	mux.HandleFunc("/api/stickers/file/", func(w http.ResponseWriter, r *http.Request) {
+		trimmed := strings.TrimPrefix(r.URL.Path, "/api/stickers/file/")
+		parts := strings.Split(trimmed, "/")
+		if len(parts) != 2 {
+			http.NotFound(w, r)
+			return
+		}
+		b, err := stickers.ReadCustomFile(parts[0], parts[1])
+		if err != nil {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", "image/png")
+		w.Header().Set("Cache-Control", "no-store")
+		_, _ = w.Write(b)
 	})
 	mux.Handle("/", http.FileServer(http.FS(webFS)))
 

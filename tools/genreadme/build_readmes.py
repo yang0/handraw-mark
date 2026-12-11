@@ -38,6 +38,15 @@ def render_readme(code: str, data: dict) -> str:
     nav = render_nav(code)
 
     orb_bullets = "\n".join(f"  - {b}" for b in data["s1_orb_bullets"])
+    gif_section = ""
+    if "s1_gif_h" in data:
+        gif_cases = "\n".join(f"- {c}" for c in data["s1_gif_cases"])
+        gif_section = (
+            f"\n#### {data['s1_gif_h']}\n\n"
+            f"{data['s1_gif_p']}\n\n"
+            f"**{data['s1_gif_cases_title']}**\n\n"
+            f"{gif_cases}\n"
+        )
     tools_rows = "\n".join(
         f"| {cat} | {tools} | {desc} |" for cat, tools, desc in data["mcp_tools"]
     )
@@ -66,7 +75,7 @@ def render_readme(code: str, data: dict) -> str:
 - {data["s1_orb_title"]}
 {orb_bullets}
 - {data["s1_ai"]}
-
+{gif_section}
 ### {data["s2_h"]}
 
 {data["s2_p1"]}

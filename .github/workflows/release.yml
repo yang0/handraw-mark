@@ -124,6 +124,12 @@ jobs:
       - name: Build & package macOS .app bundle
         env:
           TAG_INPUT: ${{ inputs.tag }}
+          APPLE_SIGN_CERT_P12_BASE64: ${{ secrets.APPLE_SIGN_CERT_P12_BASE64 }}
+          APPLE_SIGN_CERT_PASSWORD: ${{ secrets.APPLE_SIGN_CERT_PASSWORD }}
+          APPLE_SIGN_IDENTITY: ${{ secrets.APPLE_SIGN_IDENTITY }}
+          APPLE_NOTARY_APPLE_ID: ${{ secrets.APPLE_NOTARY_APPLE_ID }}
+          APPLE_NOTARY_PASSWORD: ${{ secrets.APPLE_NOTARY_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
           ver=""
           cand="${TAG_INPUT:-${GITHUB_REF_NAME}}"

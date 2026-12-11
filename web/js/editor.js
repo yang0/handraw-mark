@@ -7,9 +7,10 @@
   const R = global.HandrawRenderer;
 
   class MarkEditor {
-    constructor({ baseCanvas, overlayCanvas, inlineEditor, onChange, onSelect, onContextMenu }) {
+    constructor({ baseCanvas, overlayCanvas, gifBgEl, inlineEditor, onChange, onSelect, onContextMenu }) {
       this.baseCanvas = baseCanvas;
       this.overlayCanvas = overlayCanvas;
+      this.gifBgEl = gifBgEl || null;
       this.inlineEditor = inlineEditor;
       this.onChange = onChange || (() => {});
       this.onSelect = onSelect || (() => {});
@@ -17,6 +18,9 @@
 
       this.doc = null;
       this.bgImage = null;
+      this.isGIF = false;
+      this.gifPaused = false;
+      this.gifSrc = '';
       this.tool = 'select';
       this.selectedId = null;
       this.selectedIds = new Set();
@@ -34,19 +38,29 @@
       }
     }
 
-    addSticker(dataUrl) {
+    addSticker(dataUrl, opts = {}) {
       if (!this.doc || !dataUrl) return null;
       const cw = (this.doc.canvas && this.doc.canvas.width) || 1280;
       const ch = (this.doc.canvas && this.doc.canvas.height) || 800;
-      const size = Math.max(96, Math.min(180, Math.round(Math.min(cw, ch) * 0.2)));
+      const maxDim = Math.max(96, Math.min(260, Math.round(Math.min(cw, ch) * 0.28)));
+      const natW = Number(opts.width) || 0;
+      const natH = Number(opts.height) || 0;
+      let w = Math.max(96, Math.min(180, Math.round(Math.min(cw, ch) * 0.2)));
+      let h = w;
+      if (natW > 0 && natH > 0) {
+        const longSide = Math.max(natW, natH);
+        const minTarget = 72;
+        const scale = longSide < minTarget ? (minTarget / longSide) : Math.min(1, maxDim / longSide);
+        w = Math.max(32, Math.round(natW * scale));
+        h = Math.max(32, Math.round(natH * scale));
+      }
+      const cx = typeof opts.x === 'number' ? opts.x : cw / 2;
+      const cy = typeof opts.y === 'number' ? opts.y : ch / 2;
+      const x = cw > w ? Math.max(8, Math.min(cw - w - 8, Math.round(cx - w / 2))) : Math.round(cx - w / 2);
+      const y = ch > h ? Math.max(8, Math.min(ch - h - 8, Math.round(cy - h / 2))) : Math.round(cy - h / 2);
       const ann = this._newBaseAnnotation('sticker');
       ann.imageData = dataUrl;
-      ann.rect = {
-        x: Math.round(cw / 2 - size / 2),
-        y: Math.round(ch / 2 - size / 2),
-        w: size,
-        h: size,
-      };
+      ann.rect = { x, y, w, h };
       this.doc.annotations.push(ann);
       this.select(ann.id);
       this.commitHistory();
@@ -74,6 +88,58 @@
       this.overlayCanvas.style.cursor = tool === 'select' ? 'default' : 'crosshair';
     }
 
+    setGIFMode(isGIF, assetUrl = '') {
+      this.isGIF = Boolean(isGIF);
+      this.gifPaused = false;
+      this.gifSrc = this.isGIF ? assetUrl : '';
+      if (this.gifBgEl) {
+        if (this.isGIF && this.gifSrc) {
+          this.gifBgEl.src = this.gifSrc;
+          this.gifBgEl.style.display = 'block';
+        } else {
+          this.gifBgEl.style.display = 'none';
+          this.gifBgEl.removeAttribute('src');
+        }
+      }
+      if (this.doc) this.render();
+    }
+
+    setGIFPaused(paused) {
+      if (!this.isGIF || !this.doc) return false;
+      this.gifPaused = Boolean(paused);
+      if (this.gifPaused && this.gifBgEl && this.gifBgEl.naturalWidth > 0) {
+        // Freeze the exact visible GIF frame into an offscreen canvas snapshot
+        try {
+          const snap = document.createElement('canvas');
+          snap.width = this.gifBgEl.naturalWidth;
+          snap.height = this.gifBgEl.naturalHeight;
+          snap.getContext('2d').drawImage(this.gifBgEl, 0, 0);
+          snap.naturalWidth = snap.width;
+          snap.naturalHeight = snap.height;
+          this.bgImage = snap;
+        } catch {}
+      }
+      if (this.gifBgEl) {
+        this.gifBgEl.style.display = this.gifPaused ? 'none' : 'block';
+      }
+      this.render();
+      return this.gifPaused;
+    }
+
+    _syncGIFBgRect() {
+      if (!this.gifBgEl || !this.doc) return;
+      if (this.isGIF && !this.gifPaused) {
+        this.gifBgEl.style.display = 'block';
+        this.gifBgEl.style.left = Math.round(this.layout.offsetX * this.zoom) + 'px';
+        this.gifBgEl.style.top = Math.round(this.layout.offsetY * this.zoom) + 'px';
+        this.gifBgEl.style.width = Math.round(this.doc.canvas.width * this.zoom) + 'px';
+        this.gifBgEl.style.height = Math.round(this.doc.canvas.height * this.zoom) + 'px';
+        this.gifBgEl.style.borderRadius = this.layout.frame === 'paper' ? Math.round(8 * this.zoom) + 'px' : '0px';
+      } else {
+        this.gifBgEl.style.display = 'none';
+      }
+    }
+
     setZoom(z) {
       this.zoom = Math.max(0.15, Math.min(5.0, z));
       const wrap = this.baseCanvas.parentElement;
@@ -83,6 +149,7 @@
       }
       this.baseCanvas.style.width = Math.round(this.layout.totalW * this.zoom) + 'px';
       this.baseCanvas.style.height = Math.round(this.layout.totalH * this.zoom) + 'px';
+      this._syncGIFBgRect();
     }
 
     getSelected() {
@@ -305,14 +372,32 @@
       if (!this.doc) return '';
       const off = document.createElement('canvas');
       const dpr = (this.doc.canvas && this.doc.canvas.devicePixelRatio) || 2;
-      R.renderDocument(off, this.bgImage, this.doc, dpr);
+      const srcImg = (this.isGIF && !this.gifPaused && this.gifBgEl && this.gifBgEl.naturalWidth > 0)
+        ? this.gifBgEl
+        : this.bgImage;
+      R.renderDocument(off, srcImg, this.doc, dpr);
       return off.toDataURL('image/png');
+    }
+
+    exportOverlayPNGDataURL() {
+      if (!this.doc) return null;
+      const off = document.createElement('canvas');
+      const srcImg = (this.isGIF && !this.gifPaused && this.gifBgEl && this.gifBgEl.naturalWidth > 0)
+        ? this.gifBgEl
+        : this.bgImage;
+      const layout = R.renderDocument(off, srcImg, this.doc, 1, { skipBg: true });
+      return {
+        dataUrl: off.toDataURL('image/png'),
+        offsetX: Math.round(layout.offsetX || 0),
+        offsetY: Math.round(layout.offsetY || 0),
+      };
     }
 
     render() {
       if (!this.doc) return;
       const dpr = (this.doc.canvas && this.doc.canvas.devicePixelRatio) || 2;
-      this.layout = R.renderDocument(this.baseCanvas, this.bgImage, this.doc, dpr);
+      const liveGIF = this.isGIF && !this.gifPaused && Boolean(this.gifBgEl);
+      this.layout = R.renderDocument(this.baseCanvas, this.bgImage, this.doc, dpr, { skipBg: liveGIF });
       this.setZoom(this.zoom);
       this.renderOverlay();
     }

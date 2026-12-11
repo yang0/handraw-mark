@@ -137,3 +137,15 @@ func TestCleanupOldBackupsInDir(t *testing.T) {
 		}
 	}
 }
+
+func TestMacAppBundleRoot(t *testing.T) {
+	p := filepath.Join("/Applications", "手绘图注.app", "Contents", "MacOS", "handraw-mark")
+	got := macAppBundleRoot(p)
+	want := filepath.Join("/Applications", "手绘图注.app")
+	if got != want {
+		t.Fatalf("macAppBundleRoot(%q) = %q, want %q", p, got, want)
+	}
+	if non := macAppBundleRoot(filepath.Join("/usr", "local", "bin", "handraw-mark")); non != "" {
+		t.Fatalf("expected empty root for non-bundle path, got %q", non)
+	}
+}

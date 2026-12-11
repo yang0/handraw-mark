@@ -192,7 +192,26 @@
     "另存为 PNG…": "Guardar como PNG…",
     "框选": "Marco",
     "框选多个元素一起移动 (M)": "Seleccionar por recuadro varios elementos para moverlos (M)",
-    "选择、框选与拖拽移动 (V)": "Seleccionar, recuadrar y mover (V)"
+    "选择、框选与拖拽移动 (V)": "Seleccionar, recuadrar y mover (V)",
+    "✓ 图片已收录": "✓ Imagen guardada",
+    "✓ 图片收录到项目 (Enter)": "✓ Añadir al proyecto (Enter)",
+    "✎ 收录并打开窗口": "✎ Añadir y abrir",
+    "滚动截图中…": "Captura con scroll…",
+    "复制合成图到剪贴板": "Copiar imagen combinada",
+    "粘贴": "Pegar",
+    "剪贴板暂无图片": "No hay imagen en el portapapeles",
+    "已粘贴为上层贴纸，可拖拽缩放与编号": "Pegado como sticker superior (arrastrable, escalable y numerable)",
+    "录制 GIF 动图（框选区域或点击窗口）": "Grabar GIF (arrastrar área o elegir ventana)",
+    "暂停": "Pausar",
+    "播放": "Reproducir",
+    "暂停或播放 GIF 以便精准对位标注": "Pausar o reproducir el GIF para alinear anotaciones",
+    "导出 GIF": "Exportar GIF",
+    "另存为 GIF…": "Guardar como GIF…",
+    "导出带标注动态 GIF": "Exportar GIF anotado",
+    "正在合成带标注动态 GIF…": "Componiendo GIF anotado…",
+    "已导出带标注动态 GIF：": "GIF anotado exportado: ",
+    "✓ GIF 已收录": "✓ GIF guardado",
+    "已收录录制的 GIF 到当前项目": "GIF grabado añadido al proyecto actual"
   },
   "patterns": [
     {
@@ -238,6 +257,14 @@
     {
       "re": "^项目文件：(.+)$",
       "out": "Proyecto: $1"
+    },
+    {
+      "re": "^\\+(\\d+) 张 · (.+)$",
+      "out": "+$1 · $2"
+    },
+    {
+      "re": "^(\\d+) 帧$",
+      "out": "$1 capt."
     },
     {
       "re": "^发现新版本 (v?[\\w.\\-]+)，点击更新$",

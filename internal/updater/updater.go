@@ -212,7 +212,7 @@ func (u *Updater) Check(ctx context.Context) (Status, error) {
 		u.status.AssetName = asset.Name
 		u.status.AssetSize = asset.Size
 		u.status.DownloadURL = asset.BrowserDownloadURL
-		u.status.CanAutoApply = runtime.GOOS == "windows"
+		u.status.CanAutoApply = canAutoApplyPlatform()
 	} else {
 		u.status.AssetName = ""
 		u.status.AssetSize = 0
@@ -363,31 +363,50 @@ func (u *Updater) DownloadAndApply(ctx context.Context, onBeforeRestart func()) 
 		return fail(err)
 	}
 
-	newExePath := filepath.Join(exeDir, "handraw-mark.new.exe")
-	_ = os.Remove(newExePath)
-
-	if strings.HasSuffix(strings.ToLower(assetName), ".zip") {
-		if err := extractExeFromZip(tmpRaw, newExePath); err != nil {
-			_ = os.Remove(tmpRaw)
-			return fail(err)
+	var stagedPath string
+	if runtime.GOOS == "darwin" && strings.HasSuffix(strings.ToLower(assetName), ".zip") {
+		// On macOS, SHA256SUMS.txt hashes the .zip archive containing the signed .app bundle.
+		if checksumURL != "" {
+			if err := u.verifyDownloadedSHA256(ctx, tmpRaw, assetName, checksumURL); err != nil {
+				_ = os.Remove(tmpRaw)
+				return fail(err)
+			}
 		}
-		_ = os.Remove(tmpRaw)
+		stagedPath = tmpRaw
 	} else {
-		if err := os.Rename(tmpRaw, newExePath); err != nil {
-			_ = os.Remove(tmpRaw)
-			return fail(err)
-		}
-	}
-
-	if err := verifyBinaryFile(newExePath); err != nil {
+		newExePath := filepath.Join(exeDir, "handraw-mark.new.exe")
 		_ = os.Remove(newExePath)
-		return fail(err)
-	}
-	if checksumURL != "" {
-		if err := u.verifyDownloadedSHA256(ctx, newExePath, assetName, checksumURL); err != nil {
+
+		if strings.HasSuffix(strings.ToLower(assetName), ".zip") {
+			if checksumURL != "" {
+				if err := u.verifyDownloadedSHA256(ctx, tmpRaw, assetName, checksumURL); err != nil {
+					_ = os.Remove(tmpRaw)
+					return fail(err)
+				}
+			}
+			if err := extractExeFromZip(tmpRaw, newExePath); err != nil {
+				_ = os.Remove(tmpRaw)
+				return fail(err)
+			}
+			_ = os.Remove(tmpRaw)
+		} else {
+			if err := os.Rename(tmpRaw, newExePath); err != nil {
+				_ = os.Remove(tmpRaw)
+				return fail(err)
+			}
+			if checksumURL != "" {
+				if err := u.verifyDownloadedSHA256(ctx, newExePath, assetName, checksumURL); err != nil {
+					_ = os.Remove(newExePath)
+					return fail(err)
+				}
+			}
+		}
+
+		if err := verifyBinaryFile(newExePath); err != nil {
 			_ = os.Remove(newExePath)
 			return fail(err)
 		}
+		stagedPath = newExePath
 	}
 
 	u.mu.Lock()
@@ -397,7 +416,7 @@ func (u *Updater) DownloadAndApply(ctx context.Context, onBeforeRestart func()) 
 	u.emitLocked()
 	u.mu.Unlock()
 
-	if err := scheduleSelfReplace(exePath, newExePath, os.Getpid()); err != nil {
+	if err := scheduleSelfReplace(exePath, stagedPath, os.Getpid()); err != nil {
 		return fail(err)
 	}
 
@@ -451,6 +470,115 @@ func extractExeFromZip(zipPath, outExePath string) error {
 		return err
 	}
 	return out.Close()
+}
+
+// macAppBundleRoot returns the enclosing *.app directory when exePath lives at
+// .../SomeApp.app/Contents/MacOS/<binary>, or "" otherwise.
+func macAppBundleRoot(exePath string) string {
+	clean := filepath.Clean(exePath)
+	macOSDir := filepath.Dir(clean)
+	if filepath.Base(macOSDir) != "MacOS" {
+		return ""
+	}
+	contentsDir := filepath.Dir(macOSDir)
+	if filepath.Base(contentsDir) != "Contents" {
+		return ""
+	}
+	appDir := filepath.Dir(contentsDir)
+	if !strings.HasSuffix(appDir, ".app") {
+		return ""
+	}
+	return appDir
+}
+
+func unzipMacAppBundle(zipPath, dst string) error {
+	zr, err := zip.OpenReader(zipPath)
+	if err != nil {
+		return err
+	}
+	defer zr.Close()
+
+	if err := os.MkdirAll(dst, 0o755); err != nil {
+		return err
+	}
+	cleanDst := filepath.Clean(dst)
+	const (
+		maxFiles      = 2000
+		maxTotalBytes = 512 << 20
+		maxFileBytes  = 256 << 20
+	)
+	if len(zr.File) > maxFiles {
+		return errors.New("macOS update archive contains too many entries")
+	}
+	var totalWritten int64
+	for _, f := range zr.File {
+		name := filepath.Clean(strings.TrimPrefix(f.Name, "/"))
+		if name == "." || name == "" || strings.HasPrefix(name, "..") || filepath.IsAbs(name) {
+			return fmt.Errorf("invalid archive path: %q", f.Name)
+		}
+		target := filepath.Join(cleanDst, name)
+		rel, err := filepath.Rel(cleanDst, target)
+		if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(os.PathSeparator)) {
+			return fmt.Errorf("archive path escapes target dir: %q", f.Name)
+		}
+		if f.FileInfo().IsDir() {
+			if err := os.MkdirAll(target, 0o755); err != nil {
+				return err
+			}
+			continue
+		}
+		if f.Mode()&os.ModeSymlink != 0 {
+			rc, err := f.Open()
+			if err != nil {
+				return err
+			}
+			linkBytes, err := io.ReadAll(io.LimitReader(rc, 4096))
+			_ = rc.Close()
+			if err != nil {
+				return err
+			}
+			if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+				return err
+			}
+			if err := os.Symlink(string(linkBytes), target); err != nil {
+				return err
+			}
+			continue
+		}
+		if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+			return err
+		}
+		rc, err := f.Open()
+		if err != nil {
+			return err
+		}
+		mode := f.Mode().Perm()
+		if mode == 0 {
+			mode = 0o644
+		}
+		out, err := os.OpenFile(target, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, mode)
+		if err != nil {
+			_ = rc.Close()
+			return err
+		}
+		n, copyErr := io.Copy(out, io.LimitReader(rc, maxFileBytes+1))
+		closeErr := out.Close()
+		_ = rc.Close()
+		if copyErr != nil {
+			return copyErr
+		}
+		if closeErr != nil {
+			return closeErr
+		}
+		if n > maxFileBytes {
+			return fmt.Errorf("archive entry exceeds size limit: %s", f.Name)
+		}
+		totalWritten += n
+		if totalWritten > maxTotalBytes {
+			return errors.New("macOS update archive exceeds total size limit")
+		}
+	}
+	return nil
 }
 
 func verifyBinaryFile(path string) error {

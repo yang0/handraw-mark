@@ -53,6 +53,7 @@
     }
 
     .toolbar.open { display: flex; }
+    .toolbar [hidden] { display: none; }
 
     .tbtn {
       appearance: none;
@@ -85,6 +86,7 @@
     <button class="tbtn" id="act-scroll">📜 滚动截长图</button>
     <button class="tbtn" id="act-add">✓ 加入当前项目 (Enter)</button>
     <button class="tbtn" id="act-copy">📋 仅复制</button>
+    <button class="tbtn tbtn-primary" id="act-gif" hidden></button>
     <button class="tbtn" id="act-cancel">✕ 取消</button>
   </div>
 
@@ -96,6 +98,7 @@
     const hint = document.getElementById('hint');
     const params = new URLSearchParams(location.search);
     const startMode = params.get('mode') || 'region';
+    const selectionId = params.get('selectionId') || '';
 
     let meta = null;
     let img = null;
@@ -104,6 +107,7 @@
     let dragging = false;
     let dragStart = null;
     let scaleX = 1, scaleY = 1;
+    let gifSubmitting = false;
 
     async function init() {
       if (window.I18N) {
@@ -122,7 +126,19 @@
       canvas.height = meta.height;
       scaleX = meta.width / window.innerWidth;
       scaleY = meta.height / window.innerHeight;
-      if (startMode === 'window') {
+      if (startMode === 'gif') {
+        if (!meta.gifLabels || !selectionId) throw new Error('GIF selection expired');
+        hint.dataset.noI18n = '';
+        toolbar.dataset.noI18n = '';
+        hint.textContent = meta.gifLabels.select;
+        for (const action of ['edit', 'scroll', 'add', 'copy']) {
+          document.getElementById('act-' + action).hidden = true;
+        }
+        const start = document.getElementById('act-gif');
+        start.textContent = meta.gifLabels.start;
+        start.hidden = false;
+        document.getElementById('act-cancel').textContent = meta.gifLabels.cancel;
+      } else if (startMode === 'window') {
         hint.textContent = '按窗口截屏：移动鼠标高亮窗口，单击截取 · 也可拖拽框选 · Esc 取消';
       } else if (startMode === 'scroll') {
         hint.textContent = '窗口滚动长截屏（支持微信/浏览器/任意应用）：单击高亮窗口或拖拽框选可滚动区域 · 滚动中按 Esc 随时结束';
@@ -131,14 +147,28 @@
         btnScroll.classList.add('tbtn-primary');
         btnScroll.textContent = '📜 开始滚动截长图 (Enter)';
         btnEdit.classList.remove('tbtn-primary');
+      } else if (meta && meta.silentAdd) {
+        const btnAdd = document.getElementById('act-add');
+        const btnEdit = document.getElementById('act-edit');
+        btnAdd.classList.add('tbtn-primary');
+        btnAdd.textContent = '✓ 图片收录到项目 (Enter)';
+        btnEdit.classList.remove('tbtn-primary');
+        btnEdit.textContent = '✎ 收录并打开窗口';
+      }
+      if (startMode !== 'gif' && meta && meta.gifLabels && selectionId) {
+        const btnGif = document.getElementById('act-gif');
+        btnGif.classList.remove('tbtn-primary');
+        btnGif.dataset.noI18n = '';
+        btnGif.textContent = '🎬 ' + meta.gifLabels.record;
+        btnGif.hidden = false;
       }
       draw();
     }
 
     function toImgPt(e) {
       return {
-        x: Math.round(e.clientX * scaleX),
-        y: Math.round(e.clientY * scaleY),
+        x: Math.max(0, Math.min(meta.width, Math.round(e.clientX * meta.width / window.innerWidth))),
+        y: Math.max(0, Math.min(meta.height, Math.round(e.clientY * meta.height / window.innerHeight))),
       };
     }
 
@@ -277,8 +307,8 @@
           selection = {
             x: Math.max(0, w.x),
             y: Math.max(0, w.y),
-            w: Math.min(meta.width - Math.max(0, w.x), w.width),
-            h: Math.min(meta.height - Math.max(0, w.y), w.height),
+            w: Math.min(meta.width, w.x + w.width) - Math.max(0, w.x),
+            h: Math.min(meta.height, w.y + w.height) - Math.max(0, w.y),
             title: w.title,
             windowHandle: w.handle,
           };
@@ -291,14 +321,16 @@
     });
 
     canvas.addEventListener('dblclick', () => {
-      if (selection) commit(startMode === 'scroll' ? 'scroll' : 'edit');
+      if (selection) commit(startMode === 'gif' ? 'gif' : startMode === 'scroll' ? 'scroll' : (meta && meta.silentAdd ? 'add' : 'edit'));
     });
     canvas.addEventListener('contextmenu', (e) => { e.preventDefault(); cancel(); });
 
     async function commit(action) {
       if (!selection) return;
+      if (action === 'gif' && gifSubmitting) return;
+      if (action === 'gif') gifSubmitting = true;
       toolbar.classList.remove('open');
-      await fetch('/api/snip/commit', {
+      const request = fetch('/api/snip/commit', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -309,23 +341,41 @@
           title: selection.title || '',
           windowHandle: selection.windowHandle || 0,
           action,
+          selectionId,
         }),
       });
+      if (action !== 'gif') {
+        await request;
+        return;
+      }
+      try {
+        const result = await request;
+        if (result.ok) return;
+        const data = await result.json();
+        throw new Error(data.error);
+      } catch (err) {
+        gifSubmitting = false;
+        hint.textContent = meta.gifLabels.failed;
+        console.error(err);
+        positionToolbar();
+      }
     }
 
     async function cancel() {
-      await fetch('/api/snip/cancel', { method: 'POST' });
+      const query = (startMode === 'gif' && selectionId) ? '?' + new URLSearchParams({ selectionId }) : '';
+      await fetch('/api/snip/cancel' + query, { method: 'POST' });
     }
 
     document.getElementById('act-edit').onclick = () => commit('edit');
     document.getElementById('act-scroll').onclick = () => commit('scroll');
     document.getElementById('act-add').onclick = () => commit('add');
     document.getElementById('act-copy').onclick = () => commit('copy');
+    document.getElementById('act-gif').onclick = () => commit('gif');
     document.getElementById('act-cancel').onclick = cancel;
 
     window.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') { e.preventDefault(); cancel(); }
-      if (e.key === 'Enter' && selection) { e.preventDefault(); commit(startMode === 'scroll' ? 'scroll' : 'add'); }
+      if (e.key === 'Enter' && selection) { e.preventDefault(); commit(startMode === 'gif' ? 'gif' : startMode === 'scroll' ? 'scroll' : 'add'); }
     });
 
     init().catch(() => cancel());

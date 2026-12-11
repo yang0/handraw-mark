@@ -12,11 +12,13 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/yang0/handraw-mark/internal/capture"
+	"github.com/yang0/handraw-mark/internal/i18n"
 	"github.com/yang0/handraw-mark/internal/project"
 	"github.com/yang0/handraw-mark/internal/render"
 	"github.com/yang0/handraw-mark/internal/schema"
@@ -84,13 +86,17 @@ func (nopHost) ApplyHotkeys(project.HotkeyConfig) []string { return nil }
 func (nopHost) Quit()                                      {}
 
 type SnipSession struct {
-	Mode    string               `json:"mode"` // region | window
-	Shot    *capture.DesktopShot `json:"-"`
-	X       int                  `json:"x"`
-	Y       int                  `json:"y"`
-	Width   int                  `json:"width"`
-	Height  int                  `json:"height"`
-	Windows []targets.WindowInfo `json:"windows"`
+	Mode        string               `json:"mode"` // region | window | scroll | gif
+	GIFLabels   *i18n.GIFStrings     `json:"gifLabels,omitempty"`
+	GIFToken    string               `json:"-"`
+	SilentAdd   bool                 `json:"silentAdd"`
+	RestoreMain bool                 `json:"-"`
+	Shot        *capture.DesktopShot `json:"-"`
+	X           int                  `json:"x"`
+	Y           int                  `json:"y"`
+	Width       int                  `json:"width"`
+	Height      int                  `json:"height"`
+	Windows     []targets.WindowInfo `json:"windows"`
 }
 
 type Server struct {
@@ -350,6 +356,7 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("/api/snip/screen.png", s.handleSnipScreen)
 	s.mux.HandleFunc("/api/snip/commit", s.handleSnipCommit)
 	s.mux.HandleFunc("/api/snip/cancel", s.handleSnipCancel)
+	s.mux.HandleFunc("/api/gif", s.handleGIF)
 
 	s.mux.HandleFunc("/api/host/action", s.handleHostAction)
 	s.mux.HandleFunc("/api/update/status", s.handleUpdateStatus)
@@ -420,12 +427,14 @@ func (s *Server) workspacePayload() map[string]any {
 	lang := s.projects.Language()
 	ui := cfg.UI
 	ui.Language = lang
+	_, hasGIFHost := host.(gifHost)
 	return map[string]any{
 		"project":             s.projects.Active(),
 		"projects":            s.projects.ListProjects(),
 		"hotkeys":             cfg.Hotkeys,
 		"aiConfig":            s.projects.AIImageConfig(),
 		"orbVisible":          host.IsOrbVisible(),
+		"gifSupported":        hasGIFHost && runtime.GOOS == "windows",
 		"initialFocus":        focusID,
 		"uiState":             ui,
 		"language":            lang,
@@ -968,7 +977,11 @@ func (s *Server) handleItemAsset(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	w.Header().Set("Content-Type", "image/png")
+	contentType := "image/png"
+	if len(b) >= 4 && string(b[:4]) == "GIF8" {
+		contentType = "image/gif"
+	}
+	w.Header().Set("Content-Type", contentType)
 	w.Header().Set("Cache-Control", "no-store")
 	_, _ = w.Write(b)
 }
@@ -1188,19 +1201,25 @@ func (s *Server) handleExportItem(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req struct {
-		ItemID    string          `json:"itemId"`
-		Doc       schema.Document `json:"doc"`
-		PNGBase64 string          `json:"pngBase64"`
-		SaveAs    bool            `json:"saveAs"`
+		ItemID           string          `json:"itemId"`
+		Doc              schema.Document `json:"doc"`
+		PNGBase64        string          `json:"pngBase64"`
+		OverlayPNGBase64 string          `json:"overlayPngBase64,omitempty"`
+		OffsetX          int             `json:"offsetX,omitempty"`
+		OffsetY          int             `json:"offsetY,omitempty"`
+		Format           string          `json:"format,omitempty"`
+		SaveAs           bool            `json:"saveAs"`
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 80<<20)).Decode(&req); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
 		return
 	}
-	pngBytes, err := decodeDataURLOrBase64(req.PNGBase64)
-	if err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
-		return
+
+	isGIFExport := strings.EqualFold(strings.TrimSpace(req.Format), "gif")
+	if !isGIFExport {
+		if it, err := s.projects.GetItem(req.ItemID); err == nil && strings.HasSuffix(strings.ToLower(it.AssetFile), ".gif") && req.OverlayPNGBase64 != "" {
+			isGIFExport = true
+		}
 	}
 
 	customPath := ""
@@ -1208,9 +1227,13 @@ func (s *Server) handleExportItem(w http.ResponseWriter, r *http.Request) {
 		s.mu.RLock()
 		host := s.host
 		s.mu.RUnlock()
-		defaultName := "handraw-marked.png"
+		ext := ".png"
+		if isGIFExport {
+			ext = ".gif"
+		}
+		defaultName := "handraw-marked" + ext
 		if it, err := s.projects.GetItem(req.ItemID); err == nil && it.Title != "" {
-			defaultName = it.Title + ".png"
+			defaultName = it.Title + ext
 		}
 		if chosen, err := host.SaveFileDialog(defaultName); err == nil {
 			if chosen == "" {
@@ -1221,12 +1244,47 @@ func (s *Server) handleExportItem(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	if isGIFExport {
+		overlayRaw := req.OverlayPNGBase64
+		if overlayRaw == "" {
+			overlayRaw = req.PNGBase64
+		}
+		overlayBytes, err := decodeDataURLOrBase64(overlayRaw)
+		if err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
+			return
+		}
+		rawGIF, err := s.projects.ReadItemAsset(req.ItemID)
+		if err != nil {
+			writeJSON(w, http.StatusInternalServerError, map[string]any{"error": err.Error()})
+			return
+		}
+		composedGIF, err := capture.ComposeAnnotatedGIF(rawGIF, overlayBytes, req.OffsetX, req.OffsetY)
+		if err != nil {
+			writeJSON(w, http.StatusInternalServerError, map[string]any{"error": err.Error()})
+			return
+		}
+		outPath, err := s.projects.SaveItemExportGIF(req.ItemID, req.Doc, composedGIF, customPath)
+		if err != nil {
+			writeJSON(w, http.StatusInternalServerError, map[string]any{"error": err.Error()})
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "path": outPath, "format": "gif"})
+		return
+	}
+
+	pngBytes, err := decodeDataURLOrBase64(req.PNGBase64)
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
+		return
+	}
+
 	outPath, err := s.projects.SaveItemExportPNG(req.ItemID, req.Doc, pngBytes, customPath)
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]any{"error": err.Error()})
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "path": outPath})
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "path": outPath, "format": "png"})
 }
 
 func (s *Server) handleExportAll(w http.ResponseWriter, r *http.Request) {
@@ -1284,6 +1342,32 @@ func sanitizeExportTitle(s string) string {
 }
 
 func (s *Server) handleClipboard(w http.ResponseWriter, r *http.Request) {
+	if r.Method == http.MethodGet {
+		s.mu.RLock()
+		host := s.host
+		s.mu.RUnlock()
+		imgs, err := host.ReadClipboardImages()
+		if err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
+			return
+		}
+		out := make([]map[string]any, 0, len(imgs))
+		for _, ci := range imgs {
+			if len(ci.PNG) == 0 {
+				continue
+			}
+			out = append(out, map[string]any{
+				"title":   ci.Title,
+				"dataUrl": "data:image/png;base64," + base64.StdEncoding.EncodeToString(ci.PNG),
+			})
+		}
+		if len(out) == 0 {
+			writeJSON(w, http.StatusBadRequest, map[string]any{"error": "剪贴板里当前没有图片"})
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "images": out})
+		return
+	}
 	if r.Method != http.MethodPost {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
@@ -1439,16 +1523,21 @@ func (s *Server) handleSnipStart(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req struct {
-		Mode string `json:"mode"` // region | window
+		Mode   string `json:"mode"`   // region | window | scroll | gif
+		Source string `json:"source"` // orb | main
 	}
 	_ = json.NewDecoder(r.Body).Decode(&req)
 	if req.Mode == "" {
 		req.Mode = "region"
 	}
+	startMode := req.Mode
+	if strings.EqualFold(strings.TrimSpace(req.Source), "orb") && !strings.HasSuffix(startMode, ":orb") {
+		startMode += ":orb"
+	}
 	s.mu.RLock()
 	host := s.host
 	s.mu.RUnlock()
-	if err := host.StartSnip(req.Mode); err != nil {
+	if err := host.StartSnip(startMode); err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]any{"error": err.Error()})
 		return
 	}
@@ -1485,12 +1574,13 @@ func (s *Server) handleSnipCommit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req struct {
-		X           int     `json:"x"`
-		Y           int     `json:"y"`
-		W           int     `json:"w"`
-		H           int     `json:"h"`
-		Title       string  `json:"title"`
-		Action      string  `json:"action"` // add | edit | copy
+		X            int     `json:"x"`
+		Y            int     `json:"y"`
+		W            int     `json:"w"`
+		H            int     `json:"h"`
+		Title        string  `json:"title"`
+		Action       string  `json:"action"` // add | edit | copy
+		SelectionID  string  `json:"selectionId,omitempty"`
 		WindowHandle uintptr `json:"windowHandle,omitempty"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -1507,6 +1597,15 @@ func (s *Server) handleSnipCommit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if sess.Mode == "gif" || req.Action == "gif" {
+		if req.Action != "gif" || req.SelectionID == "" || sess.GIFToken == "" || req.SelectionID != sess.GIFToken {
+			writeJSON(w, http.StatusConflict, map[string]any{"error": "no matching GIF selection"})
+			return
+		}
+		s.startGIF(w, host, sess, req.X, req.Y, req.W, req.H)
+		return
+	}
+
 	if req.Action == "scroll" {
 		// Universal Current-Window Scrolling Long Screenshot!
 		absX := sess.X + req.X
@@ -1518,6 +1617,7 @@ func (s *Server) handleSnipCommit(w http.ResponseWriter, r *http.Request) {
 			title = "滚动长图 " + time.Now().Format("15-04-05")
 		}
 		winHandle := req.WindowHandle
+		restoreMain := sess.RestoreMain
 
 		host.CloseSnipKeepOrbHidden()
 		s.SetSnipSession(nil)
@@ -1549,7 +1649,9 @@ func (s *Server) handleSnipCommit(w http.ResponseWriter, r *http.Request) {
 					msg += "：" + err.Error()
 				}
 				s.Emit("scroll_capture_progress", map[string]any{"status": "error", "error": msg})
-				host.ShowMain("")
+				if restoreMain {
+					host.ShowMain("")
+				}
 				return
 			}
 			item, addErr := s.projects.AddImageBytes(title, res.PNG, schema.SourceMeta{
@@ -1559,7 +1661,9 @@ func (s *Server) handleSnipCommit(w http.ResponseWriter, r *http.Request) {
 			}, nil, nil)
 			if addErr != nil {
 				s.Emit("scroll_capture_progress", map[string]any{"status": "error", "error": addErr.Error()})
-				host.ShowMain("")
+				if restoreMain {
+					host.ShowMain("")
+				}
 				return
 			}
 			s.Emit("item_added", map[string]any{
@@ -1571,7 +1675,9 @@ func (s *Server) handleSnipCommit(w http.ResponseWriter, r *http.Request) {
 				"stoppedBy": res.StoppedBy,
 				"project":   s.projects.Active(),
 			})
-			host.ShowMain("")
+			if restoreMain {
+				host.ShowMain("")
+			}
 		}()
 
 		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "scrolling": true})
@@ -1632,10 +1738,22 @@ func (s *Server) handleSnipCancel(w http.ResponseWriter, r *http.Request) {
 	sess := s.snip
 	host := s.host
 	s.mu.RUnlock()
-	wasScroll := sess != nil && sess.Mode == "scroll"
+	token := r.URL.Query().Get("selectionId")
+	if sess != nil && sess.Mode == "gif" {
+		if recorder, ok := host.(gifHost); ok && r.Method == http.MethodPost && token != "" && token == sess.GIFToken {
+			recorder.CancelGIFSelection(sess)
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+		return
+	}
+	if token != "" && sess == nil {
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+		return
+	}
+	restoreMain := sess != nil && sess.Mode == "scroll" && sess.RestoreMain
 	host.CloseSnip()
 	s.SetSnipSession(nil)
-	if wasScroll {
+	if restoreMain {
 		host.ShowMain("")
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})

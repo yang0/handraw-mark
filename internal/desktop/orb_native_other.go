@@ -9,9 +9,12 @@ const (
 	orbCmdOpenMain   = 104
 	orbCmdHideOrb    = 105
 	orbCmdQuit       = 106
+	orbCmdGIF        = 107
 )
 
-func startNativeWindowDrag(uintptr)   {}
-func hideNativeWindow(uintptr)        {}
-func showNativeTopmostWindow(uintptr) {}
+func excludeWindowFromCapture(uintptr) bool { return false }
+
+func startNativeWindowDrag(uintptr)          {}
+func hideNativeWindow(uintptr)               {}
+func showNativeTopmostWindow(uintptr)        {}
 func showOrbContextMenu(uintptr, string) int { return 0 }

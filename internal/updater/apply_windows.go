@@ -10,6 +10,8 @@ import (
 	"time"
 )
 
+func canAutoApplyPlatform() bool { return true }
+
 // scheduleSelfReplace performs a direct NTFS atomic rename-swap in Go without spawning
 // temporary .cmd/.bat helper scripts or cmd.exe, which avoids antivirus false positives.
 // On Windows, a running executable cannot be overwritten in-place, but it CAN be renamed.

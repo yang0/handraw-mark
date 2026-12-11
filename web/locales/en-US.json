@@ -694,7 +694,26 @@
     "另存为 PNG…": "Save As PNG…",
     "框选": "Box Select",
     "框选多个元素一起移动 (M)": "Marquee box select multiple items to move together (M)",
-    "选择、框选与拖拽移动 (V)": "Select, drag-box select, and move items (V)"
+    "选择、框选与拖拽移动 (V)": "Select, drag-box select, and move items (V)",
+    "✓ 图片已收录": "✓ Image Saved",
+    "✓ 图片收录到项目 (Enter)": "✓ Save to Project (Enter)",
+    "✎ 收录并打开窗口": "✎ Save & Open Window",
+    "滚动截图中…": "Scrolling…",
+    "复制合成图到剪贴板": "Copy Image to Clipboard",
+    "粘贴": "Paste",
+    "剪贴板暂无图片": "No image in clipboard",
+    "已粘贴为上层贴纸，可拖拽缩放与编号": "Pasted as top sticker — drag, resize, or number it",
+    "录制 GIF 动图（框选区域或点击窗口）": "Record GIF (drag region or click window)",
+    "暂停": "Pause",
+    "播放": "Play",
+    "暂停或播放 GIF 以便精准对位标注": "Pause or play GIF to align annotations precisely",
+    "导出 GIF": "Export GIF",
+    "另存为 GIF…": "Save As GIF…",
+    "导出带标注动态 GIF": "Export Annotated GIF",
+    "正在合成带标注动态 GIF…": "Composing annotated GIF…",
+    "已导出带标注动态 GIF：": "Exported annotated GIF: ",
+    "✓ GIF 已收录": "✓ GIF Saved",
+    "已收录录制的 GIF 到当前项目": "Recorded GIF added to current project"
   },
   "patterns": [
     {
@@ -932,6 +951,14 @@
     {
       "re": "^(\\d+) · (.+?)（拖拽调整顺序）$",
       "out": "$1 · $2 · Drag to reorder"
+    },
+    {
+      "re": "^\\+(\\d+) 张 · (.+)$",
+      "out": "+$1 · $2"
+    },
+    {
+      "re": "^(\\d+) 帧$",
+      "out": "$1 frames"
     },
     {
       "re": "^发现新版本 (v?[\\w.\\-]+)，点击更新$",

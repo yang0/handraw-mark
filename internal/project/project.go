@@ -8,7 +8,7 @@ import (
 	"image"
 	"image/color"
 	"image/draw"
-	_ "image/gif"
+	"image/gif"
 	_ "image/jpeg"
 	"image/png"
 	"math"
@@ -602,11 +602,18 @@ func (m *Manager) AddImageBytes(title string, data []byte, source schema.SourceM
 	}
 
 	var imgW, imgH int
+	assetExt := ".png"
 	if len(rawPNG) == 0 {
-		var err error
-		rawPNG, imgW, imgH, err = normalizeToPNG(data)
-		if err != nil {
-			return nil, err
+		if gw, gh, ok := detectGIFDimensions(data); ok {
+			rawPNG = data
+			imgW, imgH = gw, gh
+			assetExt = ".gif"
+		} else {
+			var err error
+			rawPNG, imgW, imgH, err = normalizeToPNG(data)
+			if err != nil {
+				return nil, err
+			}
 		}
 	} else {
 		if cfg, _, err := image.DecodeConfig(bytes.NewReader(rawPNG)); err == nil {
@@ -616,6 +623,9 @@ func (m *Manager) AddImageBytes(title string, data []byte, source schema.SourceM
 
 	if doc == nil {
 		logicalW, logicalH, dpr := inferLogicalSize(imgW, imgH)
+		if assetExt == ".gif" {
+			logicalW, logicalH, dpr = imgW, imgH, 1
+		}
 		doc = &schema.Document{
 			Version: schema.CurrentVersion,
 			Canvas: schema.CanvasSpec{
@@ -643,7 +653,7 @@ func (m *Manager) AddImageBytes(title string, data []byte, source schema.SourceM
 	if strings.TrimSpace(title) == "" {
 		title = fmt.Sprintf("截图 %02d", itemIdx)
 	}
-	assetRel := filepath.ToSlash(filepath.Join("assets", itemID+".png"))
+	assetRel := filepath.ToSlash(filepath.Join("assets", itemID+assetExt))
 	assetAbs := filepath.Join(m.active.Dir, filepath.FromSlash(assetRel))
 	if err := os.MkdirAll(filepath.Dir(assetAbs), 0o755); err != nil {
 		return nil, err
@@ -1418,24 +1428,97 @@ func sanitizeFileName(s string) string {
 	return s
 }
 
-// UniqueExportPNGPath picks a non-colliding .png path under dir by appending
-// -2, -3, ... when <stem>.png already exists.
-func UniqueExportPNGPath(dir, stem string) string {
+// SaveItemExportGIF updates doc metadata and writes the composed animated GIF bytes
+// to customPath (or the project's exports/ folder if customPath is empty).
+func (m *Manager) SaveItemExportGIF(itemID string, doc schema.Document, renderedGIF []byte, customPath string) (string, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.active == nil {
+		return "", errors.New("no active project")
+	}
+	var item *ProjectItem
+	for i := range m.active.Items {
+		if m.active.Items[i].ID == itemID {
+			item = &m.active.Items[i]
+			break
+		}
+	}
+	if item == nil {
+		return "", fmt.Errorf("未找到图片项：%s", itemID)
+	}
+	doc.Normalize()
+	item.Doc = doc
+	item.UpdatedAt = time.Now().Format(time.RFC3339)
+	m.active.UpdatedAt = item.UpdatedAt
+	_ = saveProjectFile(m.active)
+
+	outPath := strings.TrimSpace(customPath)
+	if outPath == "" {
+		exportsDir := filepath.Join(m.active.Dir, "exports")
+		_ = os.MkdirAll(exportsDir, 0o755)
+		fname := sanitizeFileName(item.Title)
+		if fname == "" {
+			fname = item.ID
+		}
+		outPath = UniqueExportFilePath(exportsDir, fname, ".gif")
+	} else if !strings.EqualFold(filepath.Ext(outPath), ".gif") {
+		outPath += ".gif"
+	}
+	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
+		return "", err
+	}
+	if err := os.WriteFile(outPath, renderedGIF, 0o644); err != nil {
+		return "", err
+	}
+	return outPath, nil
+}
+
+// UniqueExportFilePath picks a non-colliding file path under dir by appending
+// -2, -3, ... when <stem><ext> already exists.
+func UniqueExportFilePath(dir, stem, ext string) string {
 	clean := sanitizeFileName(stem)
 	if clean == "" {
 		clean = "export"
 	}
-	cand := filepath.Join(dir, clean+".png")
+	if ext != "" && !strings.HasPrefix(ext, ".") {
+		ext = "." + ext
+	}
+	cand := filepath.Join(dir, clean+ext)
 	if _, err := os.Stat(cand); os.IsNotExist(err) {
 		return cand
 	}
 	for n := 2; n < 10000; n++ {
-		cand = filepath.Join(dir, fmt.Sprintf("%s-%d.png", clean, n))
+		cand = filepath.Join(dir, fmt.Sprintf("%s-%d%s", clean, n, ext))
 		if _, err := os.Stat(cand); os.IsNotExist(err) {
 			return cand
 		}
 	}
-	return filepath.Join(dir, fmt.Sprintf("%s-%d.png", clean, time.Now().UnixNano()))
+	return filepath.Join(dir, fmt.Sprintf("%s-%d%s", clean, time.Now().UnixNano(), ext))
+}
+
+// UniqueExportPNGPath picks a non-colliding .png path under dir by appending
+// -2, -3, ... when <stem>.png already exists.
+func UniqueExportPNGPath(dir, stem string) string {
+	return UniqueExportFilePath(dir, stem, ".png")
+}
+
+func detectGIFDimensions(data []byte) (int, int, bool) {
+	if !bytes.HasPrefix(data, []byte("GIF87a")) && !bytes.HasPrefix(data, []byte("GIF89a")) {
+		return 0, 0, false
+	}
+	g, err := gif.DecodeAll(bytes.NewReader(data))
+	if err != nil || len(g.Image) == 0 {
+		return 0, 0, false
+	}
+	w, h := g.Config.Width, g.Config.Height
+	if w <= 0 || h <= 0 {
+		b := g.Image[0].Bounds()
+		w, h = b.Dx(), b.Dy()
+	}
+	if w <= 0 || h <= 0 {
+		return 0, 0, false
+	}
+	return w, h, true
 }
 
 func normalizeToPNG(data []byte) ([]byte, int, int, error) {

@@ -5,6 +5,15 @@
 
   const $ = (id) => document.getElementById(id);
 
+  function isGIFItem(item) {
+    return Boolean(item && item.assetFile && /\.gif$/i.test(item.assetFile));
+  }
+
+  function getActiveItem() {
+    const items = (workspace.project && workspace.project.items) || [];
+    return items.find(i => i.id === activeItemId) || null;
+  }
+
   let board = null;
   let editor = null;
   let workspace = { project: null, projects: [], hotkeys: {}, orbVisible: true };
@@ -53,6 +62,8 @@
     arrowLeft: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M18 19C12 19 8 15 8 7" stroke="#2563EB" stroke-width="2" stroke-linecap="round"/><path d="m4.5 10.5 3.5-4 3.5 4" stroke="#2563EB" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     arrowRight: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M6 19C12 19 16 15 16 7" stroke="#C94B30" stroke-width="2" stroke-linecap="round"/><path d="m12.5 10.5 3.5-4 3.5 4" stroke="#C94B30" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     play: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none"><polygon points="6 4 20 12 6 20 6 4" fill="#FCE6DF" stroke="#B74227" stroke-width="1.9" stroke-linejoin="round"/></svg>',
+    copy: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none"><rect x="9" y="9" width="12" height="12" rx="2.5" fill="#DBEAFE" stroke="#2563EB" stroke-width="1.85"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" stroke="#64748B" stroke-width="1.85" stroke-linecap="round"/></svg>',
+    paste: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M9 4h6a1.5 1.5 0 0 1 1.5 1.5V7h-9V5.5A1.5 1.5 0 0 1 9 4Z" fill="#FEF3C7" stroke="#D97706" stroke-width="1.75" stroke-linejoin="round"/><rect x="4.5" y="6" width="15" height="15.5" rx="2.5" fill="#FFFBEB" stroke="#D97706" stroke-width="1.8"/><path d="M8 16.5 11 13l2.2 2.4 1.6-1.8 2.2 2.9H8Z" fill="#F59E0B"/><circle cx="15" cy="10.5" r="1.2" fill="#C94B30"/></svg>',
   };
 
   function closeContextMenu() {
@@ -541,6 +552,13 @@
       img.src = `/api/items/${encodeURIComponent(it.id)}/asset?v=${encodeURIComponent(it.updatedAt || '1')}`;
       thumbBox.appendChild(img);
 
+      if (isGIFItem(it)) {
+        const gbadge = document.createElement('span');
+        gbadge.className = 'slide-gif-badge';
+        gbadge.textContent = 'GIF';
+        thumbBox.appendChild(gbadge);
+      }
+
       if (cnt > 0) {
         const badge = document.createElement('span');
         badge.className = 'slide-ann-badge';
@@ -678,8 +696,13 @@
         openContextMenu(ev.clientX, ev.clientY, [
           { icon: 'edit', label: '重命名画面', action: () => startInlineRename() },
           {
+            icon: 'copy',
+            label: '复制',
+            action: () => (it.id === activeItemId ? copyPNG() : copyBoardItem(it)),
+          },
+          {
             icon: 'export',
-            label: '导出 PNG',
+            label: isGIFItem(it) ? '导出 GIF' : '导出 PNG',
             action: () => (it.id === activeItemId ? exportCurrentItem(false) : exportBoardItem(it)),
           },
           {
@@ -826,7 +849,8 @@
         : (item.doc || { version: 1, canvas: { width: img.naturalWidth, height: img.naturalHeight, frame: 'none' }, annotations: [] });
 
       const dpr = Math.min(2, window.devicePixelRatio || 1);
-      window.HandrawRenderer.renderDocument(canvas, img, doc, dpr);
+      const gifMode = isGIFItem(item);
+      const lay = window.HandrawRenderer.renderDocument(canvas, img, doc, dpr, { skipBg: gifMode });
 
       const stage = $('ppt-stage');
       const availW = Math.max(240, stage.clientWidth - 128);
@@ -834,8 +858,25 @@
       const docW = parseFloat(canvas.style.width) || (canvas.width / dpr) || img.naturalWidth;
       const docH = parseFloat(canvas.style.height) || (canvas.height / dpr) || img.naturalHeight;
       const scale = Math.min(availW / docW, availH / docH);
-      canvas.style.width = Math.max(120, Math.round(docW * scale)) + 'px';
-      canvas.style.height = Math.max(80, Math.round(docH * scale)) + 'px';
+      const dispW = Math.max(120, Math.round(docW * scale));
+      const dispH = Math.max(80, Math.round(docH * scale));
+      canvas.style.width = dispW + 'px';
+      canvas.style.height = dispH + 'px';
+
+      const pptGif = $('ppt-gif-bg');
+      if (pptGif) {
+        if (gifMode) {
+          pptGif.src = `/api/items/${encodeURIComponent(item.id)}/asset?v=${encodeURIComponent(item.updatedAt || '1')}`;
+          pptGif.style.left = Math.round((lay.offsetX || 0) * scale) + 'px';
+          pptGif.style.top = Math.round((lay.offsetY || 0) * scale) + 'px';
+          pptGif.style.width = Math.round(((doc.canvas && doc.canvas.width) || img.naturalWidth) * scale) + 'px';
+          pptGif.style.height = Math.round(((doc.canvas && doc.canvas.height) || img.naturalHeight) * scale) + 'px';
+          pptGif.style.display = 'block';
+        } else {
+          pptGif.style.display = 'none';
+          pptGif.removeAttribute('src');
+        }
+      }
 
       requestAnimationFrame(() => canvas.classList.remove('ppt-transition'));
 
@@ -954,7 +995,7 @@
   let uiStateTimer = null;
   let uiStatePending = {};
   let uiRestoring = false;
-  let appVersion = '1.1.3';
+  let appVersion = '1.1.4';
 
   function syncBrandVersion() {
     const verTag = appVersion ? `v${String(appVersion).replace(/^v/, '')}` : '';
@@ -1020,6 +1061,7 @@
   function enterBoardMode() {
     flushPendingDocSave();
     closeExportMenu();
+    if (editor) editor.setGIFMode(false);
     slideRailFocused = false;
     viewMode = 'board';
     $('mode-board').classList.add('active');
@@ -1053,13 +1095,36 @@
     $('focus-wrap').style.display = 'flex';
 
     await ensureFonts();
-    const img = await loadImage(`/api/items/${encodeURIComponent(target.id)}/asset?t=${Date.now()}`);
+    const assetUrl = `/api/items/${encodeURIComponent(target.id)}/asset?t=${Date.now()}`;
+    const img = await loadImage(assetUrl);
+    const gifMode = isGIFItem(target);
     editor.setDocument(target.doc, img, true);
+    editor.setGIFMode(gifMode, assetUrl);
+    syncFocusMediaControls(gifMode, false);
     fitFocusZoom();
     syncCanvasInspector();
     renderFilmstrip();
     updateStatusBar();
     scheduleUIStateSave({ viewMode: 'focus', activeItemId: target.id });
+  }
+
+  function syncFocusMediaControls(isGIF, paused) {
+    const pauseBtn = $('btn-gif-pause');
+    if (pauseBtn) {
+      pauseBtn.style.display = isGIF ? 'inline-flex' : 'none';
+      const icon = $('gif-pause-icon');
+      const lbl = $('gif-pause-label');
+      if (icon) {
+        icon.innerHTML = paused
+          ? '<polygon points="7 4.5 19.5 12 7 19.5 7 4.5" fill="#1F7A4D" stroke="#1F7A4D" stroke-width="1.4" stroke-linejoin="round"/>'
+          : '<rect x="6" y="4.5" width="4" height="15" rx="1.2" fill="#B74227"/><rect x="14" y="4.5" width="4" height="15" rx="1.2" fill="#B74227"/>';
+      }
+      if (lbl) lbl.textContent = paused ? '播放' : '暂停';
+    }
+    const saveSpan = $('btn-save') && $('btn-save').querySelector('span');
+    if (saveSpan) saveSpan.textContent = isGIF ? '导出 GIF' : '导出 PNG';
+    const saveAsSpan = $('btn-save-as') && $('btn-save-as').querySelector('span');
+    if (saveAsSpan) saveAsSpan.textContent = isGIF ? '另存为 GIF…' : '另存为 PNG…';
   }
 
   async function createBlankPage(opts = {}) {
@@ -1956,6 +2021,9 @@
         { icon: 'spark', label: '换个手绘笔触', action: () => mutateSelected(a => { a.seed = Math.floor(1000 + Math.random() * 89000); }) },
         { icon: 'dup', label: '复制标注', shortcut: 'Ctrl+D', action: () => editor.duplicateSelected() },
         { icon: 'trash', label: '删除标注', shortcut: 'Del', danger: true, action: () => editor.deleteSelected() },
+        { divider: true },
+        { icon: 'copy', label: '复制合成图到剪贴板', shortcut: 'Ctrl+C', action: () => copyPNG() },
+        { icon: 'paste', label: '粘贴', shortcut: 'Ctrl+V', action: () => pasteClipboardAsSticker(ctx.docPt) },
       );
     } else {
       const clickTool = (t) => {
@@ -1972,7 +2040,9 @@
         { icon: 'blank', label: '新建空白页', shortcut: 'Shift+N', action: () => createBlankPage() },
         { icon: 'grid', label: '全选所有标注', shortcut: 'Ctrl+A', action: () => editor.selectAll() },
         { icon: 'reset', label: '适配画布缩放', shortcut: 'Shift+1', action: () => fitFocusZoom() },
-        { icon: 'export', label: '导出可逆 PNG', shortcut: 'Ctrl+S', action: () => exportCurrentItem(false) },
+        { icon: 'copy', label: '复制', shortcut: 'Ctrl+C', action: () => copyPNG() },
+        { icon: 'paste', label: '粘贴', shortcut: 'Ctrl+V', action: () => pasteClipboardAsSticker(ctx.docPt) },
+        { icon: 'export', label: isGIFItem(getActiveItem()) ? '导出带标注动态 GIF' : '导出可逆 PNG', shortcut: 'Ctrl+S', action: () => exportCurrentItem(false) },
         { divider: true },
         { icon: 'popout', label: '返回项目无限画布', shortcut: 'Esc', action: () => enterBoardMode() },
       );
@@ -2229,9 +2299,12 @@
 
     $('sec-label-style').style.display = hasLabel ? 'flex' : 'none';
     if (hasLabel) {
-      const fs = ann.label.fontSize || 24;
-      $('prop-fontsize').value = fs;
-      $('val-fontsize').textContent = fs + 'px';
+      const fs = Math.round(ann.label.fontSize || 24);
+      $('prop-fontsize').value = Math.max(12, Math.min(200, fs));
+      if ($('prop-fontsize-num') && document.activeElement !== $('prop-fontsize-num')) {
+        $('prop-fontsize-num').value = fs;
+      }
+      setActiveSeg('prop-fontsize-presets', String(fs));
       $('field-label-bg').style.display = isNote ? 'none' : 'flex';
       setActiveSeg('prop-label-style', ann.label.style || 'sticky-paper');
     }
@@ -2297,34 +2370,82 @@
 
   async function exportCurrentItem(saveAs = false) {
     if (!editor || !editor.doc || !activeItemId) return;
+    const item = getActiveItem();
+    const isGIF = isGIFItem(item);
     try {
-      const pngBase64 = editor.exportPNGDataURL();
-      const res = await api('/api/items/export', { itemId: activeItemId, doc: editor.doc, pngBase64, saveAs });
+      let res;
+      if (isGIF) {
+        showToast('正在合成带标注动态 GIF…');
+        const ov = editor.exportOverlayPNGDataURL();
+        res = await api('/api/items/export', {
+          itemId: activeItemId,
+          doc: editor.doc,
+          overlayPngBase64: ov.dataUrl,
+          offsetX: ov.offsetX,
+          offsetY: ov.offsetY,
+          format: 'gif',
+          saveAs,
+        });
+      } else {
+        const pngBase64 = editor.exportPNGDataURL();
+        res = await api('/api/items/export', { itemId: activeItemId, doc: editor.doc, pngBase64, saveAs });
+      }
       if (res.canceled) return;
       if (res.path && !saveAs) lastExportedPath = res.path;
       setAutoSaveStatus('saved');
-      showToast('已导出可逆编辑 PNG：' + res.path);
+      showToast((isGIF ? '已导出带标注动态 GIF：' : '已导出可逆编辑 PNG：') + res.path);
     } catch (err) {
       showToast('导出失败：' + err.message);
     }
   }
 
+  async function renderItemToPNGDataURL(item, opts = {}) {
+    await ensureFonts();
+    const img = await loadImage(`/api/items/${encodeURIComponent(item.id)}/asset?t=${Date.now()}`);
+    const off = document.createElement('canvas');
+    const dpr = opts.dprOverride || (item.doc && item.doc.canvas && item.doc.canvas.devicePixelRatio) || 2;
+    const layout = window.HandrawRenderer.renderDocument(off, img, item.doc, dpr, opts);
+    return { dataUrl: off.toDataURL('image/png'), layout };
+  }
+
   async function exportBoardItem(item) {
+    const isGIF = isGIFItem(item);
     try {
-      await ensureFonts();
-      const img = await loadImage(`/api/items/${encodeURIComponent(item.id)}/asset?t=${Date.now()}`);
-      const off = document.createElement('canvas');
-      const dpr = (item.doc && item.doc.canvas && item.doc.canvas.devicePixelRatio) || 2;
-      window.HandrawRenderer.renderDocument(off, img, item.doc, dpr);
-      const res = await api('/api/items/export', {
-        itemId: item.id, doc: item.doc, pngBase64: off.toDataURL('image/png'), saveAs: false,
-      });
+      let res;
+      if (isGIF) {
+        showToast('正在合成带标注动态 GIF…');
+        const { dataUrl, layout } = await renderItemToPNGDataURL(item, { skipBg: true, dprOverride: 1 });
+        res = await api('/api/items/export', {
+          itemId: item.id,
+          doc: item.doc,
+          overlayPngBase64: dataUrl,
+          offsetX: Math.round(layout.offsetX || 0),
+          offsetY: Math.round(layout.offsetY || 0),
+          format: 'gif',
+          saveAs: false,
+        });
+      } else {
+        const { dataUrl } = await renderItemToPNGDataURL(item);
+        res = await api('/api/items/export', {
+          itemId: item.id, doc: item.doc, pngBase64: dataUrl, saveAs: false,
+        });
+      }
       if (!res.canceled) {
         if (res.path) lastExportedPath = res.path;
         showToast('已导出到 exports：' + res.path);
       }
     } catch (err) {
       showToast('导出失败：' + err.message);
+    }
+  }
+
+  async function copyBoardItem(item) {
+    try {
+      const { dataUrl } = await renderItemToPNGDataURL(item);
+      await api('/api/clipboard', { pngBase64: dataUrl });
+      showToast('已复制高清手绘标注图到剪贴板');
+    } catch (err) {
+      showToast('复制失败：' + err.message);
     }
   }
 
@@ -2335,6 +2456,63 @@
       showToast('已复制高清手绘标注图到剪贴板');
     } catch (err) {
       showToast('复制失败：' + err.message);
+    }
+  }
+
+  async function readClipboardDataURLsFromBrowser() {
+    if (!navigator.clipboard || typeof navigator.clipboard.read !== 'function') return [];
+    const urls = [];
+    const clipItems = await navigator.clipboard.read();
+    for (const item of clipItems) {
+      const imgType = item.types.find(t => t.startsWith('image/'));
+      if (!imgType) continue;
+      const blob = await item.getType(imgType);
+      const dataUrl = await new Promise((resolve, reject) => {
+        const r = new FileReader();
+        r.onload = () => resolve(r.result);
+        r.onerror = reject;
+        r.readAsDataURL(blob);
+      });
+      if (dataUrl) urls.push(dataUrl);
+    }
+    return urls;
+  }
+
+  async function pasteClipboardDataURLs(urls, docPt = null) {
+    if (!editor || !editor.doc || !urls || urls.length === 0) return 0;
+    let added = 0;
+    for (let i = 0; i < urls.length; i++) {
+      try {
+        const img = await loadImage(urls[i]);
+        const pos = docPt ? { x: docPt.x + i * 24, y: docPt.y + i * 24 } : {};
+        editor.addSticker(urls[i], { ...pos, width: img.naturalWidth, height: img.naturalHeight });
+        added++;
+      } catch {}
+    }
+    return added;
+  }
+
+  async function pasteClipboardAsSticker(docPt = null) {
+    if (!editor || !editor.doc) return;
+    let urls = [];
+    try {
+      const res = await api('/api/clipboard');
+      urls = ((res && res.images) || []).map(im => im.dataUrl).filter(Boolean);
+    } catch {}
+    if (urls.length === 0) {
+      try {
+        urls = await readClipboardDataURLsFromBrowser();
+      } catch {}
+    }
+    if (urls.length === 0) {
+      showToast('剪贴板暂无图片');
+      return;
+    }
+    const added = await pasteClipboardDataURLs(urls, docPt);
+    if (added > 0) {
+      showToast('已粘贴为上层贴纸，可拖拽缩放与编号');
+    } else {
+      showToast('剪贴板暂无图片');
     }
   }
 
@@ -3208,7 +3386,7 @@
         appVersion = String(st.currentVersion).replace(/^v/, '');
         syncBrandVersion();
       }
-      if (curEl) curEl.textContent = st.currentVersion ? `v${st.currentVersion}` : 'v1.1.3';
+      if (curEl) curEl.textContent = st.currentVersion ? `v${st.currentVersion}` : 'v1.1.4';
       if (newEl) newEl.textContent = st.latestVersion ? `v${st.latestVersion}` : '';
 
       const notesEl = $('upd-notes');
@@ -3385,6 +3563,11 @@
     $('mode-board').onclick = () => enterBoardMode();
     $('mode-focus').onclick = () => enterFocusMode(activeItemId);
     $('btn-back-board').onclick = () => enterBoardMode();
+    $('btn-gif-pause').onclick = () => {
+      if (!editor || !editor.isGIF) return;
+      const paused = editor.setGIFPaused(!editor.gifPaused);
+      syncFocusMediaControls(true, paused);
+    };
     $('btn-ppt-play').onclick = () => openPPTPlayer(true);
     $('btn-slide-play').onclick = () => openPPTPlayer(true);
     $('btn-slide-blank').onclick = () => createBlankPage();
@@ -4106,17 +4289,44 @@
       mutateSelected(a => { a.roughness = v; }, false);
     });
     $('prop-rough').addEventListener('change', () => editor.commitHistory());
-    $('prop-fontsize').addEventListener('input', (e) => {
-      const v = parseInt(e.target.value, 10);
-      $('val-fontsize').textContent = v + 'px';
+    const applyLabelFontSize = (rawVal, commit = false) => {
+      const parsed = parseInt(rawVal, 10);
+      if (!Number.isFinite(parsed)) return;
+      const v = Math.max(12, Math.min(400, parsed));
+      $('prop-fontsize').value = Math.min(200, v);
+      if ($('prop-fontsize-num') && document.activeElement !== $('prop-fontsize-num')) {
+        $('prop-fontsize-num').value = v;
+      }
+      setActiveSeg('prop-fontsize-presets', String(v));
       mutateSelected(a => {
         if (a.label) {
           a.label.fontSize = v;
           editor.syncCalloutArrow(a);
         }
-      }, false);
+      }, commit);
+    };
+    $('prop-fontsize').addEventListener('input', (e) => {
+      applyLabelFontSize(e.target.value, false);
     });
     $('prop-fontsize').addEventListener('change', () => editor.commitHistory());
+    if ($('prop-fontsize-num')) {
+      $('prop-fontsize-num').addEventListener('input', (e) => {
+        const parsed = parseInt(e.target.value, 10);
+        if (Number.isFinite(parsed) && parsed >= 12) {
+          applyLabelFontSize(parsed, false);
+        }
+      });
+      $('prop-fontsize-num').addEventListener('change', (e) => {
+        const parsed = parseInt(e.target.value, 10);
+        const v = Number.isFinite(parsed) ? Math.max(12, Math.min(400, parsed)) : 24;
+        e.target.value = v;
+        applyLabelFontSize(v, true);
+      });
+    }
+    bindSeg('prop-fontsize-presets', val => {
+      applyLabelFontSize(val, true);
+      if ($('prop-fontsize-num')) $('prop-fontsize-num').value = parseInt(val, 10);
+    });
 
     function bindSeg(id, handler) {
       const el = $(id);
@@ -4208,8 +4418,27 @@
       const imgs = items.filter(it => it.type && it.type.startsWith('image/')).map(it => it.getAsFile()).filter(Boolean);
       if (imgs.length > 0) {
         e.preventDefault();
+        if (viewMode === 'focus' && !document.querySelector('.modal-backdrop.open')) {
+          const urls = [];
+          for (const f of imgs) {
+            try { urls.push(await readFileAsDataURL(f)); } catch {}
+          }
+          const added = await pasteClipboardDataURLs(urls, null);
+          if (added > 0) showToast('已粘贴为上层贴纸，可拖拽缩放与编号');
+          return;
+        }
         const pt = viewMode === 'board' ? board.getViewportCenterWorld() : null;
         uploadFiles(imgs, pt);
+        return;
+      }
+      if (viewMode === 'focus') {
+        if (!document.querySelector('.modal-backdrop.open')) {
+          const hasText = (e.clipboardData && (e.clipboardData.getData('text/plain') || e.clipboardData.getData('text/html')));
+          if (!hasText) {
+            e.preventDefault();
+            pasteClipboardAsSticker(null);
+          }
+        }
         return;
       }
       if (viewMode !== 'board') return;
@@ -4464,7 +4693,9 @@
           const fresh = await api('/api/workspace');
           await applyWorkspace(fresh, true);
           setAutoSaveStatus('saved');
-          if (msg.type === 'item_added' && msg.payload && msg.payload.source === 'orb') {
+          if (msg.type === 'item_added' && msg.payload && msg.payload.source === 'gif') {
+            showToast('已收录录制的 GIF 到当前项目');
+          } else if (msg.type === 'item_added' && msg.payload && msg.payload.source === 'orb') {
             showToast(`桌面悬浮球拖入 +${msg.payload.count || 1} 张图片到当前项目`);
           } else if (msg.type === 'item_added' && msg.payload && msg.payload.source === 'scroll') {
             const fr = msg.payload.frames || 1;
@@ -4670,6 +4901,7 @@
     editor = new window.MarkEditor({
       baseCanvas: $('base-canvas'),
       overlayCanvas: $('overlay-canvas'),
+      gifBgEl: $('gif-bg'),
       inlineEditor: $('inline-editor'),
       onChange: (doc) => {
         scheduleDocSave(doc);

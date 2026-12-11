@@ -66,8 +66,12 @@
     ctx.restore();
 
     const style = label.style || 'sticky-paper';
-    const padX = style === 'plain' || style === 'halo' ? 10 : (style === 'pill' ? 22 : 20);
-    const padY = style === 'plain' || style === 'halo' ? 8 : 12;
+    const padX = style === 'plain' || style === 'halo'
+      ? Math.max(10, Math.round(fontSize * 0.25))
+      : (style === 'pill' ? Math.max(22, Math.round(fontSize * 0.75)) : Math.max(20, Math.round(fontSize * 0.55)));
+    const padY = style === 'plain' || style === 'halo'
+      ? Math.max(8, Math.round(fontSize * 0.2))
+      : Math.max(12, Math.round(fontSize * 0.35));
     const lineH = fontSize * 1.38;
     const w = Math.max(maxW + padX * 2, fontSize * 2.4);
     const h = Math.max(lines.length, 1) * lineH + padY * 2;
@@ -343,6 +347,60 @@
     img.src = src;
     stickerImgCache.set(src, img);
     return img.complete && img.naturalWidth > 0 ? img : null;
+  }
+
+  function preloadStickerImage(src) {
+    if (!src) return Promise.resolve();
+    let img = stickerImgCache.get(src);
+    if (img && img.complete && img.naturalWidth > 0) {
+      return typeof img.decode === 'function' ? img.decode().catch(() => {}) : Promise.resolve();
+    }
+    return new Promise((resolve) => {
+      let settled = false;
+      const done = () => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve();
+      };
+      const timer = setTimeout(done, 8000);
+      if (!img) {
+        img = new Image();
+        img.crossOrigin = 'anonymous';
+        stickerImgCache.set(src, img);
+      }
+      const onLoad = () => {
+        assetLoadedListeners.forEach(fn => { try { fn(); } catch {} });
+        if (typeof img.decode === 'function') {
+          img.decode().catch(() => {}).finally(done);
+        } else {
+          done();
+        }
+      };
+      img.addEventListener('load', onLoad, { once: true });
+      img.addEventListener('error', done, { once: true });
+      if (!img.src) {
+        img.src = src;
+      } else if (img.complete) {
+        if (img.naturalWidth > 0) onLoad();
+        else done();
+      }
+    });
+  }
+
+  async function preloadDocumentAssets(doc) {
+    const anns = (doc && Array.isArray(doc.annotations)) ? doc.annotations : [];
+    const seen = new Set();
+    const tasks = [];
+    for (const a of anns) {
+      if (!a || a.type !== 'sticker' || !a.imageData) continue;
+      if (seen.has(a.imageData)) continue;
+      seen.add(a.imageData);
+      tasks.push(preloadStickerImage(a.imageData));
+    }
+    if (tasks.length > 0) {
+      await Promise.all(tasks);
+    }
   }
 
   function drawCornerStepBadge(ctx, rc, x, y, num, fillColor, seed) {
@@ -995,7 +1053,7 @@
    * Renders the full Document (background screenshot + frame + all Rough.js annotations)
    * onto a target HTMLCanvasElement at the requested devicePixelRatio.
    */
-  function renderDocument(canvasEl, bgImage, doc, dprOverride) {
+  function renderDocument(canvasEl, bgImage, doc, dprOverride, opts = {}) {
     const layout = getFrameLayout(doc);
     const dpr = dprOverride || (doc.canvas && doc.canvas.devicePixelRatio) || 2;
     canvasEl.width = Math.round(layout.totalW * dpr);
@@ -1011,19 +1069,30 @@
 
     drawFrameBackdrop(ctx, rc, doc, layout);
 
-    // Draw base screenshot inside frame offset
-    ctx.save();
-    if (layout.frame !== 'none') {
-      drawRoundedRectPath(ctx, layout.offsetX, layout.offsetY, doc.canvas.width, doc.canvas.height, layout.frame === 'browser' ? 0 : 8);
-      ctx.clip();
-    }
-    if (bgImage && bgImage.naturalWidth > 0) {
-      ctx.drawImage(bgImage, layout.offsetX, layout.offsetY, doc.canvas.width, doc.canvas.height);
+    if (opts && opts.skipBg) {
+      // Leave image viewport transparent so live animated GIF <img> shows underneath
+      ctx.save();
+      if (layout.frame !== 'none') {
+        drawRoundedRectPath(ctx, layout.offsetX, layout.offsetY, doc.canvas.width, doc.canvas.height, layout.frame === 'browser' ? 0 : 8);
+        ctx.clip();
+      }
+      ctx.clearRect(layout.offsetX, layout.offsetY, doc.canvas.width, doc.canvas.height);
+      ctx.restore();
     } else {
-      ctx.fillStyle = '#FFFDF9';
-      ctx.fillRect(layout.offsetX, layout.offsetY, doc.canvas.width, doc.canvas.height);
+      // Draw base screenshot inside frame offset
+      ctx.save();
+      if (layout.frame !== 'none') {
+        drawRoundedRectPath(ctx, layout.offsetX, layout.offsetY, doc.canvas.width, doc.canvas.height, layout.frame === 'browser' ? 0 : 8);
+        ctx.clip();
+      }
+      if (bgImage && bgImage.naturalWidth > 0) {
+        ctx.drawImage(bgImage, layout.offsetX, layout.offsetY, doc.canvas.width, doc.canvas.height);
+      } else {
+        ctx.fillStyle = '#FFFDF9';
+        ctx.fillRect(layout.offsetX, layout.offsetY, doc.canvas.width, doc.canvas.height);
+      }
+      ctx.restore();
     }
-    ctx.restore();
 
     drawFrameBorder(ctx, rc, doc, layout);
 
@@ -1045,6 +1114,7 @@
     computeArrowAnchors,
     renderAnnotation,
     renderDocument,
+    preloadDocumentAssets,
     onAssetLoaded,
   };
 })(window);

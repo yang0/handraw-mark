@@ -3,11 +3,15 @@
 package desktop
 
 import (
+	"crypto/rand"
 	_ "embed"
+	"errors"
 	"log"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -39,6 +43,8 @@ type wailsHost struct {
 	hotkeys    *multiHotkeyManager
 	quitting   atomic.Bool
 	orbVisible atomic.Bool
+	snipLock   sync.Mutex
+	gif        atomic.Pointer[gifRecording]
 }
 
 func (h *wailsHost) windowTitle(appName string) string {
@@ -145,10 +151,16 @@ func (h *wailsHost) OpenDirectoryDialog() (string, error) {
 
 func (h *wailsHost) SaveFileDialog(defaultName string) (string, error) {
 	ns := h.curNS()
-	dlg := h.app.Dialog.SaveFile().
-		SetMessage(ns.DialogSavePNGTitle).
-		SetFilename(defaultName).
-		AddFilter(ns.DialogSavePNGFilter, "*.png")
+	dlg := h.app.Dialog.SaveFile().SetFilename(defaultName)
+	if strings.HasSuffix(strings.ToLower(defaultName), ".gif") {
+		lang := i18n.DefaultLang
+		if h.srv != nil && h.srv.Projects() != nil {
+			lang = h.srv.Projects().Language()
+		}
+		dlg.SetMessage(i18n.GIF(lang).Save).AddFilter("GIF (*.gif)", "*.gif")
+	} else {
+		dlg.SetMessage(ns.DialogSavePNGTitle).AddFilter(ns.DialogSavePNGFilter, "*.png")
+	}
 	if h.mainWin != nil {
 		dlg.AttachToWindow(h.mainWin)
 	}
@@ -179,7 +191,7 @@ func (h *wailsHost) OpenFolder(path string) error {
 }
 
 func (h *wailsHost) restoreOrbTopmostLocked() {
-	if !h.orbVisible.Load() {
+	if !h.orbVisible.Load() || h.gif.Load() != nil {
 		return
 	}
 	if h.orbWin == nil {
@@ -348,7 +360,7 @@ func (h *wailsHost) ShowOrbMenu() {
 	})
 	switch cmd {
 	case orbCmdSnipRegion:
-		go func() { _ = h.StartSnip("region") }()
+		go func() { _ = h.StartSnip("region:orb") }()
 	case orbCmdSnipWindow:
 		go func() {
 			if _, err := h.srv.PasteClipboardToProject(); err != nil {
@@ -356,7 +368,9 @@ func (h *wailsHost) ShowOrbMenu() {
 			}
 		}()
 	case orbCmdFullPage:
-		go func() { _ = h.StartSnip("scroll") }()
+		go func() { _ = h.StartSnip("scroll:orb") }()
+	case orbCmdGIF:
+		go func() { _ = h.StartSnip("gif:orb") }()
 	case orbCmdOpenMain:
 		h.ShowMain("")
 	case orbCmdHideOrb:
@@ -368,17 +382,41 @@ func (h *wailsHost) ShowOrbMenu() {
 }
 
 func (h *wailsHost) StartSnip(mode string) error {
+	h.snipLock.Lock()
+	defer h.snipLock.Unlock()
+	if h.gif.Load() != nil {
+		return errors.New("a GIF recording is already open")
+	}
+	fromOrb := false
+	if strings.HasSuffix(mode, ":orb") {
+		fromOrb = true
+		mode = strings.TrimSuffix(mode, ":orb")
+	}
 	if mode == "" {
 		mode = "region"
+	}
+	var gifToken string
+	var gifLabels *i18n.GIFStrings
+	if mode == "gif" && runtime.GOOS != "windows" {
+		return errors.New("GIF recording requires the Windows desktop app")
+	}
+	if runtime.GOOS == "windows" && h.gif.Load() == nil {
+		gifToken = rand.Text()
+		labels := i18n.GIF(h.srv.Projects().Language())
+		gifLabels = &labels
 	}
 
 	// Briefly hide the floating orb (and main window in scroll mode) so target windows underneath are exposed cleanly.
 	orbWasVisible := h.orbVisible.Load()
+	mainWasVisible := false
 	application.InvokeSync(func() {
 		if orbWasVisible && h.orbWin != nil {
 			hwnd := uintptr(h.orbWin.NativeWindow())
 			h.orbWin.Hide()
 			hideNativeWindow(hwnd)
+		}
+		if h.mainWin != nil && h.mainWin.IsVisible() && !h.mainWin.IsMinimised() {
+			mainWasVisible = true
 		}
 		if mode == "scroll" && h.mainWin != nil {
 			h.mainWin.Hide()
@@ -412,34 +450,40 @@ func (h *wailsHost) StartSnip(mode string) error {
 		filtered = append(filtered, w)
 	}
 
-	h.srv.SetSnipSession(&server.SnipSession{
-		Mode:    mode,
-		Shot:    shot,
-		X:       shot.X,
-		Y:       shot.Y,
-		Width:   shot.Width,
-		Height:  shot.Height,
-		Windows: filtered,
-	})
+	session := &server.SnipSession{
+		Mode:        mode,
+		GIFLabels:   gifLabels,
+		GIFToken:    gifToken,
+		SilentAdd:   fromOrb || !mainWasVisible,
+		RestoreMain: !fromOrb && mainWasVisible,
+		Shot:        shot,
+		X:           shot.X,
+		Y:           shot.Y,
+		Width:       shot.Width,
+		Height:      shot.Height,
+		Windows:     filtered,
+	}
+	h.srv.SetSnipSession(session)
 
 	application.InvokeSync(func() {
-		if h.snipWin != nil {
-			h.snipWin.Close()
-			h.snipWin = nil
+		h.closeSnipWindow()
+		url := h.addr + "/overlay.html?mode=" + mode + "&t=" + time.Now().Format("150405.000")
+		if gifToken != "" {
+			url += "&selectionId=" + gifToken
 		}
 		h.snipWin = h.app.Window.NewWithOptions(application.WebviewWindowOptions{
-			Name:            "snip-overlay",
-			Title:           "handraw-mark-snip",
-			URL:             h.addr + "/overlay.html?mode=" + mode + "&t=" + time.Now().Format("150405.000"),
-			Frameless:       true,
-			AlwaysOnTop:     true,
-			DisableResize:   true,
-			HideOnEscape:    false,
-			InitialPosition: application.WindowXY,
-			X:               shot.X,
-			Y:               shot.Y,
-			Width:           shot.Width,
-			Height:          shot.Height,
+			Name:             "snip-overlay",
+			Title:            "handraw-mark-snip",
+			URL:              url,
+			Frameless:        true,
+			AlwaysOnTop:      true,
+			DisableResize:    true,
+			HideOnEscape:     false,
+			InitialPosition:  application.WindowXY,
+			X:                shot.X,
+			Y:                shot.Y,
+			Width:            shot.Width,
+			Height:           shot.Height,
 			BackgroundColour: application.NewRGBA(20, 18, 16, 255),
 			Windows: application.WindowsWindow{
 				HiddenOnTaskbar:                   true,
@@ -447,6 +491,16 @@ func (h *wailsHost) StartSnip(mode string) error {
 			},
 		})
 		h.snipWin.Show()
+		if mode == "gif" {
+			window := h.snipWin
+			window.SetPhysicalBounds(application.Rect{X: shot.X, Y: shot.Y, Width: shot.Width, Height: shot.Height})
+			window.RegisterHook(events.Common.WindowClosing, func(e *application.WindowEvent) {
+				if h.snipWin == window && !h.quitting.Load() {
+					e.Cancel()
+					go h.CancelGIFSelection(session)
+				}
+			})
+		}
 		h.snipWin.Focus()
 	})
 	return nil
@@ -454,21 +508,20 @@ func (h *wailsHost) StartSnip(mode string) error {
 
 func (h *wailsHost) CloseSnip() {
 	application.InvokeSync(func() {
-		if h.snipWin != nil {
-			h.snipWin.Close()
-			h.snipWin = nil
-		}
+		h.closeSnipWindow()
 		h.restoreOrbTopmostLocked()
 	})
 }
 
 func (h *wailsHost) CloseSnipKeepOrbHidden() {
-	application.InvokeSync(func() {
-		if h.snipWin != nil {
-			h.snipWin.Close()
-			h.snipWin = nil
-		}
-	})
+	application.InvokeSync(h.closeSnipWindow)
+}
+
+func (h *wailsHost) closeSnipWindow() {
+	if window := h.snipWin; window != nil {
+		h.snipWin = nil
+		window.Close()
+	}
 }
 
 func (h *wailsHost) RestoreOrb() {
@@ -486,7 +539,7 @@ func (h *wailsHost) rebuildTrayMenu(lang string) {
 	menu := h.app.NewMenu()
 	menu.Add(ns.TrayOpenBoard).OnClick(func(*application.Context) { h.ShowMain("") })
 	menu.Add(ns.TraySnip + "  (" + cfg.Hotkeys.Region + ")").OnClick(func(*application.Context) {
-		go func() { _ = h.StartSnip("region") }()
+		go func() { _ = h.StartSnip("region:orb") }()
 	})
 	menu.Add(ns.TrayPasteClipboard + "  (" + cfg.Hotkeys.Window + ")").OnClick(func(*application.Context) {
 		go func() {
@@ -496,8 +549,13 @@ func (h *wailsHost) rebuildTrayMenu(lang string) {
 		}()
 	})
 	menu.Add(ns.TrayScrollCapture + "  (" + cfg.Hotkeys.FullPage + ")").OnClick(func(*application.Context) {
-		go func() { _ = h.StartSnip("scroll") }()
+		go func() { _ = h.StartSnip("scroll:orb") }()
 	})
+	if runtime.GOOS == "windows" {
+		menu.Add(i18n.GIF(lang).Record).OnClick(func(*application.Context) {
+			go func() { _ = h.StartSnip("gif:orb") }()
+		})
+	}
 	menu.AddSeparator()
 	menu.Add(ns.TrayToggleOrb + "  (" + cfg.Hotkeys.ToggleOrb + ")").OnClick(func(*application.Context) {
 		go h.ToggleOrb()
@@ -602,7 +660,7 @@ func Run(version string, srv *server.Server, addr string, startOrbOnly bool) err
 			WebviewUserDataPath:           filepath.Join(targets.ConfigDir(), "webview2"),
 		},
 		Mac: application.MacOptions{
-			ActivationPolicy:                                application.ActivationPolicyRegular,
+			ActivationPolicy: application.ActivationPolicyRegular,
 			ApplicationShouldTerminateAfterLastWindowClosed: false,
 		},
 		Linux: application.LinuxOptions{
@@ -611,6 +669,7 @@ func Run(version string, srv *server.Server, addr string, startOrbOnly bool) err
 		},
 		OnShutdown: func() {
 			h.quitting.Store(true)
+			h.abortGIFOnShutdown()
 			h.hotkeys.Stop()
 		},
 		ErrorHandler: func(err error) { log.Println("手绘图注:", err) },

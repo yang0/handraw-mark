@@ -720,6 +720,304 @@ FOCUS_MARQUEE_PHRASES = {
     },
 }
 
+ORB_SILENT_PHRASES = {
+    "en-US": {
+        "✓ 图片已收录": "✓ Image Saved",
+        "✓ 图片收录到项目 (Enter)": "✓ Save to Project (Enter)",
+        "✎ 收录并打开窗口": "✎ Save & Open Window",
+        "滚动截图中…": "Scrolling…",
+    },
+    "zh-TW": {
+        "✓ 图片已收录": "✓ 圖片已收錄",
+        "✓ 图片收录到项目 (Enter)": "✓ 收錄到專案 (Enter)",
+        "✎ 收录并打开窗口": "✎ 收錄並開啟視窗",
+        "滚动截图中…": "捲動截圖中…",
+    },
+    "ja-JP": {
+        "✓ 图片已收录": "✓ 画像を取り込みました",
+        "✓ 图片收录到项目 (Enter)": "✓ プロジェクトに追加 (Enter)",
+        "✎ 收录并打开窗口": "✎ 追加してウィンドウを開く",
+        "滚动截图中…": "スクロール撮影中…",
+    },
+    "ko-KR": {
+        "✓ 图片已收录": "✓ 이미지 저장됨",
+        "✓ 图片收录到项目 (Enter)": "✓ 프로젝트에 추가 (Enter)",
+        "✎ 收录并打开窗口": "✎ 추가 후 창 열기",
+        "滚动截图中…": "스크롤 캡처 중…",
+    },
+    "de-DE": {
+        "✓ 图片已收录": "✓ Bild erfasst",
+        "✓ 图片收录到项目 (Enter)": "✓ Zum Projekt (Enter)",
+        "✎ 收录并打开窗口": "✎ Hinzufügen & Öffnen",
+        "滚动截图中…": "Scroll-Aufnahme…",
+    },
+    "fr-FR": {
+        "✓ 图片已收录": "✓ Image ajoutée",
+        "✓ 图片收录到项目 (Enter)": "✓ Ajouter au projet (Entrée)",
+        "✎ 收录并打开窗口": "✎ Ajouter et ouvrir",
+        "滚动截图中…": "Capture défilante…",
+    },
+    "es-ES": {
+        "✓ 图片已收录": "✓ Imagen guardada",
+        "✓ 图片收录到项目 (Enter)": "✓ Añadir al proyecto (Enter)",
+        "✎ 收录并打开窗口": "✎ Añadir y abrir",
+        "滚动截图中…": "Captura con scroll…",
+    },
+    "pt-BR": {
+        "✓ 图片已收录": "✓ Imagem salva",
+        "✓ 图片收录到项目 (Enter)": "✓ Salvar no projeto (Enter)",
+        "✎ 收录并打开窗口": "✎ Salvar e abrir",
+        "滚动截图中…": "Capturando rolagem…",
+    },
+    "ru-RU": {
+        "✓ 图片已收录": "✓ Сохранено",
+        "✓ 图片收录到项目 (Enter)": "✓ Добавить в проект (Enter)",
+        "✎ 收录并打开窗口": "✎ Добавить и открыть",
+        "滚动截图中…": "Прокрутка…",
+    },
+    "it-IT": {
+        "✓ 图片已收录": "✓ Immagine salvata",
+        "✓ 图片收录到项目 (Enter)": "✓ Aggiungi al progetto (Invio)",
+        "✎ 收录并打开窗口": "✎ Aggiungi e apri",
+        "滚动截图中…": "Cattura scorrimento…",
+    },
+    "ar-SA": {
+        "✓ 图片已收录": "✓ تم حفظ الصورة",
+        "✓ 图片收录到项目 (Enter)": "✓ إضافة للمشروع (Enter)",
+        "✎ 收录并打开窗口": "✎ إضافة وفتح النافذة",
+        "滚动截图中…": "التقاط بالتمرير…",
+    },
+}
+
+FOCUS_COPY_CTX_PHRASES = {
+    "en-US": {
+        "复制合成图到剪贴板": "Copy Image to Clipboard",
+        "粘贴": "Paste",
+        "剪贴板暂无图片": "No image in clipboard",
+        "已粘贴为上层贴纸，可拖拽缩放与编号": "Pasted as top sticker — drag, resize, or number it",
+        "录制 GIF 动图（框选区域或点击窗口）": "Record GIF (drag region or click window)",
+    },
+    "zh-TW": {
+        "复制合成图到剪贴板": "複製合成圖到剪貼簿",
+        "粘贴": "貼上",
+        "剪贴板暂无图片": "剪貼簿暫無圖片",
+        "已粘贴为上层贴纸，可拖拽缩放与编号": "已貼上為上層貼紙，可拖曳縮放與編號",
+        "录制 GIF 动图（框选区域或点击窗口）": "錄製 GIF 動圖（框選區域或點選視窗）",
+    },
+    "ja-JP": {
+        "复制合成图到剪贴板": "合成画像をクリップボードにコピー",
+        "粘贴": "貼り付け",
+        "剪贴板暂无图片": "クリップボードに画像がありません",
+        "已粘贴为上层贴纸，可拖拽缩放与编号": "ステッカーとして上に貼り付けました（拡大縮小・番号付け可）",
+        "录制 GIF 动图（框选区域或点击窗口）": "GIF を録画（範囲ドラッグまたはウィンドウ選択）",
+    },
+    "ko-KR": {
+        "复制合成图到剪贴板": "합성 이미지를 클립보드에 복사",
+        "粘贴": "붙여넣기",
+        "剪贴板暂无图片": "클립보드에 이미지가 없습니다",
+        "已粘贴为上层贴纸，可拖拽缩放与编号": "상단 스티커로 붙여넣었습니다 (크기 조절 및 번호 지정 가능)",
+        "录制 GIF 动图（框选区域或点击窗口）": "GIF 녹화 (영역 드래그 또는 창 클릭)",
+    },
+    "de-DE": {
+        "复制合成图到剪贴板": "Gesamtbild in Zwischenablage kopieren",
+        "粘贴": "Einfügen",
+        "剪贴板暂无图片": "Kein Bild in der Zwischenablage",
+        "已粘贴为上层贴纸，可拖拽缩放与编号": "Als Sticker eingefügt – verschieben, skalieren & nummerieren",
+        "录制 GIF 动图（框选区域或点击窗口）": "GIF aufnehmen (Bereich ziehen oder Fenster klicken)",
+    },
+    "fr-FR": {
+        "复制合成图到剪贴板": "Copier l'image composée",
+        "粘贴": "Coller",
+        "剪贴板暂无图片": "Aucune image dans le presse-papiers",
+        "已粘贴为上层贴纸，可拖拽缩放与编号": "Collé en autocollant supérieur (redimensionnable et numéroté)",
+        "录制 GIF 动图（框选区域或点击窗口）": "Enregistrer un GIF (zone ou fenêtre)",
+    },
+    "es-ES": {
+        "复制合成图到剪贴板": "Copiar imagen combinada",
+        "粘贴": "Pegar",
+        "剪贴板暂无图片": "No hay imagen en el portapapeles",
+        "已粘贴为上层贴纸，可拖拽缩放与编号": "Pegado como sticker superior (arrastrable, escalable y numerable)",
+        "录制 GIF 动图（框选区域或点击窗口）": "Grabar GIF (arrastrar área o elegir ventana)",
+    },
+    "pt-BR": {
+        "复制合成图到剪贴板": "Copiar imagem combinada",
+        "粘贴": "Colar",
+        "剪贴板暂无图片": "Nenhuma imagem na área de transferência",
+        "已粘贴为上层贴纸，可拖拽缩放与编号": "Colado como sticker superior (arraste, redimensione ou numere)",
+        "录制 GIF 动图（框选区域或点击窗口）": "Gravar GIF (selecionar área ou janela)",
+    },
+    "ru-RU": {
+        "复制合成图到剪贴板": "Копировать итоговое изображение",
+        "粘贴": "Вставить",
+        "剪贴板暂无图片": "В буфере обмена нет изображения",
+        "已粘贴为上层贴纸，可拖拽缩放与编号": "Вставлено как стикер — можно двигать, масштабировать и нумеровать",
+        "录制 GIF 动图（框选区域或点击窗口）": "Записать GIF (выделите область или окно)",
+    },
+    "it-IT": {
+        "复制合成图到剪贴板": "Copia immagine composta",
+        "粘贴": "Incolla",
+        "剪贴板暂无图片": "Nessuna immagine negli appunti",
+        "已粘贴为上层贴纸，可拖拽缩放与编号": "Incollato come sticker in primo piano (ridimensionabile e numerabile)",
+        "录制 GIF 动图（框选区域或点击窗口）": "Registra GIF (seleziona area o finestra)",
+    },
+    "ar-SA": {
+        "复制合成图到剪贴板": "نسخ الصورة المدمجة للحافظة",
+        "粘贴": "لصق",
+        "剪贴板暂无图片": "لا توجد صورة في الحافظة",
+        "已粘贴为上层贴纸，可拖拽缩放与编号": "تم اللصق كملصق علوي قابل للسحب والتحجيم والترقيم",
+        "录制 GIF 动图（框选区域或点击窗口）": "تسجيل GIF (اسحب منطقة أو انقر نافذة)",
+    },
+}
+
+GIF_ANNOTATE_PHRASES = {
+    "en-US": {
+        "暂停": "Pause",
+        "播放": "Play",
+        "暂停或播放 GIF 以便精准对位标注": "Pause or play GIF to align annotations precisely",
+        "导出 GIF": "Export GIF",
+        "另存为 GIF…": "Save As GIF…",
+        "导出带标注动态 GIF": "Export Annotated GIF",
+        "正在合成带标注动态 GIF…": "Composing annotated GIF…",
+        "已导出带标注动态 GIF：": "Exported annotated GIF: ",
+        "✓ GIF 已收录": "✓ GIF Saved",
+        "已收录录制的 GIF 到当前项目": "Recorded GIF added to current project",
+    },
+    "zh-TW": {
+        "暂停": "暫停",
+        "播放": "播放",
+        "暂停或播放 GIF 以便精准对位标注": "暫停或播放 GIF 以便精準對位標註",
+        "导出 GIF": "匯出 GIF",
+        "另存为 GIF…": "另存新檔 GIF…",
+        "导出带标注动态 GIF": "匯出含標註動態 GIF",
+        "正在合成带标注动态 GIF…": "正在合成含標註動態 GIF…",
+        "已导出带标注动态 GIF：": "已匯出含標註動態 GIF：",
+        "✓ GIF 已收录": "✓ GIF 已收錄",
+        "已收录录制的 GIF 到当前项目": "已收錄錄製的 GIF 到目前專案",
+    },
+    "ja-JP": {
+        "暂停": "一時停止",
+        "播放": "再生",
+        "暂停或播放 GIF 以便精准对位标注": "GIF を一時停止／再生して正確に注釈を配置",
+        "导出 GIF": "GIF 保存",
+        "另存为 GIF…": "別名で GIF 保存…",
+        "导出带标注动态 GIF": "注釈付き GIF を書き出し",
+        "正在合成带标注动态 GIF…": "注釈付き GIF を合成中…",
+        "已导出带标注动态 GIF：": "注釈付き GIF を書き出しました：",
+        "✓ GIF 已收录": "✓ GIF を取り込みました",
+        "已收录录制的 GIF 到当前项目": "録画した GIF をプロジェクトに追加しました",
+    },
+    "ko-KR": {
+        "暂停": "일시정지",
+        "播放": "재생",
+        "暂停或播放 GIF 以便精准对位标注": "정확한 주석 배치를 위해 GIF 일시정지/재생",
+        "导出 GIF": "GIF 내보내기",
+        "另存为 GIF…": "GIF 다른 이름으로 저장…",
+        "导出带标注动态 GIF": "주석 포함 GIF 내보내기",
+        "正在合成带标注动态 GIF…": "주석 포함 GIF 합성 중…",
+        "已导出带标注动态 GIF：": "주석 포함 GIF 저장됨: ",
+        "✓ GIF 已收录": "✓ GIF 저장됨",
+        "已收录录制的 GIF 到当前项目": "녹화한 GIF가 현재 프로젝트에 추가되었습니다",
+    },
+    "de-DE": {
+        "暂停": "Pause",
+        "播放": "Abspielen",
+        "暂停或播放 GIF 以便精准对位标注": "GIF pausieren/abspielen für präzise Anmerkungen",
+        "导出 GIF": "GIF exportieren",
+        "另存为 GIF…": "Als GIF speichern unter…",
+        "导出带标注动态 GIF": "Annotiertes GIF exportieren",
+        "正在合成带标注动态 GIF…": "Annotiertes GIF wird erstellt…",
+        "已导出带标注动态 GIF：": "Annotiertes GIF exportiert: ",
+        "✓ GIF 已收录": "✓ GIF erfasst",
+        "已收录录制的 GIF 到当前项目": "Aufgenommenes GIF zum Projekt hinzugefügt",
+    },
+    "fr-FR": {
+        "暂停": "Pause",
+        "播放": "Lire",
+        "暂停或播放 GIF 以便精准对位标注": "Mettre en pause ou lire le GIF pour aligner les annotations",
+        "导出 GIF": "Exporter GIF",
+        "另存为 GIF…": "Enregistrer sous GIF…",
+        "导出带标注动态 GIF": "Exporter le GIF annoté",
+        "正在合成带标注动态 GIF…": "Composition du GIF annoté…",
+        "已导出带标注动态 GIF：": "GIF annoté exporté : ",
+        "✓ GIF 已收录": "✓ GIF ajouté",
+        "已收录录制的 GIF 到当前项目": "GIF enregistré ajouté au projet actuel",
+    },
+    "es-ES": {
+        "暂停": "Pausar",
+        "播放": "Reproducir",
+        "暂停或播放 GIF 以便精准对位标注": "Pausar o reproducir el GIF para alinear anotaciones",
+        "导出 GIF": "Exportar GIF",
+        "另存为 GIF…": "Guardar como GIF…",
+        "导出带标注动态 GIF": "Exportar GIF anotado",
+        "正在合成带标注动态 GIF…": "Componiendo GIF anotado…",
+        "已导出带标注动态 GIF：": "GIF anotado exportado: ",
+        "✓ GIF 已收录": "✓ GIF guardado",
+        "已收录录制的 GIF 到当前项目": "GIF grabado añadido al proyecto actual",
+    },
+    "pt-BR": {
+        "暂停": "Pausar",
+        "播放": "Reproduzir",
+        "暂停或播放 GIF 以便精准对位标注": "Pausar ou reproduzir o GIF para alinhar anotações",
+        "导出 GIF": "Exportar GIF",
+        "另存为 GIF…": "Salvar como GIF…",
+        "导出带标注动态 GIF": "Exportar GIF anotado",
+        "正在合成带标注动态 GIF…": "Compondo GIF anotado…",
+        "已导出带标注动态 GIF：": "GIF anotado exportado: ",
+        "✓ GIF 已收录": "✓ GIF salvo",
+        "已收录录制的 GIF 到当前项目": "GIF gravado adicionado ao projeto atual",
+    },
+    "ru-RU": {
+        "暂停": "Пауза",
+        "播放": "Воспр.",
+        "暂停或播放 GIF 以便精准对位标注": "Пауза/воспроизведение GIF для точной разметки",
+        "导出 GIF": "Экспорт GIF",
+        "另存为 GIF…": "Сохранить как GIF…",
+        "导出带标注动态 GIF": "Экспортировать GIF с разметкой",
+        "正在合成带标注动态 GIF…": "Сборка GIF с разметкой…",
+        "已导出带标注动态 GIF：": "GIF с разметкой сохранён: ",
+        "✓ GIF 已收录": "✓ GIF добавлен",
+        "已收录录制的 GIF 到当前项目": "Записанный GIF добавлен в текущий проект",
+    },
+    "it-IT": {
+        "暂停": "Pausa",
+        "播放": "Riproduci",
+        "暂停或播放 GIF 以便精准对位标注": "Metti in pausa o riproduci la GIF per allineare le annotazioni",
+        "导出 GIF": "Esporta GIF",
+        "另存为 GIF…": "Salva come GIF…",
+        "导出带标注动态 GIF": "Esporta GIF annotata",
+        "正在合成带标注动态 GIF…": "Creazione GIF annotata…",
+        "已导出带标注动态 GIF：": "GIF annotata esportata: ",
+        "✓ GIF 已收录": "✓ GIF salvata",
+        "已收录录制的 GIF 到当前项目": "GIF registrata aggiunta al progetto attuale",
+    },
+    "ar-SA": {
+        "暂停": "إيقاف مؤقت",
+        "播放": "تشغيل",
+        "暂停或播放 GIF 以便精准对位标注": "إيقاف أو تشغيل GIF لضبط موضع الشروحات بدقة",
+        "导出 GIF": "تصدير GIF",
+        "另存为 GIF…": "حفظ كـ GIF باسم…",
+        "导出带标注动态 GIF": "تصدير GIF مع الشروحات",
+        "正在合成带标注动态 GIF…": "جارٍ دمج GIF مع الشروحات…",
+        "已导出带标注动态 GIF：": "تم تصدير GIF مع الشروحات: ",
+        "✓ GIF 已收录": "✓ تم حفظ GIF",
+        "已收录录制的 GIF 到当前项目": "تمت إضافة GIF المسجل إلى المشروع الحالي",
+    },
+}
+
+ORB_SILENT_PATTERNS = {
+    "en-US": [{"re": r"^\+(\d+) 张 · (.+)$", "out": "+$1 · $2"}, {"re": r"^(\d+) 帧$", "out": "$1 frames"}],
+    "zh-TW": [{"re": r"^\+(\d+) 张 · (.+)$", "out": "+$1 張 · $2"}, {"re": r"^(\d+) 帧$", "out": "$1 幀"}],
+    "ja-JP": [{"re": r"^\+(\d+) 张 · (.+)$", "out": "+$1 枚 · $2"}, {"re": r"^(\d+) 帧$", "out": "$1 コマ"}],
+    "ko-KR": [{"re": r"^\+(\d+) 张 · (.+)$", "out": "+$1장 · $2"}, {"re": r"^(\d+) 帧$", "out": "$1프레임"}],
+    "de-DE": [{"re": r"^\+(\d+) 张 · (.+)$", "out": "+$1 · $2"}, {"re": r"^(\d+) 帧$", "out": "$1 Bilder"}],
+    "fr-FR": [{"re": r"^\+(\d+) 张 · (.+)$", "out": "+$1 · $2"}, {"re": r"^(\d+) 帧$", "out": "$1 vues"}],
+    "es-ES": [{"re": r"^\+(\d+) 张 · (.+)$", "out": "+$1 · $2"}, {"re": r"^(\d+) 帧$", "out": "$1 capt."}],
+    "pt-BR": [{"re": r"^\+(\d+) 张 · (.+)$", "out": "+$1 · $2"}, {"re": r"^(\d+) 帧$", "out": "$1 quadros"}],
+    "ru-RU": [{"re": r"^\+(\d+) 张 · (.+)$", "out": "+$1 · $2"}, {"re": r"^(\d+) 帧$", "out": "$1 кадр."}],
+    "it-IT": [{"re": r"^\+(\d+) 张 · (.+)$", "out": "+$1 · $2"}, {"re": r"^(\d+) 帧$", "out": "$1 fotogr."}],
+    "ar-SA": [{"re": r"^\+(\d+) 张 · (.+)$", "out": "+$1 · $2"}, {"re": r"^(\d+) 帧$", "out": "$1 لقطة"}],
+}
+
 for code, meta, data in PACKS:
     phrases = dict(data.get("phrases", {}))
     patterns = list(data.get("patterns", []))
@@ -741,6 +1039,14 @@ for code, meta, data in PACKS:
         phrases.update(EXPORT_MENU_PHRASES[code])
     if code in FOCUS_MARQUEE_PHRASES:
         phrases.update(FOCUS_MARQUEE_PHRASES[code])
+    if code in ORB_SILENT_PHRASES:
+        phrases.update(ORB_SILENT_PHRASES[code])
+    if code in FOCUS_COPY_CTX_PHRASES:
+        phrases.update(FOCUS_COPY_CTX_PHRASES[code])
+    if code in GIF_ANNOTATE_PHRASES:
+        phrases.update(GIF_ANNOTATE_PHRASES[code])
+    if code in ORB_SILENT_PATTERNS:
+        patterns.extend(ORB_SILENT_PATTERNS[code])
     if code in UPDATE_PATTERNS:
         patterns.append(UPDATE_PATTERNS[code])
     if code in BLANK_PAGE_PATTERNS:

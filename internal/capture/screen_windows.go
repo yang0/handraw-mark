@@ -34,19 +34,22 @@ type DesktopShot struct {
 	Height int
 }
 
-// CaptureFullDesktop captures the entire Windows virtual desktop using BitBlt.
-func CaptureFullDesktop() (*DesktopShot, error) {
-	procSetProcessDpiAware.Call()
-
+func virtualDesktopBounds() image.Rectangle {
 	vx, _, _ := procGetSystemMetrics.Call(smXVirtualScreen)
 	vy, _, _ := procGetSystemMetrics.Call(smYVirtualScreen)
 	vw, _, _ := procGetSystemMetrics.Call(smCXVirtualScreen)
 	vh, _, _ := procGetSystemMetrics.Call(smCYVirtualScreen)
 
-	x := int(int32(vx))
-	y := int(int32(vy))
-	w := int(int32(vw))
-	h := int(int32(vh))
+	x, y := int(int32(vx)), int(int32(vy))
+	return image.Rectangle{Min: image.Pt(x, y), Max: image.Pt(x+int(int32(vw)), y+int(int32(vh)))}
+}
+
+// CaptureFullDesktop captures the entire Windows virtual desktop using BitBlt.
+func CaptureFullDesktop() (*DesktopShot, error) {
+	procSetProcessDpiAware.Call()
+	bounds := virtualDesktopBounds()
+	x, y := bounds.Min.X, bounds.Min.Y
+	w, h := bounds.Dx(), bounds.Dy()
 	if w <= 0 || h <= 0 {
 		return nil, errors.New("desktop screen dimensions unavailable")
 	}

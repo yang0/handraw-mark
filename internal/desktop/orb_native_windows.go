@@ -37,13 +37,13 @@ const (
 	swpShowWindow    = 0x0040
 	swpHideWindow    = 0x0080
 
-	mfString      = 0x0000
-	mfSeparator   = 0x0800
-	tpmLeftAlign  = 0x0000
-	tpmTopAlign   = 0x0000
-	tpmReturnCmd  = 0x0100
-	tpmRightBtn   = 0x0002
-	wmNull        = 0x0000
+	mfString     = 0x0000
+	mfSeparator  = 0x0800
+	tpmLeftAlign = 0x0000
+	tpmTopAlign  = 0x0000
+	tpmReturnCmd = 0x0100
+	tpmRightBtn  = 0x0002
+	wmNull       = 0x0000
 )
 
 const (
@@ -53,7 +53,16 @@ const (
 	orbCmdOpenMain   = 104
 	orbCmdHideOrb    = 105
 	orbCmdQuit       = 106
+	orbCmdGIF        = 107
 )
+
+var procSetWindowDisplayAffinity = user32HK.NewProc("SetWindowDisplayAffinity")
+
+func excludeWindowFromCapture(hwnd uintptr) bool {
+	const excludeFromCapture = 0x11
+	ok, _, _ := procSetWindowDisplayAffinity.Call(hwnd, excludeFromCapture)
+	return ok != 0
+}
 
 type winPoint struct {
 	X, Y int32
@@ -109,6 +118,7 @@ func showOrbContextMenu(hwnd uintptr, lang string) int {
 	addItem(orbCmdSnipRegion, ns.OrbSnip)
 	addItem(orbCmdSnipWindow, ns.OrbPasteClipboard)
 	addItem(orbCmdFullPage, ns.OrbScrollCapture)
+	addItem(orbCmdGIF, i18n.GIF(lang).Record)
 	addSep()
 	addItem(orbCmdOpenMain, ns.OrbOpenBoard)
 	addSep()

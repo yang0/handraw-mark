@@ -2,9 +2,9 @@
 
 # Handraw Mark
 
-Un software de **gestión y anotación de capturas de pantalla diseñado a medida para agentes de IA**.
+Un software de **gestión y anotación de capturas de pantalla y GIF diseñado a medida para agentes de IA**.
 
-Recopila imágenes manualmente de varias formas con la barra flotante o deja que la IA tome las pantallas, pídele después que añada las anotaciones y revisa todo en **modo presentación PPT** o sobre una **pizarra infinita**, conservando siempre el control manual.
+Recopila imágenes y graba GIF manualmente con la barra flotante o deja que la IA tome las pantallas, pídele después que añada las anotaciones y revisa todo en **modo presentación PPT** o sobre una **pizarra infinita**, conservando siempre el control manual.
 
 ![Gestor y editor de capturas diseñado para agentes de IA](docs/screenshots/es-ES/01-hero-focus.webp)
 
@@ -12,34 +12,45 @@ Recopila imágenes manualmente de varias formas con la barra flotante o deja que
 
 ## Flujo de trabajo principal
 
-### 1. Capturar y recopilar: barra flotante (4 modos) o captura con IA
+### 1. Capturar, grabar GIF y recopilar: barra flotante (5 modos) o captura con IA
 
 <img src="docs/screenshots/es-ES/05-orb-bar.webp" alt="Barra flotante de escritorio" width="320">
 
-- **Barra flotante de escritorio (4 formas manuales de añadir imágenes)**:
+- **Barra flotante de escritorio (5 formas manuales de recopilar contenido)**:
   - Captura inteligente con ajuste automático a ventana o región libre (`Alt+Shift+A`)
-  - Pegado en un clic desde el portapapeles: imágenes o archivos copiados (`Alt+Shift+W`)
   - Captura larga con desplazamiento en navegadores y apps de escritorio (`Alt+Shift+F`)
+  - **Grabación de GIF por región** en un clic, con cursor incluido y guardado automático en el proyecto (Windows)
+  - Pegado desde el portapapeles mediante atajo (`Alt+Shift+W`) o menú contextual
   - Arrastrar y soltar imágenes web, archivos locales o capturas de chat sobre la barra
 - **Captura con IA**: conecta Claude Code, Cursor o Codex mediante `handraw-mark mcp` para que el agente abra tu aplicación o web y capture pantallas individuales o flujos paso a paso.
+
+#### Grabación de GIF, anotación en vivo y exportación animada (Windows)
+
+Pulsa el botón **GIF** de la barra flotante (o el menú contextual / bandeja del sistema), selecciona cualquier zona de la pantalla y graba a 10 FPS hasta 30 segundos con el cursor del ratón incluido y un marco sutil que no aparece en la grabación. Al detenerla, el GIF se guarda en `exports/` y entra automáticamente en tu proyecto activo sin interrumpir tu ventana. Se reproduce en vivo en la pizarra infinita, el editor individual y el modo PPT: pausa en cualquier instante para añadir flechas, números de paso, resaltados, pixelado o pegatinas y exporta un **GIF animado con todas tus anotaciones integradas en cada fotograma**.
+
+**Casos de uso prácticos:**
+
+- **Reportes de bugs y revisiones de PR**: graba un fallo visual de 6 segundos con el recorrido del ratón, señala el botón roto con una flecha roja y una nota, exporta el GIF anotado y suéltalo directo en GitHub Issues, Linear o Slack.
+- **Tutoriales y documentación de producto**: captura un flujo de arrastrar y soltar o varios clics de menú, superpón pasos numerados (`1` `2` `3`) y recuadros destacados, e incrusta el GIF ligero en Notion o Markdown sin reproductores de vídeo.
+- **Comparativa de animaciones y ejecuciones de IA**: coloca varios GIF junto a capturas fijas en la pizarra infinita o en una tabla comparativa para revisar microinteracciones antes/después o ejecuciones de agentes IA, y preséntalos en modo PPT.
 
 ### 2. Anotar automáticamente las capturas con IA
 
 Con las capturas ya guardadas, la IA detecta la posición de los controles, evita tapar textos y dibuja flechas a mano, números de paso, resaltados y pixelado de claves privadas en tiempo real.
 
-Cada anotación sigue siendo un vector editable dentro de archivos PNG reversibles: mueve cualquier flecha en cualquier momento o vuelve a arrastrar un PNG exportado para editarlo sin repetir capturas.
+Cada anotación sigue siendo un vector editable dentro de archivos PNG reversibles (y también se superpone sobre GIF animados): mueve cualquier flecha en cualquier momento o vuelve a arrastrar un PNG exportado para editarlo sin repetir capturas.
 
-### 3. Dos formas de gestionar y ver tus capturas
+### 3. Dos formas de gestionar y ver tu material
 
 #### 1) Vista individual en modo PPT
 
-Navega captura a captura desde la barra lateral, reordena las diapositivas arrastrando o recorre varias pantallas en modo presentación PPT.
+Navega captura a captura entre imágenes y GIF desde la barra lateral, reordena las diapositivas arrastrando o recorre varias pantallas en modo presentación PPT.
 
 ![Navegación individual en modo presentación PPT](docs/screenshots/es-ES/04-ppt-present.webp)
 
 #### 2) Gestión y vista general en pizarra infinita
 
-Organiza todas tus capturas juntas en una pizarra infinita con secciones, notas adhesivas y tablas para controlar capturas, descripciones, enlaces y estado de revisión.
+Organiza todas tus capturas y GIF en bucle juntos en una pizarra infinita con secciones, notas adhesivas y tablas para controlar medios, descripciones, enlaces y estado de revisión.
 
 ![Organización de múltiples capturas en la pizarra infinita](docs/screenshots/es-ES/02-ai-board.webp)
 
@@ -83,7 +94,7 @@ Prompt de ejemplo:
 
 ## Inicio rápido
 
-- **Ejecución directa**: descarga `handraw-mark.exe` desde [Releases](https://github.com/yang0/handraw-mark/releases) y haz doble clic; funciona sin conexión, recuerda ventana y modo, y avisa de nuevas versiones en GitHub con un icono pulsante.
+- **Ejecución directa**: descarga `handraw-mark.exe` (Windows) o `handraw-mark-darwin-arm64.zip` / `amd64.zip` (macOS Apple Silicon M1–M6 e Intel) desde [Releases](https://github.com/yang0/handraw-mark/releases); funciona sin conexión, recuerda ventana y modo, y avisa de nuevas versiones en GitHub con un icono pulsante.
 - **Compilar desde código fuente** (Go 1.26+):
 
 ```bash

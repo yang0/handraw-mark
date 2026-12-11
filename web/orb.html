@@ -19,7 +19,7 @@
     }
 
     .orb-pill {
-      width: 248px;
+      width: 216px;
       height: 52px;
       border-radius: 999px;
       background: linear-gradient(180deg, rgba(255, 253, 249, 0.99), rgba(249, 244, 234, 0.98));
@@ -31,6 +31,8 @@
       gap: 5px;
       transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease;
     }
+    .orb-pill.has-gif { width: 248px; }
+    .mini-btn[hidden] { display: none; }
 
     .orb-pill.drop-active {
       background: #FFF3EE;
@@ -40,8 +42,10 @@
     }
 
     .orb-pill.flash-ok {
-      background: #EEF8F2;
-      border-color: #286E49;
+      background: #EAF8F0;
+      border-color: #1F7A4D;
+      box-shadow: 0 0 0 3px rgba(31, 122, 77, 0.24), 0 10px 26px rgba(31, 122, 77, 0.22);
+      transform: scale(1.02);
     }
 
     .orb-pill.flash-err {
@@ -160,20 +164,19 @@
       </svg>
     </button>
 
-    <button class="mini-btn" id="btn-paste" title="剪贴板贴图入库：把刚复制的图片一键加入当前项目 (Alt+Shift+W)">
-      <svg width="15" height="15" viewBox="0 0 24 24" fill="none">
-        <path d="M9 4h6a1.5 1.5 0 0 1 1.5 1.5V7h-9V5.5A1.5 1.5 0 0 1 9 4Z" fill="#FEF3C7" stroke="#D97706" stroke-width="1.8" stroke-linejoin="round"/>
-        <rect x="4.5" y="6" width="15" height="15.5" rx="2.5" fill="#FFFBEB" stroke="#D97706" stroke-width="1.85"/>
-        <path d="M8 16.5 11 13l2.2 2.4 1.6-1.8 2.2 2.9H8Z" fill="#F59E0B"/>
-        <circle cx="15" cy="10.5" r="1.2" fill="#C94B30"/>
-      </svg>
-    </button>
-
     <button class="mini-btn" id="btn-web" title="当前窗口滚动截长图（支持微信/浏览器/任意应用，Alt+Shift+F）">
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none">
         <rect x="4" y="2.5" width="16" height="19" rx="2.5" fill="#DBEAFE" stroke="#2563EB" stroke-width="1.85"/>
         <path d="M8 7h8M8 10.5h8" stroke="#2563EB" stroke-width="1.6" stroke-linecap="round"/>
         <path d="M12 13.5v5.5m0 0-2.5-2.5m2.5 2.5 2.5-2.5" stroke="#C94B30" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </button>
+
+    <button class="mini-btn" id="btn-gif" title="录制 GIF 动图（框选区域或点击窗口）" hidden>
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none">
+        <rect x="2.8" y="5" width="18.4" height="14" rx="3.2" fill="#FCE6DF" stroke="#C94B30" stroke-width="1.85"/>
+        <circle cx="9.2" cy="12" r="2.7" fill="#C94B30"/>
+        <path d="M14.5 9.5h3.5M14.5 12h2.8M14.5 14.5h3.5" stroke="#C94B30" stroke-width="1.7" stroke-linecap="round"/>
       </svg>
     </button>
 
@@ -198,16 +201,20 @@
       metaEl.textContent = `${count} 张 · 拖图入库`;
     }
 
+    function tr(s) {
+      return (window.I18N && typeof window.I18N.tr === 'function') ? window.I18N.tr(s) : s;
+    }
+
     function flashStatus(kind, title, sub) {
       orb.classList.remove('flash-ok', 'flash-err');
       orb.classList.add(kind === 'err' ? 'flash-err' : 'flash-ok');
-      nameEl.textContent = title;
-      metaEl.textContent = sub || curProject.name || '当前项目';
+      nameEl.textContent = tr(title);
+      metaEl.textContent = tr(sub || curProject.name || '当前项目');
       clearTimeout(flashStatus._t);
       flashStatus._t = setTimeout(() => {
         orb.classList.remove('flash-ok', 'flash-err');
         renderProject(curProject);
-      }, 2100);
+      }, 2600);
     }
 
     async function post(url, body) {
@@ -235,18 +242,9 @@
       post('/api/orb/menu').catch(() => {});
     });
 
-    document.getElementById('btn-snip').onclick = () => post('/api/snip/start', { mode: 'region' }).catch(() => {});
-    document.getElementById('btn-paste').onclick = async () => {
-      nameEl.textContent = '读取剪贴板…';
-      try {
-        const res = await post('/api/orb/paste');
-        if (res && res.project) curProject = res.project;
-        flashStatus('ok', `✓ 剪贴板入库 +${res.count || 1} 张`, curProject.name);
-      } catch (err) {
-        flashStatus('err', '剪贴板无图片', String(err.message || '').slice(0, 18));
-      }
-    };
-    document.getElementById('btn-web').onclick = () => post('/api/snip/start', { mode: 'scroll' }).catch(() => {});
+    document.getElementById('btn-snip').onclick = () => post('/api/snip/start', { mode: 'region', source: 'orb' }).catch(() => {});
+    document.getElementById('btn-web').onclick = () => post('/api/snip/start', { mode: 'scroll', source: 'orb' }).catch(() => {});
+    document.getElementById('btn-gif').onclick = () => post('/api/snip/start', { mode: 'gif', source: 'orb' }).catch(() => {});
     document.getElementById('btn-open').onclick = () => post('/api/host/action', { action: 'show-main' }).catch(() => {});
 
     function readFileAsDataURL(file) {
@@ -406,7 +404,7 @@
         }
 
         if (added > 0) {
-          flashStatus('ok', `✓ 已收录 +${added} 张`, curProject.name);
+          flashStatus('ok', '✓ 图片已收录', `+${added} 张 · ${curProject.name || '当前项目'}`);
         } else if (nativeDispatched) {
           // Give Wails native WindowFilesDropped 500ms to finish if FileReader had 0-byte virtual file
           nameEl.textContent = '正在收录…';
@@ -429,6 +427,11 @@
         if (window.I18N) {
           await window.I18N.init(d.language || (d.uiState && d.uiState.language) || 'en-US');
         }
+        const gifBtn = document.getElementById('btn-gif');
+        if (gifBtn && d.gifSupported) {
+          gifBtn.hidden = false;
+          orb.classList.add('has-gif');
+        }
         renderProject(d.project);
       }).catch(() => {
         if (window.I18N) window.I18N.init('en-US').catch(() => {});
@@ -445,10 +448,22 @@
             renderProject(msg.payload);
           } else if (msg.type === 'item_added' && msg.payload) {
             if (msg.payload.project) curProject = msg.payload.project;
-            if (msg.payload.source === 'orb' || msg.payload.source === 'snip') {
-              flashStatus('ok', `✓ 已收录 +${msg.payload.count || 1} 张`, curProject.name);
+            if (msg.payload.source === 'gif') {
+              const n = msg.payload.count || 1;
+              flashStatus('ok', '✓ GIF 已收录', `+${n} 张 · ${curProject.name || '当前项目'}`);
+            } else if (msg.payload.source === 'orb' || msg.payload.source === 'snip' || msg.payload.source === 'scroll' || msg.payload.source === 'clipboard') {
+              const n = msg.payload.count || 1;
+              flashStatus('ok', '✓ 图片已收录', `+${n} 张 · ${curProject.name || '当前项目'}`);
             } else {
               renderProject(curProject);
+            }
+          } else if (msg.type === 'scroll_capture_progress' && msg.payload) {
+            if (msg.payload.status === 'running') {
+              orb.classList.remove('flash-ok', 'flash-err');
+              nameEl.textContent = '滚动截图中…';
+              metaEl.textContent = msg.payload.frames ? `${msg.payload.frames} 帧` : (curProject.name || '当前项目');
+            } else if (msg.payload.status === 'error') {
+              flashStatus('err', '滚动截屏失败', String(msg.payload.error || '').slice(0, 18));
             }
           }
         } catch {}

@@ -205,34 +205,13 @@ func OpenFolder(path string) error {
 	if strings.HasPrefix(path, "http://") || strings.HasPrefix(path, "https://") {
 		return OpenBrowser(path)
 	}
-	st, err := os.Stat(path)
+	clean := filepath.Clean(path)
+	if abs, err := filepath.Abs(clean); err == nil {
+		clean = abs
+	}
+	st, err := os.Stat(clean)
 	if err != nil {
 		return err
 	}
-	var cmd *exec.Cmd
-	switch runtime.GOOS {
-	case "windows":
-		if st.IsDir() {
-			cmd = exec.Command("explorer.exe", path)
-		} else {
-			cmd = exec.Command("explorer.exe", "/select,"+path)
-		}
-	case "darwin":
-		if st.IsDir() {
-			cmd = exec.Command("open", path)
-		} else {
-			cmd = exec.Command("open", "-R", path)
-		}
-	default:
-		target := path
-		if !st.IsDir() {
-			target = filepath.Dir(path)
-		}
-		cmd = exec.Command("xdg-open", target)
-	}
-	if err := cmd.Start(); err != nil {
-		return err
-	}
-	go func() { _ = cmd.Wait() }()
-	return nil
+	return openFolderPlatform(clean, st.IsDir())
 }

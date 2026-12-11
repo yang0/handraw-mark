@@ -2,9 +2,9 @@
 
 # Handraw Mark
 
-Eine **Screenshot-Verwaltungs- und Annotationssoftware, maßgeschneidert für KI-Agenten**.
+Eine **Screenshot-, GIF- und Annotationssoftware, maßgeschneidert für KI-Agenten**.
 
-Sammeln Sie Bilder auf vielfältige Weise manuell über die schwebende Floating Bar oder lassen Sie eine KI Screenshots aufnehmen, beauftragen Sie die KI anschließend mit den Anmerkungen und verwalten Sie alles wahlweise in der **Einzelbild-PPT-Ansicht** oder auf einem **unendlichen Canvas**.
+Sammeln Sie Screenshots und animierte GIFs manuell über die schwebende Floating Bar oder lassen Sie eine KI aufnehmen, beauftragen Sie die KI anschließend mit den Anmerkungen und verwalten Sie alles wahlweise in der **Einzelbild-PPT-Ansicht** oder auf einem **unendlichen Canvas**.
 
 ![Screenshot-Verwaltung und Hand-Annotation für KI-Agenten](docs/screenshots/de-DE/01-hero-focus.webp)
 
@@ -12,34 +12,45 @@ Sammeln Sie Bilder auf vielfältige Weise manuell über die schwebende Floating 
 
 ## Zentraler Workflow
 
-### 1. Aufnehmen & Sammeln: Floating Bar (4 Wege) oder KI-Capture
+### 1. Aufnehmen, GIFs mitschneiden & sammeln: Floating Bar (5 Wege) oder KI-Capture
 
 <img src="docs/screenshots/de-DE/05-orb-bar.webp" alt="Desktop Floating Bar" width="320">
 
-- **Desktop Floating Bar (4 manuelle Wege zur Bildaufnahme)**:
+- **Desktop Floating Bar (5 manuelle Wege zur Medienaufnahme)**:
   - Fenster-Snap per Klick oder freie Bereichsauswahl (`Alt+Shift+A`)
-  - Ein-Klick-Einfügen aus der Zwischenablage – Bilder oder kopierte Dateien (`Alt+Shift+W`)
   - App-übergreifende Scroll-Aufnahme mit automatischem Stitching (`Alt+Shift+F`)
+  - Ein-Klick-**GIF-Bildschirmaufnahme** inklusive Mauszeiger und automatischer Ablage im Projekt (Windows)
+  - Bilder oder kopierte Dateien per Tastenkürzel (`Alt+Shift+W`) oder Kontextmenü aus der Zwischenablage einfügen
   - Webbilder, lokale Dateien oder Chat-Bilder direkt auf die Leiste ziehen und ablegen
 - **KI-Aufnahme**: Verbinden Sie Claude Code, Cursor oder Codex über `handraw-mark mcp` – der Agent öffnet Ihre App oder Webseite und nimmt Einzelschritte oder ganze Klickfolgen selbstständig auf.
+
+#### Animierte GIFs aufnehmen, direkt beschriften & exportieren (Windows)
+
+Klicken Sie in der Floating Bar auf **GIF** (oder nutzen Sie das Kontext-/Tray-Menü), ziehen Sie einen beliebigen Bildschirmbereich auf und zeichnen Sie bis zu 30 Sekunden bei 10 FPS inklusive Mauszeiger auf – der feine Aufnahmerahmen bleibt dabei unsichtbar für die Aufnahme. Nach dem Stoppen landet das GIF automatisch im Projektordner `exports/` sowie direkt im aktiven Projekt und läuft dort live auf dem unendlichen Canvas, im Einzelbild-Editor und im PPT-Modus. Pausieren Sie jederzeit, ergänzen Sie Pfeile, Schrittnummern, Markierungen, Verpixelungen oder Sticker und exportieren Sie ein **fertig gerendertes GIF mit allen eingebetteten Annotationen**.
+
+**Typische Anwendungsbeispiele:**
+
+- **Bug-Reports & PR-Reviews**: Zeichnen Sie einen 6-Sekunden-UI-Fehler samt Mausbewegung auf, markieren Sie die fehlerhafte Schaltfläche mit einem roten Pfeil und kurzem Hinweis und ziehen Sie das kommentierte GIF direkt in GitHub Issues, Linear oder Slack.
+- **Kurzanleitungen & Produktdoku**: Halten Sie Drag-and-drop-Abläufe oder Menüschritte fest, legen Sie Schrittnummern (`1` `2` `3`) und Highlight-Boxen über den Loop und betten Sie das kompakte GIF direkt in Notion, Markdown oder Hilfeseiten ein – ganz ohne Videoplayer.
+- **Animations- & KI-Vergleiche**: Platzieren Sie mehrere aufgenommene GIFs neben statischen Screenshots auf dem Canvas oder in einer Vergleichstabelle, um Vorher/Nachher-Übergänge und KI-Agenten-Läufe direkt nebeneinander zu prüfen oder per F5 im PPT-Modus zu präsentieren.
 
 ### 2. Nach der Aufnahme automatisch von der KI beschriften lassen
 
 Nach dem Capture erkennt die KI UI-Elemente, weicht Texten aus und setzt handgezeichnete Pfeile, Schrittnummern, Markierungen sowie API-Key-Verpixelungen – live synchronisiert ins Board.
 
-Jede Markierung bleibt als editierbarer Vektor im reversiblen PNG erhalten: Sie können Pfeile jederzeit verschieben oder alte exportierte PNGs später ohne Neuaufnahme direkt weiterbearbeiten.
+Jede Markierung bleibt als editierbarer Vektor im reversiblen PNG (und als Ebene über animierten GIFs) erhalten: Sie können Pfeile jederzeit verschieben oder alte exportierte PNGs später ohne Neuaufnahme direkt weiterbearbeiten.
 
-### 3. Zwei Wege zur Screenshot-Verwaltung und Ansicht
+### 3. Zwei Wege zur Verwaltung und Ansicht
 
 #### 1) Einzelbild-Ansicht im PPT-Modus
 
-Blättern Sie links Bild für Bild durch alle Screenshots, sortieren Sie Folien per Drag-and-drop oder präsentieren Sie die Serie direkt im Vollbild-PPT-Modus.
+Blättern Sie links Bild für Bild durch Screenshots und GIFs, sortieren Sie Folien per Drag-and-drop oder präsentieren Sie die Serie direkt im Vollbild-PPT-Modus.
 
 ![Einzelbild-Ansicht und Präsentation im PPT-Modus](docs/screenshots/de-DE/04-ppt-present.webp)
 
 #### 2) Verwaltung und Überblick auf dem unendlichen Canvas
 
-Ordnen Sie Screenshots nebeneinander in Bereichen, ergänzen Sie Haftnotizen und verwalten Sie Bilder, Erklärungen, Links und Status-Tags strukturiert in Canvas-Tabellen.
+Ordnen Sie Screenshots und laufende GIFs nebeneinander in Bereichen, ergänzen Sie Haftnotizen und verwalten Sie Medien, Erklärungen, Links und Status-Tags strukturiert in Canvas-Tabellen.
 
 ![Unendliches Board zur Organisation mehrerer Screenshots](docs/screenshots/de-DE/02-ai-board.webp)
 
@@ -83,7 +94,7 @@ Beispiel-Prompt:
 
 ## Schnellstart
 
-- **Direkt starten**: Laden Sie `handraw-mark.exe` aus den [Releases](https://github.com/yang0/handraw-mark/releases) herunter und starten Sie per Doppelklick – 100 % offline, mit Fensterspeicher und pulsierendem GitHub-Update-Symbol.
+- **Direkt starten**: Laden Sie `handraw-mark.exe` (Windows) oder `handraw-mark-darwin-arm64.zip` / `amd64.zip` (macOS Apple Silicon M1–M6 & Intel) aus den [Releases](https://github.com/yang0/handraw-mark/releases) herunter – 100 % offline, mit Fensterspeicher und pulsierendem GitHub-Update-Symbol.
 - **Aus Quellcode kompilieren** (Go 1.26+):
 
 ```bash

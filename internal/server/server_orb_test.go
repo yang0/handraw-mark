@@ -1,0 +1,151 @@
+package server
+
+import (
+	"bytes"
+	"encoding/json"
+	"image"
+	"image/color"
+	"image/png"
+	"net/http"
+	"net/http/httptest"
+	"path/filepath"
+	"testing"
+
+	"github.com/yang0/handraw-mark/internal/capture"
+	"github.com/yang0/handraw-mark/internal/project"
+	"github.com/yang0/handraw-mark/web"
+)
+
+type spyOrbHost struct {
+	nopHost
+	startedModes []string
+	shownMain    []string
+	clipImages   []ClipboardImage
+}
+
+func (h *spyOrbHost) StartSnip(mode string) error {
+	h.startedModes = append(h.startedModes, mode)
+	return nil
+}
+
+func (h *spyOrbHost) ShowMain(focusItemID string) {
+	h.shownMain = append(h.shownMain, focusItemID)
+}
+
+func (h *spyOrbHost) ReadClipboardImages() ([]ClipboardImage, error) {
+	return h.clipImages, nil
+}
+
+func makeTinyPNG(t *testing.T) []byte {
+	t.Helper()
+	img := image.NewRGBA(image.Rect(0, 0, 16, 16))
+	for y := 0; y < 16; y++ {
+		for x := 0; x < 16; x++ {
+			img.SetRGBA(x, y, color.RGBA{200, 80, 60, 255})
+		}
+	}
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, img); err != nil {
+		t.Fatalf("png.Encode: %v", err)
+	}
+	return buf.Bytes()
+}
+
+func TestOrbSnipAndPasteDoNotOpenMainWindow(t *testing.T) {
+	mgr, err := project.NewManager(filepath.Join(t.TempDir(), "projects"))
+	if err != nil {
+		t.Fatalf("NewManager: %v", err)
+	}
+	if _, err := mgr.CreateProject("悬浮球静默收录测试", ""); err != nil {
+		t.Fatalf("CreateProject: %v", err)
+	}
+
+	pngData := makeTinyPNG(t)
+	srv := New(web.FS, mgr)
+	spy := &spyOrbHost{
+		clipImages: []ClipboardImage{{Title: "Clip1", PNG: pngData}},
+	}
+	srv.SetHost(spy)
+
+	// 1. /api/snip/start with source="orb" appends :orb marker cleanly
+	req := httptest.NewRequest(http.MethodPost, "/api/snip/start", bytes.NewReader([]byte(`{"mode":"scroll","source":"orb"}`)))
+	rec := httptest.NewRecorder()
+	srv.handleSnipStart(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("snip start status=%d body=%s", rec.Code, rec.Body.String())
+	}
+	if len(spy.startedModes) != 1 || spy.startedModes[0] != "scroll:orb" {
+		t.Fatalf("expected startedMode scroll:orb, got %#v", spy.startedModes)
+	}
+
+	// 2. /api/orb/paste adds clipboard image without calling ShowMain
+	req = httptest.NewRequest(http.MethodPost, "/api/orb/paste", bytes.NewReader([]byte(`{}`)))
+	rec = httptest.NewRecorder()
+	srv.handleOrbPaste(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("orb paste status=%d body=%s", rec.Code, rec.Body.String())
+	}
+	if len(spy.shownMain) != 0 {
+		t.Fatalf("expected ShowMain NOT called on orb paste, got %#v", spy.shownMain)
+	}
+
+	// 3. /api/snip/commit with action="add" adds image without calling ShowMain
+	srv.SetSnipSession(&SnipSession{
+		Mode:      "region",
+		SilentAdd: true,
+		Shot:      &capture.DesktopShot{Width: 16, Height: 16, PNG: pngData},
+		Width:     16,
+		Height:    16,
+	})
+	body, _ := json.Marshal(map[string]any{
+		"x": 0, "y": 0, "w": 12, "h": 12, "title": "OrbSnip", "action": "add",
+	})
+	req = httptest.NewRequest(http.MethodPost, "/api/snip/commit", bytes.NewReader(body))
+	rec = httptest.NewRecorder()
+	srv.handleSnipCommit(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("snip commit add status=%d body=%s", rec.Code, rec.Body.String())
+	}
+	if len(spy.shownMain) != 0 {
+		t.Fatalf("expected ShowMain NOT called on silent snip add, got %#v", spy.shownMain)
+	}
+	if len(mgr.Active().Items) != 2 {
+		t.Fatalf("expected 2 items added silently, got %d", len(mgr.Active().Items))
+	}
+
+	// 4. Canceling a scroll capture started from orb (RestoreMain=false) does NOT open main window
+	srv.SetSnipSession(&SnipSession{Mode: "scroll", SilentAdd: true, RestoreMain: false})
+	req = httptest.NewRequest(http.MethodPost, "/api/snip/cancel", nil)
+	rec = httptest.NewRecorder()
+	srv.handleSnipCancel(rec, req)
+	if rec.Code != http.StatusOK || len(spy.shownMain) != 0 {
+		t.Fatalf("expected ShowMain NOT called when orb scroll canceled, got %#v", spy.shownMain)
+	}
+
+	// 5. Canceling a scroll capture started from visible main window (RestoreMain=true) restores main window
+	srv.SetSnipSession(&SnipSession{Mode: "scroll", SilentAdd: false, RestoreMain: true})
+	req = httptest.NewRequest(http.MethodPost, "/api/snip/cancel", nil)
+	rec = httptest.NewRecorder()
+	srv.handleSnipCancel(rec, req)
+	if rec.Code != http.StatusOK || len(spy.shownMain) != 1 {
+		t.Fatalf("expected ShowMain called once when visible main scroll canceled, got %#v", spy.shownMain)
+	}
+
+	// 6. GET /api/clipboard returns PNG dataUrl entries from Host.ReadClipboardImages
+	req = httptest.NewRequest(http.MethodGet, "/api/clipboard", nil)
+	rec = httptest.NewRecorder()
+	srv.handleClipboard(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET /api/clipboard status=%d body=%s", rec.Code, rec.Body.String())
+	}
+	var clipResp struct {
+		OK     bool                `json:"ok"`
+		Images []map[string]string `json:"images"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &clipResp); err != nil {
+		t.Fatalf("unmarshal clipResp: %v", err)
+	}
+	if !clipResp.OK || len(clipResp.Images) != 1 || clipResp.Images[0]["title"] != "Clip1" {
+		t.Fatalf("unexpected clipResp: %#v", clipResp)
+	}
+}

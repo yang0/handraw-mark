@@ -1083,6 +1083,13 @@
 
       const annCount = ((item.doc && item.doc.annotations) || []).length;
       titleWrap.append(badgeNum, titleInput);
+      const isGIF = Boolean(item && item.assetFile && /\.gif$/i.test(item.assetFile));
+      if (isGIF) {
+        const gifPill = document.createElement('span');
+        gifPill.className = 'gif-badge';
+        gifPill.textContent = 'GIF';
+        titleWrap.appendChild(gifPill);
+      }
       if (annCount > 0) {
         const countPill = document.createElement('span');
         countPill.className = 'artboard-count';
@@ -1108,7 +1115,7 @@
       const btnExport = document.createElement('button');
       btnExport.className = 'ab-btn ab-btn-icon';
       btnExport.innerHTML = SVG_EXPORT;
-      btnExport.title = '导出可逆编辑 PNG';
+      btnExport.title = isGIF ? '导出带标注动态 GIF' : '导出可逆编辑 PNG';
       btnExport.onclick = (e) => { e.stopPropagation(); this.onExportItem(item); };
 
       const btnDel = document.createElement('button');
@@ -1125,6 +1132,22 @@
       body.style.width = dispW + 'px';
       body.style.height = dispH + 'px';
 
+      let gifBg = null;
+      const canvasW = (item.doc && item.doc.canvas && item.doc.canvas.width) || lay.totalW;
+      const canvasH = (item.doc && item.doc.canvas && item.doc.canvas.height) || lay.totalH;
+      if (isGIF) {
+        gifBg = document.createElement('img');
+        gifBg.className = 'artboard-gif-bg';
+        gifBg.draggable = false;
+        gifBg.alt = item.title || 'GIF';
+        gifBg.src = `/api/items/${encodeURIComponent(item.id)}/asset?t=${encodeURIComponent(item.updatedAt || Date.now())}`;
+        gifBg.style.left = Math.round(lay.offsetX * sc) + 'px';
+        gifBg.style.top = Math.round(lay.offsetY * sc) + 'px';
+        gifBg.style.width = Math.round(canvasW * sc) + 'px';
+        gifBg.style.height = Math.round(canvasH * sc) + 'px';
+        body.appendChild(gifBg);
+      }
+
       const canvas = document.createElement('canvas');
       canvas.className = 'artboard-canvas';
       body.appendChild(canvas);
@@ -1136,8 +1159,9 @@
         e.stopPropagation();
         e.preventDefault();
         this.resizingCard = {
-          item, cardEl: card, bodyEl: body, canvasEl: canvas,
+          item, cardEl: card, bodyEl: body, canvasEl: canvas, gifBgEl: gifBg,
           baseW: lay.totalW, baseH: lay.totalH,
+          offsetX: lay.offsetX, offsetY: lay.offsetY, canvasW, canvasH,
           startClientX: e.clientX,
           origScale: item.boardScale || 1,
           moved: false,
@@ -1149,7 +1173,7 @@
       this.worldEl.appendChild(card);
 
       this._loadItemImage(item).then((img) => {
-        R.renderDocument(canvas, img, item.doc, 1);
+        R.renderDocument(canvas, img, item.doc, 1, { skipBg: isGIF });
         canvas.style.width = dispW + 'px';
         canvas.style.height = dispH + 'px';
       }).catch(() => {});
@@ -2243,6 +2267,12 @@
           rc.bodyEl.style.height = dh + 'px';
           rc.canvasEl.style.width = dw + 'px';
           rc.canvasEl.style.height = dh + 'px';
+          if (rc.gifBgEl) {
+            rc.gifBgEl.style.left = Math.round(rc.offsetX * nextScale) + 'px';
+            rc.gifBgEl.style.top = Math.round(rc.offsetY * nextScale) + 'px';
+            rc.gifBgEl.style.width = Math.round(rc.canvasW * nextScale) + 'px';
+            rc.gifBgEl.style.height = Math.round(rc.canvasH * nextScale) + 'px';
+          }
           return;
         }
         if (this.resizingNote) {
