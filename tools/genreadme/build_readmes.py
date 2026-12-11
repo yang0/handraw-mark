@@ -41,9 +41,11 @@ def render_readme(code: str, data: dict) -> str:
     gif_section = ""
     if "s1_gif_h" in data:
         gif_cases = "\n".join(f"- {c}" for c in data["s1_gif_cases"])
+        gif_alt = data.get("alt_gif", data["s1_gif_h"])
         gif_section = (
             f"\n#### {data['s1_gif_h']}\n\n"
             f"{data['s1_gif_p']}\n\n"
+            f"![{gif_alt}]({shot_dir}/06-gif-demo.gif)\n\n"
             f"**{data['s1_gif_cases_title']}**\n\n"
             f"{gif_cases}\n"
         )

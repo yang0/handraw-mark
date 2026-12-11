@@ -20,6 +20,7 @@ READMES_PART2 = {
         ],
         "s1_ai": "**Capture par l'IA** : connectez Claude Code, Cursor ou Codex via `handraw-mark mcp` pour que l'agent ouvre votre application ou page web et capture automatiquement un écran ou une séquence d'actions.",
         "s1_gif_h": "Enregistrement GIF, annotation directe et export animé (Windows)",
+        "alt_gif": "GIF animé enregistré, annoté à la main et exporté directement avec Handraw Mark",
         "s1_gif_p": "Cliquez sur le bouton **GIF** de la barre flottante (ou passez par le clic droit / la zone de notification), tracez une zone à l'écran et enregistrez à 10 IPS jusqu'à 30 secondes avec le curseur inclus et un fin cadre exclu de la capture. À l'arrêt, le GIF est enregistré dans `exports/` et ajouté automatiquement à votre projet actif sans interrompre votre fenêtre. Il s'anime en direct sur le canevas infini, l'éditeur individuel et le mode PPT : mettez en pause à tout moment pour tracer des flèches, numéros d'étapes, surlignages, floutages ou stickers, puis exportez un **GIF animé complet avec vos annotations incrustées sur chaque image**.",
         "s1_gif_cases_title": "Exemples d'utilisation :",
         "s1_gif_cases": [
@@ -84,6 +85,7 @@ READMES_PART2 = {
         ],
         "s1_ai": "**Captura con IA**: conecta Claude Code, Cursor o Codex mediante `handraw-mark mcp` para que el agente abra tu aplicación o web y capture pantallas individuales o flujos paso a paso.",
         "s1_gif_h": "Grabación de GIF, anotación en vivo y exportación animada (Windows)",
+        "alt_gif": "GIF animado grabado, anotado a mano y exportado directamente con Handraw Mark",
         "s1_gif_p": "Pulsa el botón **GIF** de la barra flotante (o el menú contextual / bandeja del sistema), selecciona cualquier zona de la pantalla y graba a 10 FPS hasta 30 segundos con el cursor del ratón incluido y un marco sutil que no aparece en la grabación. Al detenerla, el GIF se guarda en `exports/` y entra automáticamente en tu proyecto activo sin interrumpir tu ventana. Se reproduce en vivo en la pizarra infinita, el editor individual y el modo PPT: pausa en cualquier instante para añadir flechas, números de paso, resaltados, pixelado o pegatinas y exporta un **GIF animado con todas tus anotaciones integradas en cada fotograma**.",
         "s1_gif_cases_title": "Casos de uso prácticos:",
         "s1_gif_cases": [
@@ -148,6 +150,7 @@ READMES_PART2 = {
         ],
         "s1_ai": "**Captura por IA**: conecte Claude Code, Cursor ou Codex via `handraw-mark mcp` para que o agente abra o aplicativo ou site e capture telas avulsas ou fluxos passo a passo automaticamente.",
         "s1_gif_h": "Gravação de GIF, anotação ao vivo e exportação animada (Windows)",
+        "alt_gif": "GIF animado gravado, anotado à mão e exportado diretamente com o Handraw Mark",
         "s1_gif_p": "Clique no botão **GIF** da barra flutuante (ou use o clique direito / bandeja do sistema), selecione qualquer região da tela e grave a 10 FPS por até 30 segundos com o cursor do mouse incluído e uma moldura discreta que não entra na gravação. Ao parar, o GIF é salvo em `exports/` e adicionado automaticamente ao projeto ativo sem roubar o foco da sua janela. Ele roda ao vivo no quadro infinito, no editor individual e no modo PPT: pause quando quiser para desenhar setas, passos numerados, destaques, desfoque ou figurinhas e exporte um **GIF animado com todas as anotações aplicadas em cada quadro**.",
         "s1_gif_cases_title": "Casos práticos de uso:",
         "s1_gif_cases": [
@@ -212,6 +215,7 @@ READMES_PART2 = {
         ],
         "s1_ai": "**Съёмка с помощью ИИ**: подключите Claude Code, Cursor или Codex через `handraw-mark mcp` — агент сам откроет нужное окно или страницу и сделает одиночный снимок либо серию шагов.",
         "s1_gif_h": "Запись GIF, аннотирование и экспорт анимации (Windows)",
+        "alt_gif": "Анимированный GIF, записанный, аннотированный и экспортированный в Handraw Mark",
         "s1_gif_p": "Нажмите кнопку **GIF** на плавающей панели (или выберите пункт в контекстном меню / трее), выделите нужную область экрана и записывайте до 30 секунд при 10 кадрах/с с отображением курсора — тонкая рамка области в запись не попадает. После остановки GIF сохраняется в `exports/` и автоматически добавляется в текущий проект, не перехватывая фокус окна. Анимация воспроизводится прямо на бесконечной доске, в редакторе и в режиме PPT: поставьте на паузу в нужный момент, добавьте стрелки, номера шагов, маркер, размытие или стикеры и экспортируйте **готовый анимированный GIF с наложенными аннотациями на каждом кадре**.",
         "s1_gif_cases_title": "Практические сценарии:",
         "s1_gif_cases": [
@@ -276,6 +280,7 @@ READMES_PART2 = {
         ],
         "s1_ai": "**Cattura con IA**: collega Claude Code, Cursor o Codex tramite `handraw-mark mcp` per far aprire all'agente la tua app o pagina web e catturare singole viste o sequenze passo passo.",
         "s1_gif_h": "Registrazione GIF, annotazione dal vivo ed esportazione animata (Windows)",
+        "alt_gif": "GIF animata registrata, annotata a mano ed esportata direttamente con Handraw Mark",
         "s1_gif_p": "Fai clic sul pulsante **GIF** della barra flottante (o dal menu contestuale / icona di sistema), seleziona un'area dello schermo e registra a 10 FPS fino a 30 secondi con il cursore del mouse visibile e un bordo sottile escluso dalla ripresa. Al termine, la GIF viene salvata in `exports/` e aggiunta automaticamente al progetto attivo senza rubare il focus alla finestra. Viene riprodotta dal vivo sulla lavagna infinita, nell'editor singolo e in modalità PPT: metti in pausa quando vuoi per disegnare frecce, numeri progressivi, evidenziatori, oscuramenti o sticker ed esporta una **GIF animata con tutte le annotazioni integrate in ogni fotogramma**.",
         "s1_gif_cases_title": "Casi d'uso concreti:",
         "s1_gif_cases": [
@@ -340,6 +345,7 @@ READMES_PART2 = {
         ],
         "s1_ai": "**الالتقاط بالذكاء الاصطناعي**: اربط Claude Code أو Cursor أو Codex عبر `handraw-mark mcp` ليفتح الوكيل تطبيقك أو موقعك ويلتقط شاشة واحدة أو خطوات متسلسلة تلقائياً.",
         "s1_gif_h": "تسجيل صور GIF المتحركة وشرحها وتصديرها مباشرة (Windows)",
+        "alt_gif": "عرض توضيحي لملف GIF متحرك تم تسجيله وإضافة الشروحات اليدوية والتشويش عليه وتصديره عبر Handraw Mark",
         "s1_gif_p": "اضغط على زر **GIF** في الشريط العائم (أو من قائمة النقر بالزر الأيمن / شريط النظام)، وحدّد أي منطقة على الشاشة لبدء التسجيل بمعدل 10 إطارات في الثانية حتى 30 ثانية مع إظهار مؤشر الفأرة وإطار تحديد خفيف لا يظهر داخل التسجيل. فور الإيقاف، يُحفظ الملف في مجلد `exports/` ويُضمّ تلقائياً إلى مشروعك النشط دون مقاطعة نافذتك الحالية. تعمل ملفات GIF مباشرة على اللوحة اللانهائية وفي المحرر الفردي ووضع PPT؛ يمكنك إيقافها مؤقتاً لإضافة أسهم يدوية أو أرقام خطوات أو تظليل أو تمويه أو ملصقات، ثم **تصدير ملف GIF متحرك مدمج بجميع شروحاتك على كل الإطارات**.",
         "s1_gif_cases_title": "أمثلة عملية للاستخدام:",
         "s1_gif_cases": [

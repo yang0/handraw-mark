@@ -28,6 +28,8 @@ Sammeln Sie Screenshots und animierte GIFs manuell über die schwebende Floating
 
 Klicken Sie in der Floating Bar auf **GIF** (oder nutzen Sie das Kontext-/Tray-Menü), ziehen Sie einen beliebigen Bildschirmbereich auf und zeichnen Sie bis zu 30 Sekunden bei 10 FPS inklusive Mauszeiger auf – der feine Aufnahmerahmen bleibt dabei unsichtbar für die Aufnahme. Nach dem Stoppen landet das GIF automatisch im Projektordner `exports/` sowie direkt im aktiven Projekt und läuft dort live auf dem unendlichen Canvas, im Einzelbild-Editor und im PPT-Modus. Pausieren Sie jederzeit, ergänzen Sie Pfeile, Schrittnummern, Markierungen, Verpixelungen oder Sticker und exportieren Sie ein **fertig gerendertes GIF mit allen eingebetteten Annotationen**.
 
+![Mit Handraw Mark aufgenommenes, handannotiertes und exportiertes animiertes GIF](docs/screenshots/de-DE/06-gif-demo.gif)
+
 **Typische Anwendungsbeispiele:**
 
 - **Bug-Reports & PR-Reviews**: Zeichnen Sie einen 6-Sekunden-UI-Fehler samt Mausbewegung auf, markieren Sie die fehlerhafte Schaltfläche mit einem roten Pfeil und kurzem Hinweis und ziehen Sie das kommentierte GIF direkt in GitHub Issues, Linear oder Slack.

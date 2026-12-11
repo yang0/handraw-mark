@@ -28,6 +28,8 @@ Reúna prints e grave GIFs manualmente pela barra flutuante ou deixe a IA captur
 
 Clique no botão **GIF** da barra flutuante (ou use o clique direito / bandeja do sistema), selecione qualquer região da tela e grave a 10 FPS por até 30 segundos com o cursor do mouse incluído e uma moldura discreta que não entra na gravação. Ao parar, o GIF é salvo em `exports/` e adicionado automaticamente ao projeto ativo sem roubar o foco da sua janela. Ele roda ao vivo no quadro infinito, no editor individual e no modo PPT: pause quando quiser para desenhar setas, passos numerados, destaques, desfoque ou figurinhas e exporte um **GIF animado com todas as anotações aplicadas em cada quadro**.
 
+![GIF animado gravado, anotado à mão e exportado diretamente com o Handraw Mark](docs/screenshots/pt-BR/06-gif-demo.gif)
+
 **Casos práticos de uso:**
 
 - **Relatos de bugs e revisão de PRs**: grave um problema de interface em 6 segundos mostrando o clique do mouse, aponte o botão com defeito usando uma seta vermelha e um texto curto, exporte o GIF anotado e jogue direto no GitHub Issues, Linear ou Slack.

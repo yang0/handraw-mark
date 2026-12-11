@@ -28,6 +28,8 @@ Recopila imágenes y graba GIF manualmente con la barra flotante o deja que la I
 
 Pulsa el botón **GIF** de la barra flotante (o el menú contextual / bandeja del sistema), selecciona cualquier zona de la pantalla y graba a 10 FPS hasta 30 segundos con el cursor del ratón incluido y un marco sutil que no aparece en la grabación. Al detenerla, el GIF se guarda en `exports/` y entra automáticamente en tu proyecto activo sin interrumpir tu ventana. Se reproduce en vivo en la pizarra infinita, el editor individual y el modo PPT: pausa en cualquier instante para añadir flechas, números de paso, resaltados, pixelado o pegatinas y exporta un **GIF animado con todas tus anotaciones integradas en cada fotograma**.
 
+![GIF animado grabado, anotado a mano y exportado directamente con Handraw Mark](docs/screenshots/es-ES/06-gif-demo.gif)
+
 **Casos de uso prácticos:**
 
 - **Reportes de bugs y revisiones de PR**: graba un fallo visual de 6 segundos con el recorrido del ratón, señala el botón roto con una flecha roja y una nota, exporta el GIF anotado y suéltalo directo en GitHub Issues, Linear o Slack.

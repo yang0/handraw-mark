@@ -28,6 +28,8 @@ Collect screenshots and animated GIFs manually via the desktop Floating Bar or l
 
 Click the **GIF** button on the Floating Bar (or right-click the bar / system tray), drag any screen region, and record at 10 FPS for up to 30 seconds with the mouse cursor included and a subtle border that never appears in the recording. Once stopped, the GIF is saved to `exports/` and automatically collected into your active project—playing live on the Infinite Board, Focus Editor, and PPT mode. Pause any moment to draw arrows, step badges, highlights, redactions, or pasted stickers, then export a **composited animated GIF** with every annotation baked into all frames.
 
+![Annotated animated GIF recorded and exported directly with Handraw Mark](docs/screenshots/en-US/06-gif-demo.gif)
+
 **Real-world use cases:**
 
 - **Bug reports & PR reviews**: Record a 6-second UI glitch with cursor movement, draw a red hand-drawn arrow and callout on the broken control, export the annotated GIF, and drop it straight into GitHub Issues, Linear, or Slack.

@@ -20,6 +20,7 @@ READMES_PART1 = {
         ],
         "s1_ai": "**AI auto-capture**: Connect via `handraw-mark mcp` and let Claude Code, Cursor, or Codex open your app or webpage and capture single screens or multi-step flows automatically.",
         "s1_gif_h": "Animated GIF Recording, Live Annotation & Export (Windows)",
+        "alt_gif": "Annotated animated GIF recorded and exported directly with Handraw Mark",
         "s1_gif_p": "Click the **GIF** button on the Floating Bar (or right-click the bar / system tray), drag any screen region, and record at 10 FPS for up to 30 seconds with the mouse cursor included and a subtle border that never appears in the recording. Once stopped, the GIF is saved to `exports/` and automatically collected into your active project—playing live on the Infinite Board, Focus Editor, and PPT mode. Pause any moment to draw arrows, step badges, highlights, redactions, or pasted stickers, then export a **composited animated GIF** with every annotation baked into all frames.",
         "s1_gif_cases_title": "Real-world use cases:",
         "s1_gif_cases": [
@@ -84,6 +85,7 @@ READMES_PART1 = {
         ],
         "s1_ai": "**AI 自动截图**：通过内置 `handraw-mark mcp` 接入 Claude Code、Cursor 或 Codex，让 AI 自动打开本地应用或网页，按步骤单张抓拍或连续截屏。",
         "s1_gif_h": "GIF 区域录屏、直接标注与动图导出（Windows）",
+        "alt_gif": "使用手绘图注录制、叠加手绘标注与马赛克并合成导出的动态 GIF 演示",
         "s1_gif_p": "点击悬浮球上的 **GIF** 图标（或右键悬浮球 / 系统托盘菜单选择「录制 GIF」），拖拽框选任意屏幕区域即可开录：红线录制框自动避开采集不入画、完整保留鼠标光标轨迹，以 10 帧/秒最长录制 30 秒。点击停止后，动图不仅自动保存到项目 `exports/` 目录，还会静默收录进当前项目并在悬浮球上轻提示「✓ GIF 已收录」（不打断当前窗口）。GIF 在无限画布、单图编辑器和 PPT 模式中均可实时播放，可随时暂停并在动图上叠加手绘箭头、步骤序号、高亮、马赛克或表情贴纸，最终一键**合成导出带标注的动态 GIF**。",
         "s1_gif_cases_title": "典型使用案例：",
         "s1_gif_cases": [
@@ -148,6 +150,7 @@ READMES_PART1 = {
         ],
         "s1_ai": "**AI 自動截圖**：透過內建 `handraw-mark mcp` 串接 Claude Code、Cursor 或 Codex，讓 AI 自動開啟本機應用或網頁，依步驟單張擷取或連續截圖。",
         "s1_gif_h": "GIF 區域錄影、即時標註與動圖匯出（Windows）",
+        "alt_gif": "使用手繪圖註錄製、疊加手繪標註與馬賽克並合成匯出的動態 GIF 示範",
         "s1_gif_p": "點擊懸浮球上的 **GIF** 按鈕（或右鍵懸浮球 / 系統匣選單選擇「錄製 GIF」），拖曳框選螢幕區域即可開始錄影：錄影外框不入鏡、完整記錄滑鼠游標，以 10 FPS 最長錄製 30 秒。停止後自動儲存至專案 `exports/` 並靜默收錄到目前專案，無需切換視窗打斷工作。GIF 在無限畫布、單圖編輯器與 PPT 模式中都能即時循環播放，可隨時暫停並疊加手繪箭頭、步驟編號、螢光標記、遮罩或貼圖，一鍵**合成匯出含標註的動態 GIF**。",
         "s1_gif_cases_title": "實用案例說明：",
         "s1_gif_cases": [
@@ -212,6 +215,7 @@ READMES_PART1 = {
         ],
         "s1_ai": "**AI 自動撮影**：内蔵 `handraw-mark mcp` 経由で Claude Code・Cursor・Codex に指示するだけで、ローカルアプリや Web 画面を開いて単発または連続ステップ撮影を行います。",
         "s1_gif_h": "GIF 録画・ライブ注釈・アニメーション書き出し（Windows）",
+        "alt_gif": "Handraw Mark で録画・手書き注釈・モザイク合成して書き出したアニメーション GIF デモ",
         "s1_gif_p": "フローティングバーの **GIF** ボタン（またはバー／トレイの右クリックメニュー）から画面範囲をドラッグするだけで録画開始。録画枠は映像に映り込まず、マウスカーソルの動きも含めて 10 FPS・最大 30 秒まで録画できます。停止すると `exports/` への保存と同時に現在のプロジェクトへ自動追加され、無限ボード・単票エディタ・PPT モード上でそのまま再生できます。好きなタイミングで一時停止して手書き矢印・手順番号・ハイライト・モザイク・スタンプを重ね、**注釈を全フレームに焼き込んだ GIF** として書き出せます。",
         "s1_gif_cases_title": "活用ケース：",
         "s1_gif_cases": [
@@ -276,6 +280,7 @@ READMES_PART1 = {
         ],
         "s1_ai": "**AI 자동 캡처**: 내장 `handraw-mark mcp`로 Claude Code, Cursor, Codex를 연결하면 AI가 로컬 앱이나 웹페이지를 열어 단일 화면 또는 다단계 흐름을 자동으로 촬영합니다.",
         "s1_gif_h": "GIF 영역 녹화, 실시간 주석 및 애니메이션 내보내기 (Windows)",
+        "alt_gif": "Handraw Mark로 녹화하고 손그림 주석과 모자이크를 합성해 내보낸 애니메이션 GIF 데모",
         "s1_gif_p": "플로팅 바의 **GIF** 버튼(또는 플로팅 바·트레이 우클릭 메뉴)을 눌러 화면 영역을 드래그하면 즉시 녹화가 시작됩니다. 녹화 테두리는 결과물에 찍히지 않으며 마우스 커서 움직임까지 포함해 10 FPS로 최대 30초까지 녹화합니다. 중지하면 `exports/` 폴더에 저장되는 동시에 현재 프로젝트에 자동 수록되어 무한 캔버스·단일 편집기·PPT 모드에서 바로 재생됩니다. 원하는 순간에 일시 정지해 손그림 화살표, 순서 배지, 형광펜, 모자이크, 스티커를 얹고 **모든 프레임에 주석이 합성된 GIF**로 내보낼 수 있습니다.",
         "s1_gif_cases_title": "활용 사례:",
         "s1_gif_cases": [
@@ -340,6 +345,7 @@ READMES_PART1 = {
         ],
         "s1_ai": "**KI-Aufnahme**: Verbinden Sie Claude Code, Cursor oder Codex über `handraw-mark mcp` – der Agent öffnet Ihre App oder Webseite und nimmt Einzelschritte oder ganze Klickfolgen selbstständig auf.",
         "s1_gif_h": "Animierte GIFs aufnehmen, direkt beschriften & exportieren (Windows)",
+        "alt_gif": "Mit Handraw Mark aufgenommenes, handannotiertes und exportiertes animiertes GIF",
         "s1_gif_p": "Klicken Sie in der Floating Bar auf **GIF** (oder nutzen Sie das Kontext-/Tray-Menü), ziehen Sie einen beliebigen Bildschirmbereich auf und zeichnen Sie bis zu 30 Sekunden bei 10 FPS inklusive Mauszeiger auf – der feine Aufnahmerahmen bleibt dabei unsichtbar für die Aufnahme. Nach dem Stoppen landet das GIF automatisch im Projektordner `exports/` sowie direkt im aktiven Projekt und läuft dort live auf dem unendlichen Canvas, im Einzelbild-Editor und im PPT-Modus. Pausieren Sie jederzeit, ergänzen Sie Pfeile, Schrittnummern, Markierungen, Verpixelungen oder Sticker und exportieren Sie ein **fertig gerendertes GIF mit allen eingebetteten Annotationen**.",
         "s1_gif_cases_title": "Typische Anwendungsbeispiele:",
         "s1_gif_cases": [

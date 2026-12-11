@@ -28,6 +28,8 @@ Raccogli schermate e registra GIF manualmente tramite la barra flottante oppure 
 
 Fai clic sul pulsante **GIF** della barra flottante (o dal menu contestuale / icona di sistema), seleziona un'area dello schermo e registra a 10 FPS fino a 30 secondi con il cursore del mouse visibile e un bordo sottile escluso dalla ripresa. Al termine, la GIF viene salvata in `exports/` e aggiunta automaticamente al progetto attivo senza rubare il focus alla finestra. Viene riprodotta dal vivo sulla lavagna infinita, nell'editor singolo e in modalità PPT: metti in pausa quando vuoi per disegnare frecce, numeri progressivi, evidenziatori, oscuramenti o sticker ed esporta una **GIF animata con tutte le annotazioni integrate in ogni fotogramma**.
 
+![GIF animata registrata, annotata a mano ed esportata direttamente con Handraw Mark](docs/screenshots/it-IT/06-gif-demo.gif)
+
 **Casi d'uso concreti:**
 
 - **Segnalazione bug e revisione PR**: registra in 6 secondi un'anomalia UI con il movimento del cursore, indica il pulsante difettoso con una freccia rossa e una nota, esporta la GIF annotata e trascinala direttamente in GitHub Issues, Linear o Slack.

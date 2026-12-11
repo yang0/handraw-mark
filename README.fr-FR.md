@@ -28,6 +28,8 @@ Collectez vos images et enregistrez des GIF manuellement via la barre flottante 
 
 Cliquez sur le bouton **GIF** de la barre flottante (ou passez par le clic droit / la zone de notification), tracez une zone à l'écran et enregistrez à 10 IPS jusqu'à 30 secondes avec le curseur inclus et un fin cadre exclu de la capture. À l'arrêt, le GIF est enregistré dans `exports/` et ajouté automatiquement à votre projet actif sans interrompre votre fenêtre. Il s'anime en direct sur le canevas infini, l'éditeur individuel et le mode PPT : mettez en pause à tout moment pour tracer des flèches, numéros d'étapes, surlignages, floutages ou stickers, puis exportez un **GIF animé complet avec vos annotations incrustées sur chaque image**.
 
+![GIF animé enregistré, annoté à la main et exporté directement avec Handraw Mark](docs/screenshots/fr-FR/06-gif-demo.gif)
+
 **Exemples d'utilisation :**
 
 - **Rapports de bugs et revues de PR** : enregistrez en 6 secondes un bug d'interface avec le trajet du curseur, pointez le bouton défaillant avec une flèche rouge annotée et glissez le GIF directement dans GitHub Issues, Linear ou Slack.
