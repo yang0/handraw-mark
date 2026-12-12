@@ -180,6 +180,10 @@ func (h *wailsHost) CopyImageBytes(pngBytes []byte) error {
 	return CopyImageBytes(pngBytes)
 }
 
+func (h *wailsHost) CopyText(text string) error {
+	return CopyText(text)
+}
+
 func (h *wailsHost) ReadClipboardImages() ([]server.ClipboardImage, error) {
 	lang := i18n.DefaultLang
 	if h.srv != nil && h.srv.Projects() != nil {

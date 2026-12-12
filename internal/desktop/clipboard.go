@@ -128,6 +128,28 @@ func CopyImageBytes(imgBytes []byte) error {
 	}
 }
 
+// CopyText copies plain UTF-8 text into the system clipboard (Windows/macOS/Linux).
+func CopyText(text string) error {
+	switch runtime.GOOS {
+	case "windows":
+		return setClipboardTextWindows(text)
+	case "darwin":
+		cmd := exec.Command("pbcopy")
+		cmd.Stdin = strings.NewReader(text)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			return fmt.Errorf("clipboard copy failed: %v (%s)", err, strings.TrimSpace(string(out)))
+		}
+		return nil
+	default:
+		cmd := exec.Command("xclip", "-selection", "clipboard")
+		cmd.Stdin = strings.NewReader(text)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			return fmt.Errorf("clipboard copy failed: %v (%s)", err, strings.TrimSpace(string(out)))
+		}
+		return nil
+	}
+}
+
 // ReadClipboardImages reads image bitmap data or copied image files from the OS clipboard as clean PNGs.
 func ReadClipboardImages(lang string) ([]server.ClipboardImage, error) {
 	ns := i18n.Get(lang)

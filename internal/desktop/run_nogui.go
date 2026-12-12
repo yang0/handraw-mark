@@ -25,6 +25,7 @@ func (cliHost) SaveFileDialog(defaultName string) (string, error) {
 	return "", fmt.Errorf("nogui 模式默认保存到项目 exports 目录")
 }
 func (cliHost) CopyImageBytes(b []byte) error { return CopyImageBytes(b) }
+func (cliHost) CopyText(text string) error    { return CopyText(text) }
 func (cliHost) ReadClipboardImages() ([]server.ClipboardImage, error) {
 	return ReadClipboardImages("en-US")
 }

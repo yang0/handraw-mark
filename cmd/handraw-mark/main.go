@@ -225,6 +225,7 @@ func (webHost) OpenProjectFileDialog() (string, error)     { return "", errors.N
 func (webHost) OpenDirectoryDialog() (string, error)       { return "", errors.New("use CLI or desktop mode") }
 func (webHost) SaveFileDialog(string) (string, error)      { return "", errors.New("use default path") }
 func (webHost) CopyImageBytes(b []byte) error { return desktop.CopyImageBytes(b) }
+func (webHost) CopyText(text string) error    { return desktop.CopyText(text) }
 func (webHost) ReadClipboardImages() ([]server.ClipboardImage, error) {
 	return desktop.ReadClipboardImages("en-US")
 }
@@ -331,18 +332,39 @@ func runProject(args []string) {
 	case "export":
 		fs := flag.NewFlagSet("project export", flag.ExitOnError)
 		projRef := fs.String("project", "active", "指定导出项目（默认 active 当前项目）")
+		projDir := fs.String("project-dir", "", "直接按目录读取并导出（不改动当前活跃项目）")
+		itemIDsRaw := fs.String("items", "", "可选：仅导出指定逗号分隔的 item ID 列表")
 		outDir := fs.String("out-dir", "", "导出目录（默认项目内 exports/）")
 		prefix := fs.String("prefix", "", "文件名前缀（可选）")
 		frame := fs.String("frame", "", "可选覆盖所有画板外框：none | paper | browser")
 		_ = fs.Parse(args[1:])
-		if strings.TrimSpace(*projRef) != "" && !strings.EqualFold(strings.TrimSpace(*projRef), "active") {
-			if _, err := mgr.SwitchProject(*projRef); err != nil {
-				log.Fatalf("切换项目失败：%v", err)
+		var filterIDs map[string]bool
+		if strings.TrimSpace(*itemIDsRaw) != "" {
+			filterIDs = map[string]bool{}
+			for _, part := range strings.Split(*itemIDsRaw, ",") {
+				if id := strings.TrimSpace(part); id != "" {
+					filterIDs[id] = true
+				}
 			}
 		}
-		res, err := exportProjectItems(context.Background(), mgr, *outDir, *prefix, *frame)
-		if err != nil {
-			log.Fatalf("批量导出失败：%v", err)
+		var res map[string]any
+		var expErr error
+		if strings.TrimSpace(*projDir) != "" {
+			loaded, lErr := project.LoadProjectFromDir(*projDir)
+			if lErr != nil {
+				log.Fatalf("读取项目目录失败：%v", lErr)
+			}
+			res, expErr = exportProjectItemsForProject(context.Background(), loaded, *outDir, *prefix, *frame, filterIDs)
+		} else {
+			if strings.TrimSpace(*projRef) != "" && !strings.EqualFold(strings.TrimSpace(*projRef), "active") {
+				if _, err := mgr.SwitchProject(*projRef); err != nil {
+					log.Fatalf("切换项目失败：%v", err)
+				}
+			}
+			res, expErr = exportProjectItemsForProject(context.Background(), mgr.Active(), *outDir, *prefix, *frame, filterIDs)
+		}
+		if expErr != nil {
+			log.Fatalf("批量导出失败：%v", expErr)
 		}
 		printJSON(res)
 	default:

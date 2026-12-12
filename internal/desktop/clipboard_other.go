@@ -12,3 +12,7 @@ func hideCmdWindow(_ *exec.Cmd) {}
 func setClipboardFileDropWindows(_ []string) error {
 	return errors.New("windows only")
 }
+
+func setClipboardTextWindows(_ string) error {
+	return errors.New("windows only")
+}

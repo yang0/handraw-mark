@@ -293,7 +293,10 @@ func runShootSequence(
 }
 
 func exportProjectItems(ctx context.Context, mgr *project.Manager, outDir, prefix, frameOverride string) (map[string]any, error) {
-	p := mgr.Active()
+	return exportProjectItemsForProject(ctx, mgr.Active(), outDir, prefix, frameOverride, nil)
+}
+
+func exportProjectItemsForProject(ctx context.Context, p *project.Project, outDir, prefix, frameOverride string, filterIDs map[string]bool) (map[string]any, error) {
 	if p == nil {
 		return nil, errors.New("当前没有激活项目")
 	}
@@ -303,7 +306,19 @@ func exportProjectItems(ctx context.Context, mgr *project.Manager, outDir, prefi
 	if err := os.MkdirAll(outDir, 0o755); err != nil {
 		return nil, fmt.Errorf("创建导出目录失败：%w", err)
 	}
-	if len(p.Items) == 0 {
+
+	type targetItem struct {
+		index int
+		item  project.ProjectItem
+	}
+	var targets []targetItem
+	for i, it := range p.Items {
+		if len(filterIDs) > 0 && !filterIDs[it.ID] {
+			continue
+		}
+		targets = append(targets, targetItem{index: i + 1, item: it})
+	}
+	if len(targets) == 0 {
 		return map[string]any{
 			"ok":      true,
 			"project": p.Name,
@@ -313,14 +328,14 @@ func exportProjectItems(ctx context.Context, mgr *project.Manager, outDir, prefi
 		}, nil
 	}
 
-	batchItems := make([]render.BatchRenderItem, 0, len(p.Items))
-	itemRefs := make([]project.ProjectItem, 0, len(p.Items))
-	for _, it := range p.Items {
-		rawPNG, err := mgr.ReadItemAsset(it.ID)
+	batchItems := make([]render.BatchRenderItem, 0, len(targets))
+	itemRefs := make([]targetItem, 0, len(targets))
+	for _, ti := range targets {
+		rawPNG, err := os.ReadFile(filepath.Join(p.Dir, filepath.FromSlash(ti.item.AssetFile)))
 		if err != nil {
-			return nil, fmt.Errorf("读取画板 %s 资产失败：%w", it.ID, err)
+			return nil, fmt.Errorf("读取画板 %s 资产失败：%w", ti.item.ID, err)
 		}
-		docCopy := it.Doc
+		docCopy := ti.item.Doc
 		if strings.TrimSpace(frameOverride) != "" {
 			docCopy.Canvas.Frame = strings.TrimSpace(frameOverride)
 		}
@@ -329,7 +344,7 @@ func exportProjectItems(ctx context.Context, mgr *project.Manager, outDir, prefi
 			Doc:        &docCopy,
 			RawBasePNG: rawPNG,
 		})
-		itemRefs = append(itemRefs, it)
+		itemRefs = append(itemRefs, ti)
 	}
 
 	rendered, err := render.RenderBatchHeadlessPNG(ctx, web.FS, batchItems)
@@ -339,18 +354,19 @@ func exportProjectItems(ctx context.Context, mgr *project.Manager, outDir, prefi
 
 	exported := make([]map[string]any, 0, len(rendered))
 	for i, pngBytes := range rendered {
-		it := itemRefs[i]
+		ti := itemRefs[i]
+		it := ti.item
 		base := sanitizeFilename(it.Title)
 		if base == "" {
-			base = fmt.Sprintf("slide-%02d", i+1)
+			base = fmt.Sprintf("slide-%02d", ti.index)
 		}
-		stem := fmt.Sprintf("%s%02d_%s", prefix, i+1, base)
+		stem := fmt.Sprintf("%s%02d_%s", prefix, ti.index, base)
 		fullPath := project.UniqueExportPNGPath(outDir, stem)
 		if err := os.WriteFile(fullPath, pngBytes, 0o644); err != nil {
 			return nil, fmt.Errorf("写入导出文件 %s 失败：%w", fullPath, err)
 		}
 		exported = append(exported, map[string]any{
-			"index":       i + 1,
+			"index":       ti.index,
 			"itemId":      it.ID,
 			"title":       it.Title,
 			"annotations": len(it.Doc.Annotations),

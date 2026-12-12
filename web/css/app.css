@@ -236,6 +236,21 @@ svg { display: block; flex-shrink: 0; }
 .proj-menu-foot {
   display: flex;
   flex-direction: column;
+  gap: 2px;
+}
+.menu-kbd {
+  margin-left: auto;
+  padding: 1px 6px;
+  border-radius: 5px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--ink-muted);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+}
+.proj-menu-action.is-copied {
+  color: var(--ok);
+  background: var(--ok-soft);
 }
 
 .autosave-pill {

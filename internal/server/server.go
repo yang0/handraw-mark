@@ -39,6 +39,7 @@ type Host interface {
 	OpenDirectoryDialog() (string, error)
 	SaveFileDialog(defaultName string) (string, error)
 	CopyImageBytes(pngBytes []byte) error
+	CopyText(text string) error
 	ReadClipboardImages() ([]ClipboardImage, error)
 	OpenFolder(path string) error
 	StartFileDrag(paths []string) (bool, error)
@@ -66,6 +67,7 @@ func (nopHost) OpenProjectFileDialog() (string, error)     { return "", errors.N
 func (nopHost) OpenDirectoryDialog() (string, error)       { return "", errors.New("desktop dialog unavailable") }
 func (nopHost) SaveFileDialog(string) (string, error)      { return "", errors.New("desktop dialog unavailable") }
 func (nopHost) CopyImageBytes([]byte) error                { return errors.New("clipboard unavailable") }
+func (nopHost) CopyText(string) error                      { return errors.New("clipboard unavailable") }
 func (nopHost) ReadClipboardImages() ([]ClipboardImage, error) {
 	return nil, errors.New("clipboard unavailable")
 }
@@ -373,6 +375,7 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("/api/board/transfer", s.handleTransferBoardObjects)
 
 	s.mux.HandleFunc("/api/clipboard", s.handleClipboard)
+	s.mux.HandleFunc("/api/clipboard/text", s.handleClipboardText)
 	s.mux.HandleFunc("/api/targets", s.handleTargets)
 	s.mux.HandleFunc("/api/windows", s.handleWindows)
 	s.mux.HandleFunc("/api/capture", s.handleCapture)
@@ -1510,6 +1513,35 @@ func sanitizeExportTitle(s string) string {
 		return "shot"
 	}
 	return s
+}
+
+// handleClipboardText copies plain UTF-8 text (e.g. active/recent project directory path)
+// into the OS clipboard so Wails WebView and browser sessions can copy reliably.
+func (s *Server) handleClipboardText(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	var req struct {
+		Text string `json:"text"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&req); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
+		return
+	}
+	txt := strings.TrimSpace(req.Text)
+	if txt == "" {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "复制文本不能为空"})
+		return
+	}
+	s.mu.RLock()
+	host := s.host
+	s.mu.RUnlock()
+	if err := host.CopyText(txt); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 
 func (s *Server) handleClipboard(w http.ResponseWriter, r *http.Request) {

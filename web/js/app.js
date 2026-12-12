@@ -32,6 +32,47 @@
     showToast._t = setTimeout(() => el.classList.remove('show'), 2600);
   }
 
+  async function copyPlainText(text) {
+    const clean = String(text || '').trim();
+    if (!clean) throw new Error('没有可复制的内容');
+    let ok = false;
+    try {
+      await api('/api/clipboard/text', { text: clean });
+      ok = true;
+    } catch {}
+    if (!ok && navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(clean);
+      ok = true;
+    }
+    if (!ok) throw new Error('复制到剪贴板失败');
+  }
+
+  async function copyProjectPath(dir, btnEl) {
+    const targetDir = String(dir || (workspace.project && workspace.project.dir) || '').trim();
+    if (!targetDir) {
+      showToast('当前项目地址尚不可用');
+      return false;
+    }
+    try {
+      await copyPlainText(targetDir);
+      if (btnEl) {
+        const labelEl = btnEl.querySelector('span:not(.export-menu-text)') || btnEl.querySelector('.export-menu-title') || btnEl;
+        const prev = labelEl.textContent;
+        btnEl.classList.add('is-copied');
+        labelEl.textContent = '✓ 已复制地址';
+        setTimeout(() => {
+          btnEl.classList.remove('is-copied');
+          labelEl.textContent = prev;
+        }, 1500);
+      }
+      showToast('已复制项目地址：' + targetDir);
+      return true;
+    } catch (err) {
+      showToast('复制项目地址失败：' + err.message);
+      return false;
+    }
+  }
+
   // Colorful Hand-Drawn Sketchbook Context Menu Icons
   const CTX_ICONS = {
     edit: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M12 20h9" stroke="#D97706" stroke-width="2" stroke-linecap="round"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" fill="#FCE6DF" stroke="#C94B30" stroke-width="1.85" stroke-linejoin="round"/></svg>',
@@ -369,6 +410,17 @@
 
       const acts = document.createElement('div');
       acts.className = 'proj-card-actions';
+
+      const btnCopyDir = document.createElement('button');
+      btnCopyDir.className = 'btn btn-outline proj-mini-btn';
+      btnCopyDir.type = 'button';
+      btnCopyDir.title = '复制项目地址（可在手绘风文章中粘贴导入）';
+      btnCopyDir.textContent = '复制地址';
+      btnCopyDir.onclick = async (e) => {
+        e.stopPropagation();
+        await copyProjectPath(p.dir, btnCopyDir);
+      };
+      acts.appendChild(btnCopyDir);
 
       if (isCur) {
         const btnRename = document.createElement('button');
@@ -4237,6 +4289,12 @@
         }
       } catch (err) { showToast(err.message); }
     };
+    $('proj-copy-path').onclick = async () => {
+      const ok = await copyProjectPath(workspace.project && workspace.project.dir, $('proj-copy-path'));
+      if (ok) {
+        setTimeout(() => closeProjectMenu(), 420);
+      }
+    };
     $('proj-reveal-active').onclick = async () => {
       try {
         await api('/api/projects/reveal', {});
@@ -4770,7 +4828,7 @@
       try {
         const res = await api('/api/items/export-all', {});
         if (res.exported && res.exported.length) lastExportedPath = res.exported[0];
-        showToast(`已批量导出 ${res.count} 张可逆 PNG 到 exports/`);
+        showToast(`已批量导出 ${res.count} 张可逆 PNG 到 exports/（按 Ctrl+Shift+C 可复制项目地址）`);
       } catch (err) {
         showToast('批量导出失败：' + err.message);
       } finally { btn.disabled = false; }
@@ -4790,6 +4848,10 @@
     $('exp-open-proj').onclick = async () => {
       closeExportMenu();
       await revealProjectFolder('');
+    };
+    $('exp-copy-proj-path').onclick = async () => {
+      await copyProjectPath(workspace.project && workspace.project.dir, $('exp-copy-proj-path'));
+      setTimeout(() => closeExportMenu(), 350);
     };
 
     // Capture modal
@@ -5334,6 +5396,15 @@
         e.preventDefault();
         if (viewMode === 'board') board.fitAll(); else fitFocusZoom();
         return;
+      }
+
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'c') {
+        const sel = window.getSelection && window.getSelection();
+        if (!sel || sel.isCollapsed) {
+          e.preventDefault();
+          copyProjectPath(workspace.project && workspace.project.dir);
+          return;
+        }
       }
 
       if (viewMode === 'board') {

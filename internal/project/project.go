@@ -475,6 +475,19 @@ func (m *Manager) createProjectLocked(name, customDir string) (*Project, error) 
 	return p, nil
 }
 
+// LoadProjectFromDir reads a handraw-mark project from a directory (or project.hmark.json path)
+// without modifying workspace.json or changing the active project.
+func LoadProjectFromDir(dirOrManifest string) (*Project, error) {
+	q := strings.TrimSpace(dirOrManifest)
+	if q == "" {
+		return nil, errors.New("empty project path")
+	}
+	if strings.EqualFold(filepath.Base(q), ProjectManifestName) {
+		q = filepath.Dir(q)
+	}
+	return loadProjectFromDir(q)
+}
+
 // SwitchProject activates a project by ID, name, folder path, or project.hmark.json path.
 func (m *Manager) SwitchProject(idOrPath string) (*Project, error) {
 	m.mu.Lock()

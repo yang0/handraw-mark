@@ -13,6 +13,7 @@ import (
 )
 
 const (
+	cfUnicodeText = 13
 	cfHDrop       = 15
 	gmemMoveable  = 0x0002
 	gmemZeroInit  = 0x0040
@@ -62,7 +63,21 @@ func buildDropFilesPayload(paths []string) []byte {
 // setClipboardFileDropWindows places one or more file paths onto the Windows clipboard
 // as native CF_HDROP (identical to Ctrl+C in Windows Explorer), avoiding .NET OLE STA contention.
 func setClipboardFileDropWindows(paths []string) error {
-	payload := buildDropFilesPayload(paths)
+	return setClipboardBytesWindows(cfHDrop, buildDropFilesPayload(paths), "CF_HDROP")
+}
+
+// setClipboardTextWindows places plain UTF-16 text onto the Windows clipboard as CF_UNICODETEXT.
+func setClipboardTextWindows(text string) error {
+	chars := utf16.Encode([]rune(text))
+	chars = append(chars, 0)
+	buf := make([]byte, len(chars)*2)
+	for i, ch := range chars {
+		binary.LittleEndian.PutUint16(buf[i*2:i*2+2], ch)
+	}
+	return setClipboardBytesWindows(cfUnicodeText, buf, "CF_UNICODETEXT")
+}
+
+func setClipboardBytesWindows(format uintptr, payload []byte, label string) error {
 	hMem, _, allocErr := procGlobalAlloc.Call(gmemMoveable|gmemZeroInit, uintptr(len(payload)))
 	if hMem == 0 {
 		return fmt.Errorf("GlobalAlloc failed: %w", allocErr)
@@ -94,10 +109,10 @@ func setClipboardFileDropWindows(paths []string) error {
 	defer procCloseClipboard.Call()
 
 	_, _, _ = procEmptyClipboard.Call()
-	r, _, setErr := procSetClipData.Call(cfHDrop, hMem)
+	r, _, setErr := procSetClipData.Call(format, hMem)
 	if r == 0 {
 		_, _, _ = procGlobalFree.Call(hMem)
-		return fmt.Errorf("SetClipboardData(CF_HDROP) failed: %w", setErr)
+		return fmt.Errorf("SetClipboardData(%s) failed: %w", label, setErr)
 	}
 	// Ownership of hMem transfers to the OS clipboard on success; do not GlobalFree.
 	return nil

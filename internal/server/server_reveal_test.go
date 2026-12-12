@@ -15,11 +15,17 @@ import (
 
 type spyRevealHost struct {
 	nopHost
-	opened []string
+	opened     []string
+	copiedText []string
 }
 
 func (h *spyRevealHost) OpenFolder(path string) error {
 	h.opened = append(h.opened, path)
+	return nil
+}
+
+func (h *spyRevealHost) CopyText(text string) error {
+	h.copiedText = append(h.copiedText, text)
 	return nil
 }
 
@@ -87,5 +93,40 @@ func TestHandleRevealProjectSubdirectories(t *testing.T) {
 	srv.handleRevealProject(rec, req)
 	if rec.Code != http.StatusOK || spy.opened[3] != p.Dir {
 		t.Fatalf("expected safe fallback to %q, got status=%d opened=%v", p.Dir, rec.Code, spy.opened[3])
+	}
+}
+
+func TestHandleClipboardTextAndStandaloneProjectLoad(t *testing.T) {
+	mgr, err := project.NewManager(filepath.Join(t.TempDir(), "projects"))
+	if err != nil {
+		t.Fatalf("NewManager: %v", err)
+	}
+	p1, err := mgr.CreateProject("项目一", "")
+	if err != nil {
+		t.Fatalf("CreateProject 1: %v", err)
+	}
+	p2, err := mgr.CreateProject("项目二", "")
+	if err != nil {
+		t.Fatalf("CreateProject 2: %v", err)
+	}
+
+	srv := New(web.FS, mgr)
+	spy := &spyRevealHost{}
+	srv.SetHost(spy)
+
+	body, _ := json.Marshal(map[string]string{"text": p1.Dir})
+	req := httptest.NewRequest(http.MethodPost, "/api/clipboard/text", bytes.NewReader(body))
+	rec := httptest.NewRecorder()
+	srv.handleClipboardText(rec, req)
+	if rec.Code != http.StatusOK || len(spy.copiedText) != 1 || spy.copiedText[0] != p1.Dir {
+		t.Fatalf("expected clipboard text %q, got code=%d copied=%v body=%s", p1.Dir, rec.Code, spy.copiedText, rec.Body.String())
+	}
+
+	loaded, lErr := project.LoadProjectFromDir(filepath.Join(p1.Dir, project.ProjectManifestName))
+	if lErr != nil || loaded.ID != p1.ID {
+		t.Fatalf("LoadProjectFromDir failed: %v %+v", lErr, loaded)
+	}
+	if mgr.Active().ID != p2.ID {
+		t.Fatalf("expected active project %q to stay unchanged, got %q", p2.ID, mgr.Active().ID)
 	}
 }
