@@ -9,7 +9,7 @@
       "0409": {
         "identity": {
           "name": "com.handrawstyle.mark",
-          "version": "1.1.7.0"
+          "version": "1.1.8.0"
         },
         "description": "Handraw Mark — Screenshot Annotation & Infinite Canvas Workbench",
         "minimum-os": "win10",
@@ -33,21 +33,21 @@
     "#1": {
       "0000": {
         "fixed": {
-          "file_version": "1.1.7.0",
-          "product_version": "1.1.7.0"
+          "file_version": "1.1.8.0",
+          "product_version": "1.1.8.0"
         },
         "info": {
           "0409": {
             "Comments": "Open-source hand-drawn screenshot annotation and infinite canvas tool. Source: https://github.com/yang0/handraw-mark",
             "CompanyName": "Handraw Mark Contributors",
             "FileDescription": "Handraw Mark — Screenshot Annotation & Canvas Workbench",
-            "FileVersion": "1.1.7",
+            "FileVersion": "1.1.8",
             "InternalName": "handraw-mark",
             "LegalCopyright": "Copyright (c) 2026 Handraw Mark Contributors (MIT License)",
             "LegalTrademarks": "Handraw Mark",
             "OriginalFilename": "handraw-mark.exe",
             "ProductName": "Handraw Mark",
-            "ProductVersion": "1.1.7"
+            "ProductVersion": "1.1.8"
           }
         }
       }

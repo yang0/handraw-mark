@@ -819,27 +819,36 @@ func (m *Manager) AddBlankPage(title string, width, height int, bgColor string, 
 		return nil, err
 	}
 
-	if afterItemID = strings.TrimSpace(afterItemID); afterItemID != "" {
-		if latest := m.Active(); latest != nil {
-			order := make([]string, 0, len(latest.Items))
-			inserted := false
-			for _, it := range latest.Items {
-				if it.ID == item.ID {
-					continue
-				}
-				order = append(order, it.ID)
-				if it.ID == afterItemID {
-					order = append(order, item.ID)
-					inserted = true
-				}
-			}
-			if inserted {
-				_, _ = m.ReorderItems(order)
-			}
-		}
-	}
+	m.InsertItemAfter(item.ID, afterItemID)
 
 	return item, nil
+}
+
+// InsertItemAfter moves itemID right after afterItemID in the active project's slide order.
+func (m *Manager) InsertItemAfter(itemID, afterItemID string) {
+	afterItemID = strings.TrimSpace(afterItemID)
+	if afterItemID == "" {
+		return
+	}
+	latest := m.Active()
+	if latest == nil {
+		return
+	}
+	order := make([]string, 0, len(latest.Items))
+	inserted := false
+	for _, it := range latest.Items {
+		if it.ID == itemID {
+			continue
+		}
+		order = append(order, it.ID)
+		if it.ID == afterItemID {
+			order = append(order, itemID)
+			inserted = true
+		}
+	}
+	if inserted {
+		_, _ = m.ReorderItems(order)
+	}
 }
 
 func (m *Manager) GetItem(itemID string) (*ProjectItem, error) {

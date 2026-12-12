@@ -384,3 +384,39 @@ func TestDragOutStagesAnnotatedPNGAndGIF(t *testing.T) {
 		t.Fatalf("expected 2-frame staged gif, err=%v frames=%d", err, len(dec.Image))
 	}
 }
+
+func TestUploadItemSupportsAfterItemID(t *testing.T) {
+	mgr, err := project.NewManager(filepath.Join(t.TempDir(), "projects"))
+	if err != nil {
+		t.Fatalf("NewManager: %v", err)
+	}
+	first, err := mgr.AddImageBytes("第一页", makeTinyPNG(t), schema.SourceMeta{Kind: "image"}, nil, nil)
+	if err != nil {
+		t.Fatalf("AddImageBytes first: %v", err)
+	}
+	third, err := mgr.AddImageBytes("第三页", makeTinyPNG(t), schema.SourceMeta{Kind: "image"}, nil, nil)
+	if err != nil {
+		t.Fatalf("AddImageBytes third: %v", err)
+	}
+
+	srv := New(web.FS, mgr)
+	body, _ := json.Marshal(map[string]any{
+		"name":        "粘贴独立图片.png",
+		"base64":      "data:image/png;base64," + base64.StdEncoding.EncodeToString(makeTinyPNG(t)),
+		"afterItemId": first.ID,
+	})
+	req := httptest.NewRequest(http.MethodPost, "/api/items/upload", bytes.NewReader(body))
+	rec := httptest.NewRecorder()
+	srv.handleUploadItem(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("POST /api/items/upload status=%d body=%s", rec.Code, rec.Body.String())
+	}
+
+	items := mgr.Active().Items
+	if len(items) != 3 {
+		t.Fatalf("expected 3 items, got %d", len(items))
+	}
+	if items[0].ID != first.ID || items[1].Title != "粘贴独立图片" || items[2].ID != third.ID {
+		t.Fatalf("unexpected slide order after upload with afterItemId: %q, %q, %q", items[0].Title, items[1].Title, items[2].Title)
+	}
+}

@@ -1022,11 +1022,12 @@ func (s *Server) handleUploadItem(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req struct {
-		Name   string   `json:"name"`
-		Base64 string   `json:"base64"`
-		BoardX *float64 `json:"boardX,omitempty"`
-		BoardY *float64 `json:"boardY,omitempty"`
-		Source string   `json:"source,omitempty"`
+		Name        string   `json:"name"`
+		Base64      string   `json:"base64"`
+		BoardX      *float64 `json:"boardX,omitempty"`
+		BoardY      *float64 `json:"boardY,omitempty"`
+		AfterItemID string   `json:"afterItemId,omitempty"`
+		Source      string   `json:"source,omitempty"`
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 80<<20)).Decode(&req); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
@@ -1057,6 +1058,9 @@ func (s *Server) handleUploadItem(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
 		return
+	}
+	if req.AfterItemID != "" {
+		s.projects.InsertItemAfter(item.ID, req.AfterItemID)
 	}
 	s.Emit("item_added", map[string]any{"count": 1, "item": item, "source": req.Source, "project": s.projects.Active()})
 	res := s.workspacePayload()
