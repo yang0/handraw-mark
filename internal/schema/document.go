@@ -10,6 +10,12 @@ import (
 
 const CurrentVersion = 1
 
+type GIFEditSpec struct {
+	TrimStart int     `json:"trimStart,omitempty"`
+	TrimEnd   int     `json:"trimEnd,omitempty"` // inclusive; <=0 means last frame
+	Speed     float64 `json:"speed,omitempty"`   // default 1.0 (0.5 | 1 | 1.5 | 2)
+}
+
 // Document is the editable vector annotation scene stored in .hmark.json
 // and embedded losslessly inside exported PNG files (hmMk chunk).
 type Document struct {
@@ -17,6 +23,7 @@ type Document struct {
 	Canvas      CanvasSpec   `json:"canvas"`
 	Source      SourceMeta   `json:"source,omitempty"`
 	Theme       ThemeSpec    `json:"theme"`
+	GIFEdit     *GIFEditSpec `json:"gifEdit,omitempty"`
 	Annotations []Annotation `json:"annotations"`
 }
 
@@ -98,6 +105,8 @@ type Annotation struct {
 	Opacity     float64    `json:"opacity,omitempty"`
 	GroupID     string     `json:"groupId,omitempty"`
 	ImageData   string     `json:"imageData,omitempty"` // data URL or sticker asset path for type="sticker"
+	StartFrame  *int       `json:"startFrame,omitempty"` // optional inclusive start frame for animated GIFs
+	EndFrame    *int       `json:"endFrame,omitempty"`   // optional inclusive end frame for animated GIFs
 }
 
 // ElementInfo describes a captured UI element (from DOM or OS UI Automation)

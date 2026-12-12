@@ -2,11 +2,14 @@ package mcp
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
+	"image/gif"
 	"io"
 	"io/fs"
+	"math"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -279,6 +282,24 @@ func (s *Server) callTool(ctx context.Context, name string, rawArgs json.RawMess
 
 	case "export_project":
 		return s.toolExportProject(ctx, rawArgs)
+
+	case "add_blank_page":
+		return s.toolAddBlankPage(rawArgs)
+
+	case "add_media_file":
+		return s.toolAddMediaFile(rawArgs)
+
+	case "transfer_cards":
+		return s.toolTransferCards(rawArgs)
+
+	case "get_gif_info":
+		return s.toolGetGIFInfo(rawArgs)
+
+	case "edit_gif_timeline":
+		return s.toolEditGIFTimeline(rawArgs)
+
+	case "export_media":
+		return s.toolExportMedia(ctx, rawArgs)
 
 	default:
 		return map[string]any{"error": "unknown tool: " + name}, true
@@ -599,6 +620,8 @@ func (s *Server) toolAnnotateItem(ctx context.Context, rawArgs json.RawMessage) 
 		Frame        string   `json:"frame"`
 		Title        string   `json:"title"`
 		ItemTitle    string   `json:"itemTitle"`
+		StartFrame   *int     `json:"startFrame"`
+		EndFrame     *int     `json:"endFrame"`
 		OutPath      string   `json:"outPath"`
 	}
 	_ = json.Unmarshal(rawArgs, &a)
@@ -644,7 +667,25 @@ func (s *Server) toolAnnotateItem(ctx context.Context, rawArgs json.RawMessage) 
 	if len(a.Marks) == 0 {
 		replace = false
 	}
+	prevCount := len(doc.Annotations)
+	if replace {
+		prevCount = 0
+	}
 	matched, unmatched := layout.ApplyMarks(&doc, em, a.Marks, replace)
+
+	if a.StartFrame != nil || a.EndFrame != nil {
+		sf, ef := normalizeFrameRange(a.StartFrame, a.EndFrame, s.gifFrameCountForItem(it))
+		for i := prevCount; i < len(doc.Annotations); i++ {
+			if sf != nil {
+				v := *sf
+				doc.Annotations[i].StartFrame = &v
+			}
+			if ef != nil {
+				v := *ef
+				doc.Annotations[i].EndFrame = &v
+			}
+		}
+	}
 
 	updated, err := s.mgr.UpdateItemDoc(it.ID, doc)
 	if err != nil {
@@ -672,16 +713,22 @@ func (s *Server) toolAnnotateItem(ctx context.Context, rawArgs json.RawMessage) 
 		}
 	}
 
+	annIDs := make([]string, 0, len(updated.Doc.Annotations))
+	for _, ann := range updated.Doc.Annotations {
+		annIDs = append(annIDs, ann.ID)
+	}
+
 	live := server.NotifyLiveInstance()
 	return map[string]any{
-		"ok":          true,
-		"itemId":      updated.ID,
-		"title":       updated.Title,
-		"annotations": len(updated.Doc.Annotations),
-		"matched":     matched,
-		"unmatched":   unmatched,
-		"outPath":     a.OutPath,
-		"liveSynced":  live,
+		"ok":            true,
+		"itemId":        updated.ID,
+		"title":         updated.Title,
+		"annotations":   len(updated.Doc.Annotations),
+		"annotationIds": annIDs,
+		"matched":       matched,
+		"unmatched":     unmatched,
+		"outPath":       a.OutPath,
+		"liveSynced":    live,
 	}, false
 }
 
@@ -768,6 +815,536 @@ func (s *Server) toolExportProject(ctx context.Context, rawArgs json.RawMessage)
 	}, false
 }
 
+func (s *Server) gifFrameCountForItem(it *project.ProjectItem) int {
+	if it == nil || !strings.HasSuffix(strings.ToLower(it.AssetFile), ".gif") {
+		return 0
+	}
+	raw, err := s.mgr.ReadItemAsset(it.ID)
+	if err != nil {
+		return 0
+	}
+	dec, err := gif.DecodeAll(bytes.NewReader(raw))
+	if err != nil {
+		return 0
+	}
+	return len(dec.Image)
+}
+
+func normalizeFrameRange(sf, ef *int, frameCount int) (*int, *int) {
+	var outSF, outEF *int
+	if sf != nil {
+		v := *sf
+		if v < 0 {
+			v = 0
+		}
+		if frameCount > 0 && v >= frameCount {
+			v = frameCount - 1
+		}
+		outSF = &v
+	}
+	if ef != nil {
+		v := *ef
+		if v < 0 {
+			v = 0
+		}
+		if frameCount > 0 && v >= frameCount {
+			v = frameCount - 1
+		}
+		outEF = &v
+	}
+	if outSF != nil && outEF != nil && *outEF < *outSF {
+		v := *outSF
+		outEF = &v
+	}
+	return outSF, outEF
+}
+
+func (s *Server) toolAddBlankPage(rawArgs json.RawMessage) (any, bool) {
+	var a struct {
+		Title       string        `json:"title"`
+		Width       int           `json:"width"`
+		Height      int           `json:"height"`
+		BgColor     string        `json:"bgColor"`
+		DropPos     *schema.Point `json:"dropPos"`
+		AfterItemID string        `json:"afterItemId"`
+	}
+	_ = json.Unmarshal(rawArgs, &a)
+	it, err := s.mgr.AddBlankPage(a.Title, a.Width, a.Height, a.BgColor, a.DropPos, a.AfterItemID)
+	if err != nil {
+		return map[string]any{"error": err.Error()}, true
+	}
+	live := server.NotifyLiveInstance()
+	return map[string]any{"ok": true, "item": it, "liveSynced": live}, false
+}
+
+func (s *Server) toolAddMediaFile(rawArgs json.RawMessage) (any, bool) {
+	var a struct {
+		FilePath string        `json:"filePath"`
+		Title    string        `json:"title"`
+		DropPos  *schema.Point `json:"dropPos"`
+	}
+	_ = json.Unmarshal(rawArgs, &a)
+	fp := strings.TrimSpace(a.FilePath)
+	if fp == "" {
+		return map[string]any{"error": "filePath is required"}, true
+	}
+	it, err := s.mgr.AddImageFile(fp, a.DropPos)
+	if err != nil {
+		return map[string]any{"error": err.Error()}, true
+	}
+	if nt := strings.TrimSpace(a.Title); nt != "" && nt != it.Title {
+		if u, uErr := s.mgr.UpdateItemMeta(it.ID, &nt, nil, nil); uErr == nil && u != nil {
+			it = u
+		}
+	}
+	live := server.NotifyLiveInstance()
+	return map[string]any{
+		"ok":         true,
+		"item":       it,
+		"isGif":      strings.HasSuffix(strings.ToLower(it.AssetFile), ".gif"),
+		"liveSynced": live,
+	}, false
+}
+
+func (s *Server) toolTransferCards(rawArgs json.RawMessage) (any, bool) {
+	var req project.TransferRequest
+	if err := json.Unmarshal(rawArgs, &req); err != nil {
+		return map[string]any{"error": err.Error()}, true
+	}
+	if len(req.ItemIDs) == 0 && len(req.NoteIDs) == 0 && len(req.TableIDs) == 0 {
+		return map[string]any{"error": "请至少提供 itemIds、noteIds 或 tableIds 之一"}, true
+	}
+	res, err := s.mgr.TransferFromProject(req)
+	if err != nil {
+		return map[string]any{"error": err.Error()}, true
+	}
+	live := server.NotifyLiveInstance()
+	return map[string]any{
+		"ok":            true,
+		"count":         res.Count,
+		"moved":         res.Moved,
+		"addedItemIds":  res.AddedItemIDs,
+		"addedNoteIds":  res.AddedNoteIDs,
+		"addedTableIds": res.AddedTableIDs,
+		"liveSynced":    live,
+	}, false
+}
+
+func (s *Server) toolGetGIFInfo(rawArgs json.RawMessage) (any, bool) {
+	var a struct {
+		ItemID string `json:"itemId"`
+	}
+	_ = json.Unmarshal(rawArgs, &a)
+	id := strings.TrimSpace(a.ItemID)
+	if id == "" {
+		return map[string]any{"error": "itemId is required"}, true
+	}
+	it, err := s.mgr.GetItem(id)
+	if err != nil {
+		return map[string]any{"error": err.Error()}, true
+	}
+	if !strings.HasSuffix(strings.ToLower(it.AssetFile), ".gif") {
+		return map[string]any{"error": fmt.Sprintf("item %s is not a GIF (%s)", it.ID, it.AssetFile)}, true
+	}
+	raw, err := s.mgr.ReadItemAsset(it.ID)
+	if err != nil {
+		return map[string]any{"error": err.Error()}, true
+	}
+	dec, err := gif.DecodeAll(bytes.NewReader(raw))
+	if err != nil {
+		return map[string]any{"error": err.Error()}, true
+	}
+
+	frameCount := len(dec.Image)
+	gifW, gifH := dec.Config.Width, dec.Config.Height
+	if (gifW <= 0 || gifH <= 0) && frameCount > 0 {
+		b := dec.Image[0].Bounds()
+		gifW, gifH = b.Dx(), b.Dy()
+	}
+
+	delaysMs := make([]int, frameCount)
+	totalMs := 0
+	for i := 0; i < frameCount; i++ {
+		d := 10
+		if i < len(dec.Delay) && dec.Delay[i] > 0 {
+			d = dec.Delay[i]
+		}
+		ms := d * 10
+		if ms < 20 {
+			ms = 20
+		}
+		delaysMs[i] = ms
+		totalMs += ms
+	}
+
+	trimStart := 0
+	trimEnd := frameCount - 1
+	if trimEnd < 0 {
+		trimEnd = 0
+	}
+	speed := 1.0
+	if it.Doc.GIFEdit != nil {
+		if it.Doc.GIFEdit.TrimStart > 0 && it.Doc.GIFEdit.TrimStart < frameCount {
+			trimStart = it.Doc.GIFEdit.TrimStart
+		}
+		if it.Doc.GIFEdit.TrimEnd > 0 && it.Doc.GIFEdit.TrimEnd < frameCount {
+			trimEnd = it.Doc.GIFEdit.TrimEnd
+		}
+		if trimEnd < trimStart {
+			trimEnd = trimStart
+		}
+		if it.Doc.GIFEdit.Speed > 0 {
+			speed = math.Max(0.25, math.Min(4.0, it.Doc.GIFEdit.Speed))
+		}
+	}
+
+	trimmedMs := 0
+	for i := trimStart; i <= trimEnd && i < frameCount; i++ {
+		ms := int(math.Round(float64(delaysMs[i]) / speed))
+		if ms < 20 {
+			ms = 20
+		}
+		trimmedMs += ms
+	}
+
+	anns := make([]map[string]any, 0, len(it.Doc.Annotations))
+	for _, ann := range it.Doc.Annotations {
+		labelText := ""
+		if ann.Label != nil {
+			labelText = ann.Label.Text
+		}
+		anns = append(anns, map[string]any{
+			"id":         ann.ID,
+			"type":       ann.Type,
+			"label":      labelText,
+			"startFrame": ann.StartFrame,
+			"endFrame":   ann.EndFrame,
+			"fullClip":   ann.StartFrame == nil && ann.EndFrame == nil,
+		})
+	}
+
+	return map[string]any{
+		"ok":                 true,
+		"itemId":             it.ID,
+		"title":              it.Title,
+		"assetFile":          it.AssetFile,
+		"width":              gifW,
+		"height":             gifH,
+		"frameCount":         frameCount,
+		"loopCount":          dec.LoopCount,
+		"frameDelaysMs":      delaysMs,
+		"totalDurationMs":    totalMs,
+		"trimmedDurationMs":  trimmedMs,
+		"gifEdit":            it.Doc.GIFEdit,
+		"effectiveTrimStart": trimStart,
+		"effectiveTrimEnd":   trimEnd,
+		"effectiveSpeed":     speed,
+		"annotations":        anns,
+	}, false
+}
+
+func (s *Server) toolEditGIFTimeline(rawArgs json.RawMessage) (any, bool) {
+	type annTimingPatch struct {
+		AnnotationID string `json:"annotationId"`
+		StartFrame   *int   `json:"startFrame"`
+		EndFrame     *int   `json:"endFrame"`
+		FullClip     bool   `json:"fullClip"`
+	}
+	var a struct {
+		ItemID            string           `json:"itemId"`
+		TrimStart         *int             `json:"trimStart"`
+		TrimEnd           *int             `json:"trimEnd"`
+		Speed             *float64         `json:"speed"`
+		ResetEdit         bool             `json:"resetEdit"`
+		AnnotationTimings []annTimingPatch `json:"annotationTimings"`
+	}
+	if err := json.Unmarshal(rawArgs, &a); err != nil {
+		return map[string]any{"error": err.Error()}, true
+	}
+	id := strings.TrimSpace(a.ItemID)
+	if id == "" {
+		return map[string]any{"error": "itemId is required"}, true
+	}
+	it, err := s.mgr.GetItem(id)
+	if err != nil {
+		return map[string]any{"error": err.Error()}, true
+	}
+	frameCount := s.gifFrameCountForItem(it)
+	doc := it.Doc
+
+	if a.ResetEdit {
+		doc.GIFEdit = nil
+	}
+	if a.TrimStart != nil || a.TrimEnd != nil || a.Speed != nil {
+		ed := schema.GIFEditSpec{Speed: 1.0}
+		if doc.GIFEdit != nil {
+			ed = *doc.GIFEdit
+			if ed.Speed <= 0 {
+				ed.Speed = 1.0
+			}
+		}
+		if a.TrimStart != nil {
+			v := *a.TrimStart
+			if v < 0 {
+				v = 0
+			}
+			if frameCount > 0 && v >= frameCount {
+				v = frameCount - 1
+			}
+			ed.TrimStart = v
+		}
+		if a.TrimEnd != nil {
+			v := *a.TrimEnd
+			if v <= 0 {
+				ed.TrimEnd = 0
+			} else {
+				if frameCount > 0 && v >= frameCount {
+					v = frameCount - 1
+				}
+				ed.TrimEnd = v
+			}
+		}
+		if ed.TrimEnd > 0 && ed.TrimEnd < ed.TrimStart {
+			ed.TrimEnd = ed.TrimStart
+		}
+		if a.Speed != nil {
+			sp := *a.Speed
+			if math.IsNaN(sp) || math.IsInf(sp, 0) || sp <= 0 {
+				sp = 1.0
+			}
+			ed.Speed = math.Max(0.25, math.Min(4.0, sp))
+		}
+		if ed.TrimStart == 0 && (ed.TrimEnd == 0 || (frameCount > 0 && ed.TrimEnd >= frameCount-1)) && math.Abs(ed.Speed-1.0) < 1e-6 {
+			doc.GIFEdit = nil
+		} else {
+			doc.GIFEdit = &ed
+		}
+	}
+
+	updatedAnns := 0
+	notFoundAnns := make([]string, 0)
+	for _, patch := range a.AnnotationTimings {
+		pid := strings.TrimSpace(patch.AnnotationID)
+		if pid == "" {
+			continue
+		}
+		found := false
+		for i := range doc.Annotations {
+			if doc.Annotations[i].ID != pid {
+				continue
+			}
+			found = true
+			if patch.FullClip {
+				doc.Annotations[i].StartFrame = nil
+				doc.Annotations[i].EndFrame = nil
+			} else {
+				sf, ef := normalizeFrameRange(patch.StartFrame, patch.EndFrame, frameCount)
+				doc.Annotations[i].StartFrame = sf
+				doc.Annotations[i].EndFrame = ef
+			}
+			updatedAnns++
+			break
+		}
+		if !found {
+			notFoundAnns = append(notFoundAnns, pid)
+		}
+	}
+
+	updated, err := s.mgr.UpdateItemDoc(it.ID, doc)
+	if err != nil {
+		return map[string]any{"error": err.Error()}, true
+	}
+	live := server.NotifyLiveInstance()
+	return map[string]any{
+		"ok":                   true,
+		"itemId":               updated.ID,
+		"frameCount":           frameCount,
+		"gifEdit":              updated.Doc.GIFEdit,
+		"updatedAnnotations":   updatedAnns,
+		"notFoundAnnotations":  notFoundAnns,
+		"liveSynced":           live,
+	}, false
+}
+
+func (s *Server) toolExportMedia(ctx context.Context, rawArgs json.RawMessage) (any, bool) {
+	var a struct {
+		ItemID  string `json:"itemId"`
+		Format  string `json:"format"` // gif | mp4 | png
+		OutPath string `json:"outPath"`
+		Frame   string `json:"frame"`
+	}
+	if err := json.Unmarshal(rawArgs, &a); err != nil {
+		return map[string]any{"error": err.Error()}, true
+	}
+	id := strings.TrimSpace(a.ItemID)
+	if id == "" {
+		return map[string]any{"error": "itemId is required"}, true
+	}
+	it, err := s.mgr.GetItem(id)
+	if err != nil {
+		return map[string]any{"error": err.Error()}, true
+	}
+	rawAsset, err := s.mgr.ReadItemAsset(it.ID)
+	if err != nil {
+		return map[string]any{"error": err.Error()}, true
+	}
+
+	isGIF := strings.HasSuffix(strings.ToLower(it.AssetFile), ".gif")
+	format := strings.ToLower(strings.TrimSpace(a.Format))
+	if format == "" {
+		if isGIF {
+			format = "gif"
+		} else {
+			format = "png"
+		}
+	}
+
+	renderDoc := it.Doc
+	if strings.TrimSpace(a.Frame) != "" {
+		renderDoc.Canvas.Frame = strings.TrimSpace(a.Frame)
+	}
+	renderDoc.Normalize()
+
+	switch format {
+	case "png":
+		rendered, rErr := render.RenderHeadlessPNG(ctx, s.webFS, &renderDoc, rawAsset)
+		if rErr != nil {
+			return map[string]any{"error": rErr.Error()}, true
+		}
+		outPath, sErr := s.mgr.SaveItemExportPNG(it.ID, it.Doc, rendered, a.OutPath)
+		if sErr != nil {
+			return map[string]any{"error": sErr.Error()}, true
+		}
+		return map[string]any{
+			"ok":      true,
+			"itemId":  it.ID,
+			"format":  "png",
+			"outPath": outPath,
+			"bytes":   len(rendered),
+		}, false
+
+	case "gif", "mp4":
+		if !isGIF {
+			return map[string]any{"error": fmt.Sprintf("item %s is not a GIF (%s), cannot export as %s", it.ID, it.AssetFile, format)}, true
+		}
+		dec, dErr := gif.DecodeAll(bytes.NewReader(rawAsset))
+		if dErr != nil {
+			return map[string]any{"error": dErr.Error()}, true
+		}
+		frameCount := len(dec.Image)
+		trimStart := 0
+		trimEnd := frameCount - 1
+		if trimEnd < 0 {
+			trimEnd = 0
+		}
+		speed := 1.0
+		if renderDoc.GIFEdit != nil {
+			if renderDoc.GIFEdit.TrimStart > 0 && renderDoc.GIFEdit.TrimStart < frameCount {
+				trimStart = renderDoc.GIFEdit.TrimStart
+			}
+			if renderDoc.GIFEdit.TrimEnd > 0 && renderDoc.GIFEdit.TrimEnd < frameCount {
+				trimEnd = renderDoc.GIFEdit.TrimEnd
+			}
+			if trimEnd < trimStart {
+				trimEnd = trimStart
+			}
+			if renderDoc.GIFEdit.Speed > 0 {
+				speed = math.Max(0.25, math.Min(4.0, renderDoc.GIFEdit.Speed))
+			}
+		}
+
+		if format == "gif" {
+			segs, ovErr := render.RenderHeadlessGIFOverlays(ctx, s.webFS, &renderDoc, rawAsset, frameCount)
+			if ovErr != nil {
+				return map[string]any{"error": ovErr.Error()}, true
+			}
+			outGIF := rawAsset
+			needCompose := len(segs) > 0 || trimStart > 0 || trimEnd < frameCount-1 || math.Abs(speed-1.0) > 1e-6
+			if needCompose {
+				opts := capture.GIFComposeOptions{
+					TrimStart: trimStart,
+					TrimEnd:   trimEnd,
+					Speed:     speed,
+					Segments:  segs,
+				}
+				var cErr error
+				outGIF, cErr = capture.ComposeAnnotatedGIFWithOptions(rawAsset, opts)
+				if cErr != nil {
+					return map[string]any{"error": cErr.Error()}, true
+				}
+			}
+			outPath, sErr := s.mgr.SaveItemExportGIF(it.ID, it.Doc, outGIF, a.OutPath)
+			if sErr != nil {
+				return map[string]any{"error": sErr.Error()}, true
+			}
+			return map[string]any{
+				"ok":         true,
+				"itemId":     it.ID,
+				"format":     "gif",
+				"outPath":    outPath,
+				"bytes":      len(outGIF),
+				"segments":   len(segs),
+				"frameCount": frameCount,
+				"trimStart":  trimStart,
+				"trimEnd":    trimEnd,
+				"speed":      speed,
+			}, false
+		}
+
+		// format == "mp4": try headless Chromium WebCodecs H.264 first, then fall back to GIF compose + ffmpeg.
+		encoder := "webcodecs"
+		mp4Bytes, wcErr := render.RenderHeadlessGIFMP4(ctx, s.webFS, &renderDoc, rawAsset)
+		if wcErr != nil || len(mp4Bytes) == 0 {
+			encoder = "ffmpeg"
+			segs, ovErr := render.RenderHeadlessGIFOverlays(ctx, s.webFS, &renderDoc, rawAsset, frameCount)
+			if ovErr != nil {
+				return map[string]any{"error": ovErr.Error()}, true
+			}
+			composedGIF := rawAsset
+			if len(segs) > 0 || trimStart > 0 || trimEnd < frameCount-1 || math.Abs(speed-1.0) > 1e-6 {
+				var cErr error
+				composedGIF, cErr = capture.ComposeAnnotatedGIFWithOptions(rawAsset, capture.GIFComposeOptions{
+					TrimStart: trimStart,
+					TrimEnd:   trimEnd,
+					Speed:     speed,
+					Segments:  segs,
+				})
+				if cErr != nil {
+					return map[string]any{"error": cErr.Error()}, true
+				}
+			}
+			var ffErr error
+			mp4Bytes, ffErr = capture.ConvertGIFToMP4ViaFFmpeg(composedGIF)
+			if ffErr != nil {
+				if wcErr != nil {
+					return map[string]any{"error": fmt.Sprintf("WebCodecs (%v) and ffmpeg (%v) both failed", wcErr, ffErr)}, true
+				}
+				return map[string]any{"error": ffErr.Error()}, true
+			}
+		}
+
+		outPath, sErr := s.mgr.SaveItemExportMP4(it.ID, it.Doc, mp4Bytes, a.OutPath)
+		if sErr != nil {
+			return map[string]any{"error": sErr.Error()}, true
+		}
+		return map[string]any{
+			"ok":         true,
+			"itemId":     it.ID,
+			"format":     "mp4",
+			"outPath":    outPath,
+			"bytes":      len(mp4Bytes),
+			"encoder":    encoder,
+			"frameCount": frameCount,
+			"trimStart":  trimStart,
+			"trimEnd":    trimEnd,
+			"speed":      speed,
+		}, false
+
+	default:
+		return map[string]any{"error": "unsupported format: " + format + " (expected gif, mp4, or png)"}, true
+	}
+}
+
 var mcpUnsafeChars = regexp.MustCompile(`[<>:"/\\|?*\x00-\x1f]+`)
 
 func mcpSanitizeName(name string) string {
@@ -791,12 +1368,18 @@ func toolDefinitions() []map[string]any {
 		{"name": "list_windows", "description": "枚举当前打开的 Windows 可见窗口列表", "inputSchema": map[string]any{"type": "object", "properties": map[string]any{}}},
 		{"name": "capture_and_annotate", "description": "抓取网页/本地客户端/窗口（支持多步交互 steps、整页长图、方向提示 @top/@bottom、单条配色、redact 打码与 badge/rect/ellipse/highlight），并实时同步到画布", "inputSchema": map[string]any{"type": "object", "properties": map[string]any{"target": map[string]any{"type": "string"}, "url": map[string]any{"type": "string"}, "window": map[string]any{"type": "string"}, "fullPage": map[string]any{"type": "boolean"}, "click": map[string]any{"type": "string"}, "steps": map[string]any{"type": "array"}, "marks": map[string]any{"type": "array", "items": map[string]any{"type": "string"}}, "frame": map[string]any{"type": "string"}, "preset": map[string]any{"type": "string"}, "font": map[string]any{"type": "string"}, "color": map[string]any{"type": "string"}, "title": map[string]any{"type": "string"}, "itemTitle": map[string]any{"type": "string"}, "itemId": map[string]any{"type": "string"}, "width": map[string]any{"type": "integer"}, "height": map[string]any{"type": "integer"}, "waitMs": map[string]any{"type": "integer"}, "outPath": map[string]any{"type": "string"}}}},
 		{"name": "capture_sequence", "description": "在单次浏览器会话中执行多步交互（click/fill/press/wait/scroll/snap），一次连拍多张教学分镜并自动标注同步到画布", "inputSchema": map[string]any{"type": "object", "required": []string{"steps"}, "properties": map[string]any{"target": map[string]any{"type": "string"}, "url": map[string]any{"type": "string"}, "steps": map[string]any{"type": "array"}, "outDir": map[string]any{"type": "string"}, "frame": map[string]any{"type": "string"}, "preset": map[string]any{"type": "string"}, "font": map[string]any{"type": "string"}, "color": map[string]any{"type": "string"}, "width": map[string]any{"type": "integer"}, "height": map[string]any{"type": "integer"}, "waitMs": map[string]any{"type": "integer"}, "saveRaw": map[string]any{"type": "boolean"}, "saveElements": map[string]any{"type": "boolean"}, "addToProject": map[string]any{"type": "boolean"}}}},
-		{"name": "annotate_item", "description": "原地更新当前项目中指定画板 itemId 的标注（支持替换或追加、导出新 PNG 并热同步），避免产生重复画板", "inputSchema": map[string]any{"type": "object", "required": []string{"itemId"}, "properties": map[string]any{"itemId": map[string]any{"type": "string"}, "marks": map[string]any{"type": "array", "items": map[string]any{"type": "string"}}, "replaceMarks": map[string]any{"type": "boolean"}, "elementsPath": map[string]any{"type": "string"}, "preset": map[string]any{"type": "string"}, "font": map[string]any{"type": "string"}, "color": map[string]any{"type": "string"}, "frame": map[string]any{"type": "string"}, "title": map[string]any{"type": "string"}, "itemTitle": map[string]any{"type": "string"}, "outPath": map[string]any{"type": "string"}}}},
+		{"name": "annotate_item", "description": "原地更新当前项目中指定画板 itemId 的标注（支持替换或追加、GIF 分段起止帧 startFrame/endFrame、导出新 PNG 并热同步），避免产生重复画板", "inputSchema": map[string]any{"type": "object", "required": []string{"itemId"}, "properties": map[string]any{"itemId": map[string]any{"type": "string"}, "marks": map[string]any{"type": "array", "items": map[string]any{"type": "string"}}, "replaceMarks": map[string]any{"type": "boolean"}, "elementsPath": map[string]any{"type": "string"}, "preset": map[string]any{"type": "string"}, "font": map[string]any{"type": "string"}, "color": map[string]any{"type": "string"}, "frame": map[string]any{"type": "string"}, "title": map[string]any{"type": "string"}, "itemTitle": map[string]any{"type": "string"}, "startFrame": map[string]any{"type": "integer", "description": "GIF 分段标注起始帧（0 基，含）"}, "endFrame": map[string]any{"type": "integer", "description": "GIF 分段标注结束帧（0 基，含）"}, "outPath": map[string]any{"type": "string"}}}},
 		{"name": "delete_item", "description": "从当前项目中删除指定画板 itemId 并实时同步", "inputSchema": map[string]any{"type": "object", "required": []string{"itemId"}, "properties": map[string]any{"itemId": map[string]any{"type": "string"}}}},
 		{"name": "export_project", "description": "将当前项目画布中的全部画板（含人工拖拽微调后的最新矢量标注）一键批量高清导出为编号 PNG 序列", "inputSchema": map[string]any{"type": "object", "properties": map[string]any{"outDir": map[string]any{"type": "string"}, "prefix": map[string]any{"type": "string"}, "frame": map[string]any{"type": "string"}}}},
 		{"name": "crop_item", "description": "裁剪当前项目中指定图片的区域", "inputSchema": map[string]any{"type": "object", "required": []string{"itemId", "x", "y", "w", "h"}, "properties": map[string]any{"itemId": map[string]any{"type": "string"}, "x": map[string]any{"type": "integer"}, "y": map[string]any{"type": "integer"}, "w": map[string]any{"type": "integer"}, "h": map[string]any{"type": "integer"}}}},
 		{"name": "add_note", "description": "在当前项目画布上新增一张 Note 便签贴纸并实时同步", "inputSchema": map[string]any{"type": "object", "required": []string{"text"}, "properties": map[string]any{"title": map[string]any{"type": "string"}, "text": map[string]any{"type": "string"}, "color": map[string]any{"type": "string", "enum": []string{"yellow", "pink", "green", "blue", "paper"}}, "font": map[string]any{"type": "string", "enum": []string{"kai", "marker"}}, "x": map[string]any{"type": "number"}, "y": map[string]any{"type": "number"}}}},
 		{"name": "add_table", "description": "在当前项目画布上添加支持图片、文字、链接和颜色类型标注的表格", "inputSchema": map[string]any{"type": "object", "properties": map[string]any{"title": map[string]any{"type": "string"}, "headerTint": map[string]any{"type": "string"}, "x": map[string]any{"type": "number"}, "y": map[string]any{"type": "number"}, "columns": map[string]any{"type": "array"}, "rows": map[string]any{"type": "array"}}}},
 		{"name": "generate_image", "description": "调用 OpenAI 兼容生图接口生成配图并直接添加到当前项目画布", "inputSchema": map[string]any{"type": "object", "required": []string{"prompt"}, "properties": map[string]any{"prompt": map[string]any{"type": "string"}, "title": map[string]any{"type": "string"}, "size": map[string]any{"type": "string"}}}},
+		{"name": "add_blank_page", "description": "在当前项目中新建一张空白手绘页（支持自定义宽高和纸张底色）并实时同步到画布", "inputSchema": map[string]any{"type": "object", "properties": map[string]any{"title": map[string]any{"type": "string"}, "width": map[string]any{"type": "integer"}, "height": map[string]any{"type": "integer"}, "bgColor": map[string]any{"type": "string"}, "dropPos": map[string]any{"type": "object", "properties": map[string]any{"x": map[string]any{"type": "number"}, "y": map[string]any{"type": "number"}}}, "afterItemId": map[string]any{"type": "string"}}}},
+		{"name": "add_media_file", "description": "将本地图片（PNG/JPG/WebP）或动态 GIF 文件导入当前项目画布并实时同步，随后可进行标注、GIF 剪辑与 MP4 导出", "inputSchema": map[string]any{"type": "object", "required": []string{"filePath"}, "properties": map[string]any{"filePath": map[string]any{"type": "string"}, "title": map[string]any{"type": "string"}, "dropPos": map[string]any{"type": "object", "properties": map[string]any{"x": map[string]any{"type": "number"}, "y": map[string]any{"type": "number"}}}}}},
+		{"name": "transfer_cards", "description": "跨项目或同项目批量复制/剪切多张卡片（截图/GIF 图卡、Note 便签、表格）到当前激活项目，完整保留原图、矢量标注、表格配图与相对布局", "inputSchema": map[string]any{"type": "object", "properties": map[string]any{"sourceProjectId": map[string]any{"type": "string", "description": "来源项目 ID（省略或与当前项目相同时表示同项目复制）"}, "sourceProjectDir": map[string]any{"type": "string", "description": "来源项目文件夹路径（可选，与 sourceProjectId 二选一）"}, "itemIds": map[string]any{"type": "array", "items": map[string]any{"type": "string"}}, "noteIds": map[string]any{"type": "array", "items": map[string]any{"type": "string"}}, "tableIds": map[string]any{"type": "array", "items": map[string]any{"type": "string"}}, "mode": map[string]any{"type": "string", "enum": []string{"copy", "cut"}, "description": "copy 复制（保留源项目卡片）或 cut 剪切（迁移后原子删除源项目卡片）"}, "dropPos": map[string]any{"type": "object", "properties": map[string]any{"x": map[string]any{"type": "number"}, "y": map[string]any{"type": "number"}}}, "afterItemId": map[string]any{"type": "string", "description": "插入到左侧幻灯片列表中指定 itemId 之后"}}}},
+		{"name": "get_gif_info", "description": "读取 GIF 图卡的宽高、总帧数、每帧时长、总时长、当前裁剪/倍速参数（gifEdit）以及每条标注的显示帧区间（startFrame/endFrame）", "inputSchema": map[string]any{"type": "object", "required": []string{"itemId"}, "properties": map[string]any{"itemId": map[string]any{"type": "string"}}}},
+		{"name": "edit_gif_timeline", "description": "非破坏性编辑 GIF 时间线：设置裁剪起止帧（trimStart/trimEnd）、播放倍速（speed: 0.25~4.0）、重置剪辑，或批量调整指定标注的可见帧区间（annotationTimings），并实时同步到画布", "inputSchema": map[string]any{"type": "object", "required": []string{"itemId"}, "properties": map[string]any{"itemId": map[string]any{"type": "string"}, "trimStart": map[string]any{"type": "integer", "description": "裁剪起始帧（0 基，含）"}, "trimEnd": map[string]any{"type": "integer", "description": "裁剪结束帧（0 基，含；传 0 表示直到最后一帧）"}, "speed": map[string]any{"type": "number", "description": "播放倍速（0.25 ~ 4.0，如 0.5 / 1 / 1.5 / 2）"}, "resetEdit": map[string]any{"type": "boolean", "description": "true 时重置 GIF 裁剪与倍速为原始全片 1×"}, "annotationTimings": map[string]any{"type": "array", "items": map[string]any{"type": "object", "required": []string{"annotationId"}, "properties": map[string]any{"annotationId": map[string]any{"type": "string"}, "startFrame": map[string]any{"type": "integer"}, "endFrame": map[string]any{"type": "integer"}, "fullClip": map[string]any{"type": "boolean", "description": "true 时清除帧区间限制，改为全程显示"}}}}}}},
+		{"name": "export_media", "description": "将单个图卡导出为带手绘标注的高清文件：支持 GIF 动图（保留裁剪/倍速与分段手绘标注）、H.264 MP4 视频（自动优先 WebCodecs，回退 ffmpeg）或 PNG 静图", "inputSchema": map[string]any{"type": "object", "required": []string{"itemId"}, "properties": map[string]any{"itemId": map[string]any{"type": "string"}, "format": map[string]any{"type": "string", "enum": []string{"gif", "mp4", "png"}, "description": "导出格式；省略时 GIF 图卡默认导出 gif，静图默认导出 png"}, "outPath": map[string]any{"type": "string", "description": "可选自定义输出文件路径；省略时自动写入当前项目 exports/ 目录并避免重名覆盖"}, "frame": map[string]any{"type": "string", "description": "可选临时相框覆盖：none | paper | browser"}}}},
 	}
 }

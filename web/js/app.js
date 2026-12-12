@@ -16,6 +16,7 @@
 
   let board = null;
   let editor = null;
+  let gifTimeline = null;
   let workspace = { project: null, projects: [], hotkeys: {}, orbVisible: true };
   let viewMode = 'board'; // 'board' | 'focus'
   let activeItemId = null;
@@ -63,6 +64,7 @@
     arrowRight: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M6 19C12 19 16 15 16 7" stroke="#C94B30" stroke-width="2" stroke-linecap="round"/><path d="m12.5 10.5 3.5-4 3.5 4" stroke="#C94B30" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     play: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none"><polygon points="6 4 20 12 6 20 6 4" fill="#FCE6DF" stroke="#B74227" stroke-width="1.9" stroke-linejoin="round"/></svg>',
     copy: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none"><rect x="9" y="9" width="12" height="12" rx="2.5" fill="#DBEAFE" stroke="#2563EB" stroke-width="1.85"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" stroke="#64748B" stroke-width="1.85" stroke-linecap="round"/></svg>',
+    cut: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none"><circle cx="6" cy="6" r="3" fill="#FFEDD5" stroke="#EA580C" stroke-width="1.85"/><circle cx="6" cy="18" r="3" fill="#FFEDD5" stroke="#EA580C" stroke-width="1.85"/><line x1="20" y1="4" x2="8.12" y2="15.88" stroke="#EA580C" stroke-width="1.9" stroke-linecap="round"/><line x1="14.47" y1="14.48" x2="20" y2="20" stroke="#EA580C" stroke-width="1.9" stroke-linecap="round"/><line x1="8.12" y1="8.12" x2="12" y2="12" stroke="#EA580C" stroke-width="1.9" stroke-linecap="round"/></svg>',
     paste: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M9 4h6a1.5 1.5 0 0 1 1.5 1.5V7h-9V5.5A1.5 1.5 0 0 1 9 4Z" fill="#FEF3C7" stroke="#D97706" stroke-width="1.75" stroke-linejoin="round"/><rect x="4.5" y="6" width="15" height="15.5" rx="2.5" fill="#FFFBEB" stroke="#D97706" stroke-width="1.8"/><path d="M8 16.5 11 13l2.2 2.4 1.6-1.8 2.2 2.9H8Z" fill="#F59E0B"/><circle cx="15" cy="10.5" r="1.2" fill="#C94B30"/></svg>',
   };
 
@@ -416,9 +418,12 @@
       flushPendingDocSave();
       const res = await api('/api/projects/switch', { idOrPath });
       activeItemId = null;
+      slideSelectedIds.clear();
+      slideSelectionAnchorId = null;
       closeProjectMenu();
       await applyWorkspace(res, false);
       enterBoardMode();
+      syncCardClipboardUI();
       setAutoSaveStatus('saved');
       showToast('已打开项目：' + res.project.name);
     } catch (err) {
@@ -450,6 +455,239 @@
 
   let dragSlideId = null;
   let slideRailFocused = false;
+  let slideSelectedIds = new Set();
+  let slideSelectionAnchorId = null;
+  let cardClipboard = null; // { mode: 'copy'|'cut', sourceProjectId, sourceProjectDir, sourceProjectName, itemIds, noteIds, tableIds, totalCount }
+  let lastCardPasteAt = 0;
+
+  function getSelectedSlideIds() {
+    const items = (workspace.project && workspace.project.items) || [];
+    const valid = new Set(items.map(it => it.id));
+    for (const id of Array.from(slideSelectedIds)) {
+      if (!valid.has(id)) slideSelectedIds.delete(id);
+    }
+    if (slideSelectedIds.size === 0 && activeItemId && valid.has(activeItemId)) {
+      return [activeItemId];
+    }
+    return items.filter(it => slideSelectedIds.has(it.id)).map(it => it.id);
+  }
+
+  function syncSlideSelectionUI() {
+    const list = $('slide-list');
+    const bar = $('slide-sel-bar');
+    const cntEl = $('slide-sel-count');
+    const curProjId = workspace.project && workspace.project.id;
+    const cutItemSet = (cardClipboard && cardClipboard.mode === 'cut' && cardClipboard.sourceProjectId === curProjId)
+      ? new Set(cardClipboard.itemIds || [])
+      : null;
+
+    if (list) {
+      const showMulti = slideSelectedIds.size >= 2;
+      list.querySelectorAll('.slide-card').forEach(el => {
+        const id = el.dataset.itemId;
+        el.classList.toggle('multi-selected', showMulti && slideSelectedIds.has(id));
+        el.classList.toggle('is-cut', Boolean(cutItemSet && cutItemSet.has(id)));
+      });
+    }
+    if (bar) {
+      const showBar = slideSelectedIds.size >= 2;
+      bar.style.display = showBar ? 'flex' : 'none';
+      if (showBar && cntEl) cntEl.textContent = `已选 ${slideSelectedIds.size} 张`;
+    }
+  }
+
+  function syncCardClipboardUI() {
+    const curProjId = workspace.project && workspace.project.id;
+    const isSameCut = Boolean(cardClipboard && cardClipboard.mode === 'cut' && cardClipboard.sourceProjectId === curProjId);
+    if (board && typeof board.setCutKeys === 'function') {
+      if (isSameCut) {
+        const keys = [];
+        for (const id of (cardClipboard.itemIds || [])) keys.push(`item:${id}`);
+        for (const id of (cardClipboard.noteIds || [])) keys.push(`note:${id}`);
+        for (const id of (cardClipboard.tableIds || [])) keys.push(`table:${id}`);
+        board.setCutKeys(keys);
+      } else {
+        board.setCutKeys([]);
+      }
+    }
+    syncSlideSelectionUI();
+
+    const bar = $('card-clip-bar');
+    if (!bar) return;
+    if (!cardClipboard || cardClipboard.totalCount <= 0) {
+      bar.style.display = 'none';
+      bar.classList.remove('is-cut');
+      return;
+    }
+    bar.style.display = 'inline-flex';
+    bar.classList.toggle('is-cut', cardClipboard.mode === 'cut');
+    const verb = cardClipboard.mode === 'cut' ? '已剪切' : '已复制';
+    const srcName = cardClipboard.sourceProjectName || '';
+    const txt = $('card-clip-text');
+    if (txt) {
+      txt.textContent = srcName
+        ? `${verb} ${cardClipboard.totalCount} 张卡片（来自 ${srcName}）`
+        : `${verb} ${cardClipboard.totalCount} 张卡片`;
+    }
+  }
+
+  function clearCardClipboard() {
+    cardClipboard = null;
+    syncCardClipboardUI();
+  }
+
+  function setCardClipboard({ mode, itemIds = [], noteIds = [], tableIds = [] }) {
+    const proj = workspace.project;
+    if (!proj) return false;
+    const totalCount = itemIds.length + noteIds.length + tableIds.length;
+    if (totalCount === 0) return false;
+    cardClipboard = {
+      mode: mode === 'cut' ? 'cut' : 'copy',
+      sourceProjectId: proj.id,
+      sourceProjectDir: proj.dir || '',
+      sourceProjectName: proj.name || '',
+      itemIds: [...itemIds],
+      noteIds: [...noteIds],
+      tableIds: [...tableIds],
+      totalCount,
+    };
+    syncCardClipboardUI();
+    if (cardClipboard.mode === 'cut') {
+      showToast(`已剪切 ${totalCount} 张卡片，切换项目后按 Ctrl+V 迁移`);
+    } else {
+      showToast(`已复制 ${totalCount} 张卡片，切换项目后按 Ctrl+V 粘贴`);
+    }
+    return true;
+  }
+
+  function copyBoardSelection(mode = 'copy') {
+    if (!board || board.selected.size === 0) return false;
+    const itemIds = [];
+    const noteIds = [];
+    const tableIds = [];
+    const items = (workspace.project && workspace.project.items) || [];
+    const notes = (workspace.project && workspace.project.notes) || [];
+    const tables = (workspace.project && workspace.project.tables) || [];
+    for (const it of items) {
+      if (board.selected.has(`item:${it.id}`)) itemIds.push(it.id);
+    }
+    for (const n of notes) {
+      if (board.selected.has(`note:${n.id}`)) noteIds.push(n.id);
+    }
+    for (const t of tables) {
+      if (board.selected.has(`table:${t.id}`)) tableIds.push(t.id);
+    }
+    return setCardClipboard({ mode, itemIds, noteIds, tableIds });
+  }
+
+  function copySlideSelection(mode = 'copy', explicitIds = null) {
+    flushPendingDocSave();
+    const ids = explicitIds && explicitIds.length > 0 ? explicitIds : getSelectedSlideIds();
+    if (ids.length === 0) return false;
+    return setCardClipboard({ mode, itemIds: ids });
+  }
+
+  async function pasteCardClipboard({ dropPos = null, afterItemID = '' } = {}) {
+    if (!cardClipboard || cardClipboard.totalCount <= 0) return false;
+    const clip = cardClipboard;
+    flushPendingDocSave();
+    pushBoardUndoSnapshot();
+    setAutoSaveStatus('saving');
+    try {
+      const payload = {
+        sourceProjectId: clip.sourceProjectId,
+        sourceProjectDir: clip.sourceProjectDir,
+        itemIds: clip.itemIds,
+        noteIds: clip.noteIds,
+        tableIds: clip.tableIds,
+        mode: clip.mode,
+      };
+      if (dropPos) payload.dropPos = { x: Math.round(dropPos.x), y: Math.round(dropPos.y) };
+      if (afterItemID) payload.afterItemId = afterItemID;
+
+      const res = await api('/api/board/transfer', payload);
+      const tr = res.transfer || {};
+      const addedItems = tr.addedItemIds || [];
+      const addedNotes = tr.addedNoteIds || [];
+      const addedTables = tr.addedTableIds || [];
+
+      if (clip.mode === 'cut') {
+        cardClipboard = null;
+      }
+
+      await applyWorkspace(res, true);
+      setAutoSaveStatus('saved');
+
+      if (viewMode === 'board' && board) {
+        const keys = [
+          ...addedItems.map(id => `item:${id}`),
+          ...addedNotes.map(id => `note:${id}`),
+          ...addedTables.map(id => `table:${id}`),
+        ];
+        if (keys.length > 0 && typeof board.selectKeys === 'function') {
+          board.selectKeys(keys);
+        }
+      } else if (viewMode === 'focus' && addedItems.length > 0) {
+        slideSelectedIds = new Set(addedItems);
+        slideSelectionAnchorId = addedItems[0];
+        await enterFocusMode(addedItems[0]);
+      }
+
+      syncCardClipboardUI();
+      const n = tr.count || (addedItems.length + addedNotes.length + addedTables.length);
+      showToast(tr.moved ? `已移动 ${n} 张卡片到当前项目` : `已粘贴 ${n} 张卡片到当前项目`);
+      return true;
+    } catch (err) {
+      setAutoSaveStatus('saved');
+      showToast('粘贴卡片失败：' + err.message);
+      return false;
+    }
+  }
+
+  async function deleteSlideItems(itemIds) {
+    const ids = Array.from(new Set(itemIds || [])).filter(Boolean);
+    if (ids.length === 0) return;
+    if (ids.length === 1) {
+      await deleteSlideItem(ids[0]);
+      return;
+    }
+    const items = (workspace.project && workspace.project.items) || [];
+    const removeSet = new Set(ids);
+    const remaining = items.filter(it => !removeSet.has(it.id));
+    const wasActiveRemoved = activeItemId && removeSet.has(activeItemId);
+    const fallbackItem = remaining[0] || null;
+
+    if (saveDocTimer) {
+      clearTimeout(saveDocTimer);
+      saveDocTimer = null;
+    }
+    pushBoardUndoSnapshot();
+    setAutoSaveStatus('saving');
+    try {
+      let fresh = null;
+      for (const id of ids) {
+        fresh = await api('/api/items/delete', { itemId: id });
+      }
+      slideSelectedIds.clear();
+      slideSelectionAnchorId = null;
+      if (wasActiveRemoved) activeItemId = fallbackItem ? fallbackItem.id : null;
+      if (fresh) await applyWorkspace(fresh, true);
+      setAutoSaveStatus('saved');
+      if (viewMode === 'focus') {
+        if (wasActiveRemoved) {
+          if (fallbackItem) await enterFocusMode(fallbackItem.id);
+          else enterBoardMode();
+        } else {
+          renderFilmstrip();
+          updateStatusBar();
+        }
+      }
+      showToast(`已删除 ${ids.length} 张图卡（画布按 Ctrl+Z 可恢复）`);
+    } catch (err) {
+      setAutoSaveStatus('saved');
+      showToast('删除失败：' + err.message);
+    }
+  }
 
   async function reorderProjectSlides(fromId, targetId, insertAfter) {
     const items = (workspace.project && workspace.project.items) || [];
@@ -521,18 +759,29 @@
     const items = (workspace.project && workspace.project.items) || [];
     if (countEl) countEl.textContent = String(items.length);
 
+    const curProjId = workspace.project && workspace.project.id;
+    const cutItemSet = (cardClipboard && cardClipboard.mode === 'cut' && cardClipboard.sourceProjectId === curProjId)
+      ? new Set(cardClipboard.itemIds || [])
+      : null;
+    const showMulti = slideSelectedIds.size >= 2;
+
     list.innerHTML = '';
     items.forEach((it, idx) => {
       const isCur = it.id === activeItemId;
+      const isMultiSel = showMulti && slideSelectedIds.has(it.id);
+      const isCut = Boolean(cutItemSet && cutItemSet.has(it.id));
       const num = String(idx + 1).padStart(2, '0');
       const cnt = (it.doc && it.doc.annotations && it.doc.annotations.length) || 0;
 
       const card = document.createElement('div');
-      card.className = 'slide-card' + (isCur ? ' active' : '');
+      card.className = 'slide-card'
+        + (isCur ? ' active' : '')
+        + (isMultiSel ? ' multi-selected' : '')
+        + (isCut ? ' is-cut' : '');
       card.dataset.itemId = it.id;
       card.draggable = true;
       card.tabIndex = 0;
-      card.title = `${num} · ${it.title || '未命名'}${cnt ? `（${cnt} 处标注）` : ''}（拖拽调整顺序）`;
+      card.title = `${num} · ${it.title || '未命名'}${cnt ? `（${cnt} 处标注）` : ''}（Ctrl/Shift 可多选 · 拖拽调整顺序）`;
 
       const numEl = document.createElement('div');
       numEl.className = 'slide-num';
@@ -543,6 +792,11 @@
 
       const thumbBox = document.createElement('div');
       thumbBox.className = 'slide-thumb-box';
+
+      const checkEl = document.createElement('span');
+      checkEl.className = 'slide-check';
+      checkEl.textContent = '✓';
+      thumbBox.appendChild(checkEl);
 
       const img = document.createElement('img');
       img.className = 'slide-thumb-img';
@@ -682,6 +936,42 @@
       card.onclick = (ev) => {
         if (ev.target.closest('.slide-title-input') || ev.target.closest('.slide-rename-btn')) return;
         slideRailFocused = true;
+        const mod = ev.ctrlKey || ev.metaKey;
+        if (ev.shiftKey) {
+          ev.preventDefault();
+          const anchor = slideSelectionAnchorId || activeItemId || it.id;
+          const aIdx = items.findIndex(x => x.id === anchor);
+          const bIdx = idx;
+          if (aIdx >= 0) {
+            const lo = Math.min(aIdx, bIdx);
+            const hi = Math.max(aIdx, bIdx);
+            if (!mod) slideSelectedIds.clear();
+            for (let k = lo; k <= hi; k++) slideSelectedIds.add(items[k].id);
+          } else {
+            slideSelectedIds.add(it.id);
+          }
+          syncSlideSelectionUI();
+          card.focus({ preventScroll: true });
+          return;
+        }
+        if (mod) {
+          ev.preventDefault();
+          if (slideSelectedIds.size === 0 && activeItemId) {
+            slideSelectedIds.add(activeItemId);
+          }
+          if (slideSelectedIds.has(it.id)) {
+            if (slideSelectedIds.size > 1) slideSelectedIds.delete(it.id);
+          } else {
+            slideSelectedIds.add(it.id);
+          }
+          slideSelectionAnchorId = it.id;
+          syncSlideSelectionUI();
+          card.focus({ preventScroll: true });
+          return;
+        }
+        slideSelectedIds = new Set([it.id]);
+        slideSelectionAnchorId = it.id;
+        syncSlideSelectionUI();
         if (it.id !== activeItemId) {
           flushPendingDocSave();
           enterFocusMode(it.id);
@@ -693,32 +983,88 @@
         if (ev.target.closest('.slide-title-input')) return;
         ev.preventDefault();
         ev.stopPropagation();
-        openContextMenu(ev.clientX, ev.clientY, [
-          { icon: 'edit', label: '重命名画面', action: () => startInlineRename() },
-          {
-            icon: 'copy',
-            label: '复制',
-            action: () => (it.id === activeItemId ? copyPNG() : copyBoardItem(it)),
-          },
-          {
-            icon: 'export',
-            label: isGIFItem(it) ? '导出 GIF' : '导出 PNG',
-            action: () => (it.id === activeItemId ? exportCurrentItem(false) : exportBoardItem(it)),
-          },
-          {
-            icon: 'play',
-            label: '从此页 PPT 放映',
-            action: async () => {
-              if (it.id !== activeItemId) {
+        slideRailFocused = true;
+        if (!slideSelectedIds.has(it.id)) {
+          slideSelectedIds = new Set([it.id]);
+          slideSelectionAnchorId = it.id;
+          syncSlideSelectionUI();
+        }
+        const selIds = getSelectedSlideIds();
+        const isMulti = selIds.length > 1;
+        const menu = [];
+        if (isMulti) {
+          menu.push(
+            { section: `已选 ${selIds.length} 张图卡` },
+            { icon: 'copy', label: `复制所选卡片 (${selIds.length} 张)`, shortcut: 'Ctrl+C', action: () => copySlideSelection('copy', selIds) },
+            { icon: 'cut', label: `剪切所选卡片 (${selIds.length} 张)`, shortcut: 'Ctrl+X', action: () => copySlideSelection('cut', selIds) },
+          );
+          if (cardClipboard && cardClipboard.totalCount > 0) {
+            menu.push({
+              icon: 'paste',
+              label: `在此后粘贴卡片 (${cardClipboard.totalCount} 项)`,
+              shortcut: 'Ctrl+V',
+              action: () => pasteCardClipboard({ afterItemID: it.id }),
+            });
+          }
+          menu.push(
+            { divider: true },
+            { icon: 'trash', label: `删除所选 ${selIds.length} 张图卡`, danger: true, action: () => deleteSlideItems(selIds) },
+          );
+        } else {
+          menu.push(
+            { icon: 'edit', label: '重命名画面', action: () => startInlineRename() },
+            ...(isGIFItem(it) ? [{
+              icon: 'cut',
+              label: '剪辑与分段标注',
+              action: () => {
                 flushPendingDocSave();
-                await enterFocusMode(it.id);
-              }
-              openPPTPlayer(true);
+                enterFocusMode(it.id, { openTimeline: true });
+              },
+            }] : []),
+            { icon: 'copy', label: '复制卡片（可跨项目粘贴）', shortcut: 'Ctrl+C', action: () => copySlideSelection('copy', [it.id]) },
+            { icon: 'cut', label: '剪切卡片（跨项目迁移）', shortcut: 'Ctrl+X', action: () => copySlideSelection('cut', [it.id]) },
+          );
+          if (cardClipboard && cardClipboard.totalCount > 0) {
+            menu.push({
+              icon: 'paste',
+              label: `在此后粘贴卡片 (${cardClipboard.totalCount} 项)`,
+              shortcut: 'Ctrl+V',
+              action: () => pasteCardClipboard({ afterItemID: it.id }),
+            });
+          }
+          menu.push(
+            { divider: true },
+            {
+              icon: 'copy',
+              label: isGIFItem(it) ? '复制动态 GIF 到剪贴板' : '复制图片到剪贴板',
+              action: () => (it.id === activeItemId ? copyPNG() : copyBoardItem(it)),
             },
-          },
-          { divider: true },
-          { icon: 'trash', label: '删除此图片', danger: true, action: () => deleteSlideItem(it.id) },
-        ]);
+            {
+              icon: 'export',
+              label: isGIFItem(it) ? '导出 GIF' : '导出 PNG',
+              action: () => (it.id === activeItemId ? exportCurrentItem(false) : exportBoardItem(it)),
+            },
+            ...(isGIFItem(it) ? [{
+              icon: 'play',
+              label: '导出 MP4 视频',
+              action: () => (it.id === activeItemId ? exportCurrentItemAsMP4(false) : exportBoardItemAsMP4(it)),
+            }] : []),
+            {
+              icon: 'play',
+              label: '从此页 PPT 放映',
+              action: async () => {
+                if (it.id !== activeItemId) {
+                  flushPendingDocSave();
+                  await enterFocusMode(it.id);
+                }
+                openPPTPlayer(true);
+              },
+            },
+            { divider: true },
+            { icon: 'trash', label: '删除此图片', danger: true, action: () => deleteSlideItem(it.id) },
+          );
+        }
+        openContextMenu(ev.clientX, ev.clientY, menu);
       });
       list.appendChild(card);
 
@@ -731,6 +1077,7 @@
         });
       }
     });
+    syncSlideSelectionUI();
   }
 
   // =========================================================
@@ -995,7 +1342,7 @@
   let uiStateTimer = null;
   let uiStatePending = {};
   let uiRestoring = false;
-  let appVersion = '1.1.4';
+  let appVersion = '1.1.5';
 
   function syncBrandVersion() {
     const verTag = appVersion ? `v${String(appVersion).replace(/^v/, '')}` : '';
@@ -1061,6 +1408,7 @@
   function enterBoardMode() {
     flushPendingDocSave();
     closeExportMenu();
+    if (gifTimeline) gifTimeline.detach();
     if (editor) editor.setGIFMode(false);
     slideRailFocused = false;
     viewMode = 'board';
@@ -1077,7 +1425,7 @@
     scheduleUIStateSave({ viewMode: 'board' });
   }
 
-  async function enterFocusMode(itemId) {
+  async function enterFocusMode(itemId, { openTimeline = false } = {}) {
     const items = (workspace.project && workspace.project.items) || [];
     if (items.length === 0) {
       return createBlankPage({ afterItemId: '', enterFocus: true });
@@ -1101,6 +1449,9 @@
     editor.setDocument(target.doc, img, true);
     editor.setGIFMode(gifMode, assetUrl);
     syncFocusMediaControls(gifMode, false);
+    if (gifTimeline) {
+      gifTimeline.attach(target, editor.doc, assetUrl, { autoOpen: Boolean(openTimeline) });
+    }
     fitFocusZoom();
     syncCanvasInspector();
     renderFilmstrip();
@@ -1125,6 +1476,8 @@
     if (saveSpan) saveSpan.textContent = isGIF ? '导出 GIF' : '导出 PNG';
     const saveAsSpan = $('btn-save-as') && $('btn-save-as').querySelector('span');
     if (saveAsSpan) saveAsSpan.textContent = isGIF ? '另存为 GIF…' : '另存为 PNG…';
+    const mp4Btn = $('btn-export-mp4');
+    if (mp4Btn) mp4Btn.style.display = isGIF ? 'flex' : 'none';
   }
 
   async function createBlankPage(opts = {}) {
@@ -1643,6 +1996,19 @@
     const items = [];
 
     if (target.kind === 'canvas') {
+      if (cardClipboard && cardClipboard.totalCount > 0) {
+        const srcHint = cardClipboard.sourceProjectName ? ` · ${cardClipboard.sourceProjectName}` : '';
+        items.push(
+          { section: cardClipboard.mode === 'cut' ? '迁移剪切的卡片' : '粘贴已复制的卡片' },
+          {
+            icon: 'paste',
+            label: `粘贴卡片 (${cardClipboard.totalCount} 项${srcHint})`,
+            shortcut: 'Ctrl+V',
+            action: () => pasteCardClipboard({ dropPos: worldPt }),
+          },
+          { divider: true },
+        );
+      }
       items.push(
         { section: '在此处新建' },
         { icon: 'note', label: '新建 Note 贴纸', shortcut: 'S', action: () => addBoardNote(worldPt) },
@@ -1763,6 +2129,7 @@
       items.push(
         { section: `图片画板 · ${it.title || ''}` },
         { icon: 'edit', label: '进入单图专注标注', shortcut: '双击', action: () => enterFocusMode(it.id) },
+        ...(isGIFItem(it) ? [{ icon: 'cut', label: '剪辑与分段标注', action: () => enterFocusMode(it.id, { openTimeline: true }) }] : []),
         {
           icon: 'edit', label: '重命名此画面', action: () => {
             const next = window.prompt('重命名此画面', it.title || '');
@@ -1779,7 +2146,9 @@
             { text: '150%', active: Math.abs(curSc - 1.5) < 0.04, action: () => setItemScale(1.5) },
           ],
         },
-        { icon: 'export', label: '导出可逆编辑 PNG', action: () => exportBoardItem(it) },
+        { icon: 'copy', label: isGIFItem(it) ? '复制动态 GIF 到剪贴板' : '复制图片到剪贴板', action: () => copyBoardItem(it) },
+        { icon: 'export', label: isGIFItem(it) ? '导出带标注动态 GIF' : '导出可逆编辑 PNG', action: () => exportBoardItem(it) },
+        ...(isGIFItem(it) ? [{ icon: 'play', label: '导出 MP4 视频', action: () => exportBoardItemAsMP4(it) }] : []),
       );
       items.push({ divider: true });
     } else if (target.kind === 'table' && target.obj) {
@@ -1903,6 +2272,34 @@
             board.onUpdateTable(tbl);
             board.render();
           },
+        });
+      }
+      items.push({ divider: true });
+    }
+
+    // Cross-Project Card Copy / Cut / Paste
+    if (selection.count >= 1) {
+      items.push(
+        { section: selection.count > 1 ? `跨项目迁移 (${selection.count} 项)` : '跨项目迁移' },
+        {
+          icon: 'copy',
+          label: selection.count > 1 ? `复制所选卡片 (${selection.count} 项)` : '复制卡片（可跨项目粘贴）',
+          shortcut: 'Ctrl+C',
+          action: () => copyBoardSelection('copy'),
+        },
+        {
+          icon: 'cut',
+          label: selection.count > 1 ? `剪切所选卡片 (${selection.count} 项)` : '剪切卡片（跨项目迁移）',
+          shortcut: 'Ctrl+X',
+          action: () => copyBoardSelection('cut'),
+        },
+      );
+      if (cardClipboard && cardClipboard.totalCount > 0) {
+        items.push({
+          icon: 'paste',
+          label: `粘贴卡片 (${cardClipboard.totalCount} 项)`,
+          shortcut: 'Ctrl+V',
+          action: () => pasteCardClipboard({ dropPos: worldPt }),
         });
       }
       items.push({ divider: true });
@@ -2043,6 +2440,19 @@
         { icon: 'copy', label: '复制', shortcut: 'Ctrl+C', action: () => copyPNG() },
         { icon: 'paste', label: '粘贴', shortcut: 'Ctrl+V', action: () => pasteClipboardAsSticker(ctx.docPt) },
         { icon: 'export', label: isGIFItem(getActiveItem()) ? '导出带标注动态 GIF' : '导出可逆 PNG', shortcut: 'Ctrl+S', action: () => exportCurrentItem(false) },
+        ...(isGIFItem(getActiveItem()) ? [{
+          icon: 'play',
+          label: '导出 MP4 视频',
+          action: () => exportCurrentItemAsMP4(false),
+        }, {
+          icon: 'cut',
+          label: (gifTimeline && gifTimeline.expanded) ? '收起 GIF 时间轴' : '剪辑与分段标注',
+          action: () => {
+            if (!gifTimeline) return;
+            if (gifTimeline.expanded) gifTimeline.closeDrawer();
+            else gifTimeline.openDrawer();
+          },
+        }] : []),
         { divider: true },
         { icon: 'popout', label: '返回项目无限画布', shortcut: 'Esc', action: () => enterBoardMode() },
       );
@@ -2368,6 +2778,113 @@
     syncInspector(sel);
   }
 
+  async function buildGIFComposeArgsForActive(doc) {
+    if (gifTimeline && gifTimeline.isGIF) {
+      return gifTimeline.buildComposePayload(doc, (frameIdx, frameBg) =>
+        Promise.resolve(editor.exportOverlayPNGDataURL(frameIdx, frameBg)),
+      );
+    }
+    const ov = editor.exportOverlayPNGDataURL();
+    return {
+      segments: [{ startFrame: 0, endFrame: 1 << 29, overlayPngBase64: ov.dataUrl, offsetX: ov.offsetX, offsetY: ov.offsetY }],
+      gifEdit: doc.gifEdit || null,
+    };
+  }
+
+  async function buildGIFComposeArgsForItem(item) {
+    const doc = item.doc || {};
+    const anns = doc.annotations || [];
+    const hasTimed = anns.some(a => typeof a.startFrame === 'number' || typeof a.endFrame === 'number');
+    if (hasTimed && window.GIFTimelineController) {
+      const tmp = new window.GIFTimelineController({ editor: null });
+      tmp.itemId = item.id;
+      tmp.isGIF = true;
+      tmp.doc = doc;
+      tmp.assetUrl = `/api/items/${encodeURIComponent(item.id)}/asset?t=${Date.now()}`;
+      try {
+        const baseImg = await loadImage(tmp.assetUrl);
+        return await tmp.buildComposePayload(doc, async (frameIdx, frameBg) => {
+          await ensureFonts();
+          const off = document.createElement('canvas');
+          const layout = window.HandrawRenderer.renderDocument(off, frameBg || baseImg, doc, 1, { skipBg: true, frameIndex: frameIdx });
+          return { dataUrl: off.toDataURL('image/png'), offsetX: Math.round(layout.offsetX || 0), offsetY: Math.round(layout.offsetY || 0) };
+        });
+      } finally {
+        tmp._disposeDecoder();
+      }
+    }
+    const frame = (doc.canvas && doc.canvas.frame) || 'none';
+    const pad = (doc.canvas && doc.canvas.padding) || 0;
+    if (anns.length === 0 && frame === 'none' && pad === 0) {
+      return { segments: [], gifEdit: doc.gifEdit || null };
+    }
+    const { dataUrl, layout } = await renderItemToPNGDataURL(item, { skipBg: true, dprOverride: 1 });
+    return {
+      segments: [{ startFrame: 0, endFrame: 1 << 29, overlayPngBase64: dataUrl, offsetX: Math.round(layout.offsetX || 0), offsetY: Math.round(layout.offsetY || 0) }],
+      gifEdit: doc.gifEdit || null,
+    };
+  }
+
+  async function exportCurrentItemAsMP4(saveAs = false) {
+    if (!editor || !editor.doc || !activeItemId) return;
+    const item = getActiveItem();
+    if (!isGIFItem(item)) return;
+    try {
+      showToast('正在编码高清 MP4 视频…');
+      await ensureFonts();
+      const assetUrl = `/api/items/${encodeURIComponent(activeItemId)}/asset?t=${Date.now()}`;
+      let mp4Base64 = null;
+      if (window.HandrawMP4 && typeof window.HandrawMP4.encodeGIFDocumentToMP4Base64 === 'function') {
+        try {
+          mp4Base64 = await window.HandrawMP4.encodeGIFDocumentToMP4Base64(assetUrl, editor.doc);
+        } catch {}
+      }
+      let payload;
+      if (mp4Base64) {
+        payload = { itemId: activeItemId, doc: editor.doc, mp4Base64, format: 'mp4', saveAs };
+      } else {
+        const { segments, gifEdit } = await buildGIFComposeArgsForActive(editor.doc);
+        payload = { itemId: activeItemId, doc: editor.doc, segments, gifEdit, format: 'mp4', saveAs };
+      }
+      const res = await api('/api/items/export', payload);
+      if (res.canceled) return;
+      if (res.path && !saveAs) lastExportedPath = res.path;
+      setAutoSaveStatus('saved');
+      showToast('已导出高清 MP4 视频：' + res.path);
+    } catch (err) {
+      showToast('导出 MP4 失败：' + err.message);
+    }
+  }
+
+  async function exportBoardItemAsMP4(item) {
+    if (!isGIFItem(item)) return;
+    try {
+      showToast('正在编码高清 MP4 视频…');
+      await ensureFonts();
+      const assetUrl = `/api/items/${encodeURIComponent(item.id)}/asset?t=${Date.now()}`;
+      let mp4Base64 = null;
+      if (window.HandrawMP4 && typeof window.HandrawMP4.encodeGIFDocumentToMP4Base64 === 'function') {
+        try {
+          mp4Base64 = await window.HandrawMP4.encodeGIFDocumentToMP4Base64(assetUrl, item.doc);
+        } catch {}
+      }
+      let payload;
+      if (mp4Base64) {
+        payload = { itemId: item.id, doc: item.doc, mp4Base64, format: 'mp4', saveAs: false };
+      } else {
+        const { segments, gifEdit } = await buildGIFComposeArgsForItem(item);
+        payload = { itemId: item.id, doc: item.doc, segments, gifEdit, format: 'mp4', saveAs: false };
+      }
+      const res = await api('/api/items/export', payload);
+      if (!res.canceled) {
+        if (res.path) lastExportedPath = res.path;
+        showToast('已导出高清 MP4 视频：' + res.path);
+      }
+    } catch (err) {
+      showToast('导出 MP4 失败：' + err.message);
+    }
+  }
+
   async function exportCurrentItem(saveAs = false) {
     if (!editor || !editor.doc || !activeItemId) return;
     const item = getActiveItem();
@@ -2376,13 +2893,12 @@
       let res;
       if (isGIF) {
         showToast('正在合成带标注动态 GIF…');
-        const ov = editor.exportOverlayPNGDataURL();
+        const { segments, gifEdit } = await buildGIFComposeArgsForActive(editor.doc);
         res = await api('/api/items/export', {
           itemId: activeItemId,
           doc: editor.doc,
-          overlayPngBase64: ov.dataUrl,
-          offsetX: ov.offsetX,
-          offsetY: ov.offsetY,
+          segments,
+          gifEdit,
           format: 'gif',
           saveAs,
         });
@@ -2414,13 +2930,12 @@
       let res;
       if (isGIF) {
         showToast('正在合成带标注动态 GIF…');
-        const { dataUrl, layout } = await renderItemToPNGDataURL(item, { skipBg: true, dprOverride: 1 });
+        const { segments, gifEdit } = await buildGIFComposeArgsForItem(item);
         res = await api('/api/items/export', {
           itemId: item.id,
           doc: item.doc,
-          overlayPngBase64: dataUrl,
-          offsetX: Math.round(layout.offsetX || 0),
-          offsetY: Math.round(layout.offsetY || 0),
+          segments,
+          gifEdit,
           format: 'gif',
           saveAs: false,
         });
@@ -2439,11 +2954,39 @@
     }
   }
 
+  function gifNeedsCompose(doc) {
+    if (!doc) return false;
+    const hasAnn = Array.isArray(doc.annotations) && doc.annotations.length > 0;
+    const frame = (doc.canvas && doc.canvas.frame) || 'none';
+    const pad = (doc.canvas && doc.canvas.padding) || 0;
+    const ed = doc.gifEdit;
+    const hasEdit = Boolean(ed && ((ed.trimStart || 0) > 0 || (ed.trimEnd || 0) > 0 || (ed.speed && Math.abs(ed.speed - 1) > 0.01)));
+    return hasAnn || frame !== 'none' || pad > 0 || hasEdit;
+  }
+
   async function copyBoardItem(item) {
+    const isGIF = isGIFItem(item);
     try {
-      const { dataUrl } = await renderItemToPNGDataURL(item);
-      await api('/api/clipboard', { pngBase64: dataUrl });
-      showToast('已复制高清手绘标注图到剪贴板');
+      if (isGIF) {
+        if (gifNeedsCompose(item.doc)) {
+          showToast('正在合成带标注动态 GIF…');
+          const { segments, gifEdit } = await buildGIFComposeArgsForItem(item);
+          await api('/api/clipboard', {
+            itemId: item.id,
+            segments,
+            gifEdit,
+            format: 'gif',
+            hasAnnotations: true,
+          });
+        } else {
+          await api('/api/clipboard', { itemId: item.id, format: 'gif', hasAnnotations: false });
+        }
+        showToast('已复制动态 GIF 到剪贴板');
+      } else {
+        const { dataUrl } = await renderItemToPNGDataURL(item);
+        await api('/api/clipboard', { pngBase64: dataUrl });
+        showToast('已复制高清手绘标注图到剪贴板');
+      }
     } catch (err) {
       showToast('复制失败：' + err.message);
     }
@@ -2451,9 +2994,28 @@
 
   async function copyPNG() {
     if (!editor || !editor.doc) return;
+    const item = getActiveItem();
+    const isGIF = isGIFItem(item);
     try {
-      await api('/api/clipboard', { pngBase64: editor.exportPNGDataURL() });
-      showToast('已复制高清手绘标注图到剪贴板');
+      if (isGIF && activeItemId) {
+        if (gifNeedsCompose(editor.doc)) {
+          showToast('正在合成带标注动态 GIF…');
+          const { segments, gifEdit } = await buildGIFComposeArgsForActive(editor.doc);
+          await api('/api/clipboard', {
+            itemId: activeItemId,
+            segments,
+            gifEdit,
+            format: 'gif',
+            hasAnnotations: true,
+          });
+        } else {
+          await api('/api/clipboard', { itemId: activeItemId, format: 'gif', hasAnnotations: false });
+        }
+        showToast('已复制动态 GIF 到剪贴板');
+      } else {
+        await api('/api/clipboard', { pngBase64: editor.exportPNGDataURL() });
+        showToast('已复制高清手绘标注图到剪贴板');
+      }
     } catch (err) {
       showToast('复制失败：' + err.message);
     }
@@ -3386,7 +3948,7 @@
         appVersion = String(st.currentVersion).replace(/^v/, '');
         syncBrandVersion();
       }
-      if (curEl) curEl.textContent = st.currentVersion ? `v${st.currentVersion}` : 'v1.1.4';
+      if (curEl) curEl.textContent = st.currentVersion ? `v${st.currentVersion}` : 'v1.1.5';
       if (newEl) newEl.textContent = st.latestVersion ? `v${st.latestVersion}` : '';
 
       const notesEl = $('upd-notes');
@@ -3565,13 +4127,60 @@
     $('btn-back-board').onclick = () => enterBoardMode();
     $('btn-gif-pause').onclick = () => {
       if (!editor || !editor.isGIF) return;
+      if (gifTimeline && gifTimeline.isFrameDriven()) {
+        gifTimeline.togglePlay();
+        return;
+      }
       const paused = editor.setGIFPaused(!editor.gifPaused);
       syncFocusMediaControls(true, paused);
+      if (gifTimeline) gifTimeline._syncMiniBar(paused);
     };
     $('btn-ppt-play').onclick = () => openPPTPlayer(true);
     $('btn-slide-play').onclick = () => openPPTPlayer(true);
     $('btn-slide-blank').onclick = () => createBlankPage();
     $('btn-slide-add').onclick = () => $('btn-import-img').click();
+    if ($('btn-slide-copy')) $('btn-slide-copy').onclick = () => copySlideSelection('copy');
+    if ($('btn-slide-cut')) $('btn-slide-cut').onclick = () => copySlideSelection('cut');
+    if ($('btn-slide-del')) $('btn-slide-del').onclick = () => deleteSlideItems(getSelectedSlideIds());
+    if ($('btn-slide-clear')) {
+      $('btn-slide-clear').onclick = () => {
+        slideSelectedIds = activeItemId ? new Set([activeItemId]) : new Set();
+        syncSlideSelectionUI();
+      };
+    }
+    if ($('btn-clip-paste')) {
+      $('btn-clip-paste').onclick = () => {
+        if (viewMode === 'board' && board) {
+          pasteCardClipboard({ dropPos: board.getViewportCenterWorld() });
+        } else {
+          pasteCardClipboard({ afterItemID: activeItemId || '' });
+        }
+      };
+    }
+    if ($('btn-clip-clear')) {
+      $('btn-clip-clear').onclick = () => {
+        clearCardClipboard();
+        showToast('已清空卡片剪贴板');
+      };
+    }
+    if ($('slide-list')) {
+      $('slide-list').addEventListener('contextmenu', (ev) => {
+        if (ev.target.closest('.slide-card')) return;
+        if (!cardClipboard || cardClipboard.totalCount <= 0) return;
+        ev.preventDefault();
+        openContextMenu(ev.clientX, ev.clientY, [
+          {
+            icon: 'paste',
+            label: `粘贴卡片到此项目 (${cardClipboard.totalCount} 项)`,
+            shortcut: 'Ctrl+V',
+            action: () => pasteCardClipboard({ afterItemID: activeItemId || '' }),
+          },
+        ]);
+      });
+    }
+    if ($('viewport')) {
+      $('viewport').addEventListener('mousedown', () => { slideRailFocused = false; });
+    }
     $('btn-slide-toggle').onclick = () => {
       const rail = $('slide-rail');
       const collapsed = rail.classList.toggle('collapsed');
@@ -4138,6 +4747,12 @@
     $('btn-redo').onclick = () => editor.redo();
     $('btn-copy').onclick = copyPNG;
     $('btn-save').onclick = () => exportCurrentItem(false);
+    if ($('btn-export-mp4')) {
+      $('btn-export-mp4').onclick = () => {
+        closeExportMenu();
+        exportCurrentItemAsMP4(false);
+      };
+    }
     $('btn-save-as').onclick = () => {
       closeExportMenu();
       exportCurrentItem(true);
@@ -4414,6 +5029,10 @@
     window.addEventListener('paste', async (e) => {
       const tag = (e.target && e.target.tagName) || '';
       if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+      if (Date.now() - lastCardPasteAt < 300) {
+        e.preventDefault();
+        return;
+      }
       const items = Array.from((e.clipboardData && e.clipboardData.items) || []);
       const imgs = items.filter(it => it.type && it.type.startsWith('image/')).map(it => it.getAsFile()).filter(Boolean);
       if (imgs.length > 0) {
@@ -4433,6 +5052,11 @@
       }
       if (viewMode === 'focus') {
         if (!document.querySelector('.modal-backdrop.open')) {
+          if (slideRailFocused && cardClipboard && cardClipboard.totalCount > 0) {
+            e.preventDefault();
+            pasteCardClipboard({ afterItemID: activeItemId || '' });
+            return;
+          }
           const hasText = (e.clipboardData && (e.clipboardData.getData('text/plain') || e.clipboardData.getData('text/html')));
           if (!hasText) {
             e.preventDefault();
@@ -4445,6 +5069,37 @@
       if (document.querySelector('.modal-backdrop.open')) return;
       const html = e.clipboardData && e.clipboardData.getData('text/html');
       const plain = e.clipboardData && e.clipboardData.getData('text/plain');
+      if (!html && !plain) {
+        e.preventDefault();
+        if (cardClipboard && cardClipboard.totalCount > 0) {
+          pasteCardClipboard({ dropPos: board.getViewportCenterWorld() });
+          return;
+        }
+        try {
+          const res = await api('/api/clipboard');
+          const clipImgs = (res && res.images) || [];
+          if (clipImgs.length > 0) {
+            const pt = board.getViewportCenterWorld();
+            for (let i = 0; i < clipImgs.length; i++) {
+              const ci = clipImgs[i];
+              if (!ci.dataUrl) continue;
+              const ext = ci.dataUrl.startsWith('data:image/gif') ? '.gif' : '.png';
+              await api('/api/items/upload', {
+                name: (ci.title || 'clipboard') + ext,
+                base64: ci.dataUrl,
+                boardX: Math.round(pt.x + i * 36),
+                boardY: Math.round(pt.y + i * 36),
+              });
+            }
+            const ws = await api('/api/workspace');
+            await applyWorkspace(ws, true);
+            showToast(clipImgs.some(ci => ci.dataUrl && ci.dataUrl.startsWith('data:image/gif'))
+              ? '已粘贴动态 GIF 到画布'
+              : '已粘贴图片到画布');
+          }
+        } catch {}
+        return;
+      }
       const htmlMat = parseHTMLTableMatrix(html);
       if (htmlMat && htmlMat.length > 0 && (htmlMat.length > 1 || htmlMat[0].length > 1)) {
         e.preventDefault();
@@ -4548,8 +5203,19 @@
         if ($('export-menu') && $('export-menu').classList.contains('open')) { closeExportMenu(); return; }
         if ($('new-proj-modal').classList.contains('open')) { $('new-proj-modal').classList.remove('open'); return; }
         if ($('hotkey-modal').classList.contains('open')) { $('hotkey-modal').classList.remove('open'); return; }
-        if (!typing && viewMode === 'focus') { enterBoardMode(); return; }
-        if (!typing && viewMode === 'board') { board.clearSelection(); return; }
+        if (!typing && viewMode === 'focus') {
+          if (gifTimeline && gifTimeline.expanded) {
+            gifTimeline.closeDrawer();
+            return;
+          }
+          enterBoardMode();
+          return;
+        }
+        if (!typing && viewMode === 'board') {
+          if (board.selected.size > 0) board.clearSelection();
+          else if (cardClipboard) { clearCardClipboard(); showToast('已取消卡片剪贴板'); }
+          return;
+        }
       }
       if (typing) return;
 
@@ -4589,6 +5255,28 @@
           return;
         }
         if (mod && k === 'a') { e.preventDefault(); board.selectAll(); return; }
+        if (mod && k === 'c') {
+          if (board.selected.size > 0) {
+            e.preventDefault();
+            copyBoardSelection('copy');
+          }
+          return;
+        }
+        if (mod && k === 'x') {
+          if (board.selected.size > 0) {
+            e.preventDefault();
+            copyBoardSelection('cut');
+          }
+          return;
+        }
+        if (mod && k === 'v') {
+          if (cardClipboard && cardClipboard.totalCount > 0) {
+            e.preventDefault();
+            lastCardPasteAt = Date.now();
+            pasteCardClipboard({ dropPos: board.getViewportCenterWorld() });
+          }
+          return;
+        }
         if (mod && k === 'd') { e.preventDefault(); duplicateBoardSelection(); return; }
         if (e.key === 'Delete' || e.key === 'Backspace') {
           if (board.selected.size > 0) { e.preventDefault(); deleteBoardSelection(); }
@@ -4631,8 +5319,38 @@
         if (editor.canRedo()) { editor.redo(); showToast('已重做标注'); }
         return;
       }
-      if (mod && k === 'c') { e.preventDefault(); copyPNG(); return; }
-      if (mod && k === 'a') { e.preventDefault(); editor.selectAll(); return; }
+      if (mod && k === 'c') {
+        e.preventDefault();
+        if (slideRailFocused) copySlideSelection('copy');
+        else copyPNG();
+        return;
+      }
+      if (mod && k === 'x') {
+        if (slideRailFocused) {
+          e.preventDefault();
+          copySlideSelection('cut');
+        }
+        return;
+      }
+      if (mod && k === 'v') {
+        if (slideRailFocused && cardClipboard && cardClipboard.totalCount > 0) {
+          e.preventDefault();
+          lastCardPasteAt = Date.now();
+          pasteCardClipboard({ afterItemID: activeItemId || '' });
+        }
+        return;
+      }
+      if (mod && k === 'a') {
+        e.preventDefault();
+        if (slideRailFocused) {
+          const items = (workspace.project && workspace.project.items) || [];
+          slideSelectedIds = new Set(items.map(it => it.id));
+          syncSlideSelectionUI();
+        } else {
+          editor.selectAll();
+        }
+        return;
+      }
       if (mod && k === 'd') { e.preventDefault(); editor.duplicateSelected(); return; }
       if (mod && k === 'g') {
         e.preventDefault();
@@ -4652,11 +5370,21 @@
       }
       if (e.key === 'PageUp' || (e.altKey && e.key === 'ArrowUp')) { e.preventDefault(); stepFocusSlide(-1); return; }
       if (e.key === 'PageDown' || (e.altKey && e.key === 'ArrowDown')) { e.preventDefault(); stepFocusSlide(1); return; }
+      if (gifTimeline && gifTimeline.isFrameDriven() && !mod && !e.altKey) {
+        if (e.key === ' ') { e.preventDefault(); gifTimeline.togglePlay(); return; }
+        if (gifTimeline.expanded) {
+          if (e.key === ',') { e.preventDefault(); gifTimeline.stepFrame(-1); return; }
+          if (e.key === '.') { e.preventDefault(); gifTimeline.stepFrame(1); return; }
+        }
+      }
       if (e.shiftKey && !mod && !e.altKey && k === 'n') { e.preventDefault(); createBlankPage(); return; }
       if (e.key === 'Delete' || e.key === 'Backspace') {
-        if (slideRailFocused && activeItemId) {
-          e.preventDefault();
-          deleteSlideItem(activeItemId);
+        if (slideRailFocused) {
+          const selIds = getSelectedSlideIds();
+          if (selIds.length > 0) {
+            e.preventDefault();
+            deleteSlideItems(selIds);
+          }
           return;
         }
         if (editor.selectedIds.size > 0) {
@@ -4907,10 +5635,33 @@
         scheduleDocSave(doc);
         updateStatusBar();
         renderFilmstrip();
+        if (gifTimeline && gifTimeline.isGIF) gifTimeline.syncDocState();
       },
-      onSelect: (ann) => syncInspector(ann),
+      onSelect: (ann) => {
+        syncInspector(ann);
+        if (gifTimeline && gifTimeline.expanded) gifTimeline.syncSelection();
+      },
       onContextMenu: (ctx) => showFocusContextMenu(ctx),
     });
+
+    if (window.GIFTimelineController) {
+      gifTimeline = new window.GIFTimelineController({
+        editor,
+        onDocChange: () => {
+          if (editor && editor.doc) {
+            scheduleDocSave(editor.doc);
+            updateStatusBar();
+          }
+        },
+        onSelectAnnotation: (ann) => syncInspector(ann),
+        onStateChange: ({ expanded, playing, layoutChanged }) => {
+          syncFocusMediaControls(true, !playing);
+          if (layoutChanged) {
+            requestAnimationFrame(() => fitFocusZoom());
+          }
+        },
+      });
+    }
 
     const origSetTool = editor.setTool.bind(editor);
     editor.setTool = (t) => {

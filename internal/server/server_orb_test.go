@@ -2,17 +2,21 @@ package server
 
 import (
 	"bytes"
+	"encoding/base64"
 	"encoding/json"
 	"image"
 	"image/color"
+	"image/gif"
 	"image/png"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/yang0/handraw-mark/internal/capture"
 	"github.com/yang0/handraw-mark/internal/project"
+	"github.com/yang0/handraw-mark/internal/schema"
 	"github.com/yang0/handraw-mark/web"
 )
 
@@ -21,6 +25,12 @@ type spyOrbHost struct {
 	startedModes []string
 	shownMain    []string
 	clipImages   []ClipboardImage
+	copiedBytes  []byte
+}
+
+func (h *spyOrbHost) CopyImageBytes(b []byte) error {
+	h.copiedBytes = append([]byte(nil), b...)
+	return nil
 }
 
 func (h *spyOrbHost) StartSnip(mode string) error {
@@ -147,5 +157,111 @@ func TestOrbSnipAndPasteDoNotOpenMainWindow(t *testing.T) {
 	}
 	if !clipResp.OK || len(clipResp.Images) != 1 || clipResp.Images[0]["title"] != "Clip1" {
 		t.Fatalf("unexpected clipResp: %#v", clipResp)
+	}
+}
+
+func makeTinyAnimatedGIF(t *testing.T) []byte {
+	t.Helper()
+	pal := color.Palette{
+		color.RGBA{220, 40, 40, 255},
+		color.RGBA{40, 120, 220, 255},
+	}
+	mkFrame := func(idx uint8) *image.Paletted {
+		im := image.NewPaletted(image.Rect(0, 0, 16, 16), pal)
+		for i := range im.Pix {
+			im.Pix[i] = idx
+		}
+		return im
+	}
+	var buf bytes.Buffer
+	if err := gif.EncodeAll(&buf, &gif.GIF{
+		Image: []*image.Paletted{mkFrame(0), mkFrame(1)},
+		Delay: []int{10, 12},
+	}); err != nil {
+		t.Fatalf("gif.EncodeAll: %v", err)
+	}
+	return buf.Bytes()
+}
+
+func TestClipboardAnimatedGIFCopyAndRead(t *testing.T) {
+	mgr, err := project.NewManager(filepath.Join(t.TempDir(), "projects"))
+	if err != nil {
+		t.Fatalf("NewManager: %v", err)
+	}
+	if _, err := mgr.CreateProject("GIF 剪贴板测试", ""); err != nil {
+		t.Fatalf("CreateProject: %v", err)
+	}
+	rawGIF := makeTinyAnimatedGIF(t)
+	item, err := mgr.AddImageBytes("demo-anim", rawGIF, schema.SourceMeta{Kind: "gif"}, nil, nil)
+	if err != nil {
+		t.Fatalf("AddImageBytes(gif): %v", err)
+	}
+
+	srv := New(web.FS, mgr)
+	spy := &spyOrbHost{clipImages: []ClipboardImage{{Title: "ClipGIF", PNG: rawGIF}}}
+	srv.SetHost(spy)
+
+	// 1. Copy unannotated GIF -> copies raw multi-frame GIF bytes directly
+	body1, _ := json.Marshal(map[string]any{
+		"itemId":         item.ID,
+		"format":         "gif",
+		"hasAnnotations": false,
+	})
+	req := httptest.NewRequest(http.MethodPost, "/api/clipboard", bytes.NewReader(body1))
+	rec := httptest.NewRecorder()
+	srv.handleClipboard(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("POST /api/clipboard (raw gif) status=%d body=%s", rec.Code, rec.Body.String())
+	}
+	dec1, err := gif.DecodeAll(bytes.NewReader(spy.copiedBytes))
+	if err != nil || len(dec1.Image) != 2 {
+		t.Fatalf("expected 2-frame raw GIF copied to clipboard, err=%v frames=%d", err, len(dec1.Image))
+	}
+
+	// 2. Copy annotated GIF -> composites transparent overlay onto every frame and stays multi-frame animated
+	ovImg := image.NewRGBA(image.Rect(0, 0, 16, 16))
+	for y := 0; y < 4; y++ {
+		for x := 0; x < 4; x++ {
+			ovImg.SetRGBA(x, y, color.RGBA{255, 255, 0, 255})
+		}
+	}
+	var ovBuf bytes.Buffer
+	if err := png.Encode(&ovBuf, ovImg); err != nil {
+		t.Fatalf("encode overlay png: %v", err)
+	}
+	overlayPNG := ovBuf.Bytes()
+	body2, _ := json.Marshal(map[string]any{
+		"itemId":           item.ID,
+		"format":           "gif",
+		"hasAnnotations":   true,
+		"overlayPngBase64": "data:image/png;base64," + base64.StdEncoding.EncodeToString(overlayPNG),
+	})
+	req = httptest.NewRequest(http.MethodPost, "/api/clipboard", bytes.NewReader(body2))
+	rec = httptest.NewRecorder()
+	srv.handleClipboard(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("POST /api/clipboard (annotated gif) status=%d body=%s", rec.Code, rec.Body.String())
+	}
+	dec2, err := gif.DecodeAll(bytes.NewReader(spy.copiedBytes))
+	if err != nil || len(dec2.Image) != 2 {
+		t.Fatalf("expected 2-frame annotated GIF copied to clipboard, err=%v frames=%d", err, len(dec2.Image))
+	}
+
+	// 3. GET /api/clipboard emits data:image/gif;base64,... when clipboard contains a GIF
+	req = httptest.NewRequest(http.MethodGet, "/api/clipboard", nil)
+	rec = httptest.NewRecorder()
+	srv.handleClipboard(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET /api/clipboard (gif) status=%d body=%s", rec.Code, rec.Body.String())
+	}
+	var clipResp struct {
+		OK     bool                `json:"ok"`
+		Images []map[string]string `json:"images"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &clipResp); err != nil {
+		t.Fatalf("unmarshal clipResp: %v", err)
+	}
+	if !clipResp.OK || len(clipResp.Images) != 1 || !strings.HasPrefix(clipResp.Images[0]["dataUrl"], "data:image/gif;base64,") {
+		t.Fatalf("expected data:image/gif;base64,... from GET /api/clipboard, got %#v", clipResp)
 	}
 }

@@ -2,6 +2,13 @@
 
 package desktop
 
-import "os/exec"
+import (
+	"errors"
+	"os/exec"
+)
 
 func hideCmdWindow(_ *exec.Cmd) {}
+
+func setClipboardFileDropWindows(_ []string) error {
+	return errors.New("windows only")
+}

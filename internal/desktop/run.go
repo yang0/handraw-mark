@@ -158,6 +158,8 @@ func (h *wailsHost) SaveFileDialog(defaultName string) (string, error) {
 			lang = h.srv.Projects().Language()
 		}
 		dlg.SetMessage(i18n.GIF(lang).Save).AddFilter("GIF (*.gif)", "*.gif")
+	} else if strings.HasSuffix(strings.ToLower(defaultName), ".mp4") {
+		dlg.SetMessage("保存 MP4 视频").AddFilter("MP4 (*.mp4)", "*.mp4")
 	} else {
 		dlg.SetMessage(ns.DialogSavePNGTitle).AddFilter(ns.DialogSavePNGFilter, "*.png")
 	}

@@ -13,23 +13,27 @@
   <canvas id="stage"></canvas>
   <script src="/vendor/rough.min.js"></script>
   <script src="/js/renderer.js"></script>
+  <script src="/js/mp4_muxer.js"></script>
   <script>
     window.__renderDone = false;
     window.__renderError = null;
     window.__renderDataURL = null;
+    window.__renderMP4Base64 = null;
+    window.__renderMeta = null;
 
     (async function () {
       try {
+        const params = new URLSearchParams(window.location.search);
+        const mode = (params.get('mode') || '').toLowerCase();
+        const skipBg = params.get('skipBg') === '1';
+        const dprParam = Number(params.get('dpr'));
+        const frameIdxRaw = params.get('frameIndex');
+        const frameIndex = (frameIdxRaw !== null && frameIdxRaw !== '' && Number.isFinite(Number(frameIdxRaw)))
+          ? Number(frameIdxRaw)
+          : null;
+
         const [docRes] = await Promise.all([fetch('/__render/doc.json')]);
         const doc = await docRes.json();
-
-        const img = new Image();
-        img.crossOrigin = 'anonymous';
-        await new Promise((resolve, reject) => {
-          img.onload = resolve;
-          img.onerror = () => reject(new Error('failed to load base screenshot'));
-          img.src = '/__render/base.png';
-        });
 
         // Ensure bundled handwritten fonts are completely loaded before drawing text.
         if (document.fonts && document.fonts.load) {
@@ -45,9 +49,37 @@
           await window.HandrawRenderer.preloadDocumentAssets(doc);
         }
 
+        if (mode === 'mp4') {
+          if (!window.HandrawMP4 || typeof window.HandrawMP4.encodeGIFDocumentToMP4Base64 !== 'function') {
+            window.__renderMP4Base64 = '';
+            window.__renderDone = true;
+            return;
+          }
+          const b64 = await window.HandrawMP4.encodeGIFDocumentToMP4Base64('/__render/base.png', doc);
+          window.__renderMP4Base64 = b64 || '';
+          window.__renderDone = true;
+          return;
+        }
+
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        await new Promise((resolve, reject) => {
+          img.onload = resolve;
+          img.onerror = () => reject(new Error('failed to load base screenshot'));
+          img.src = '/__render/base.png';
+        });
+
         const canvas = document.getElementById('stage');
-        const dpr = (doc.canvas && doc.canvas.devicePixelRatio) || 2;
-        window.HandrawRenderer.renderDocument(canvas, img, doc, dpr);
+        const dpr = (Number.isFinite(dprParam) && dprParam > 0)
+          ? dprParam
+          : ((doc.canvas && doc.canvas.devicePixelRatio) || 2);
+        const opts = {};
+        if (skipBg) opts.skipBg = true;
+        if (frameIndex !== null) opts.frameIndex = frameIndex;
+        const layout = window.HandrawRenderer.renderDocument(canvas, img, doc, dpr, opts);
+        window.__renderMeta = layout
+          ? { offsetX: layout.offsetX || 0, offsetY: layout.offsetY || 0, width: layout.totalW || canvas.width, height: layout.totalH || canvas.height }
+          : { offsetX: 0, offsetY: 0, width: canvas.width, height: canvas.height };
         window.__renderDataURL = canvas.toDataURL('image/png');
         window.__renderDone = true;
       } catch (err) {

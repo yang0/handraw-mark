@@ -1053,6 +1053,15 @@
    * Renders the full Document (background screenshot + frame + all Rough.js annotations)
    * onto a target HTMLCanvasElement at the requested devicePixelRatio.
    */
+  function isAnnotationVisibleAtFrame(ann, frameIndex) {
+    if (frameIndex == null || !Number.isFinite(frameIndex)) return true;
+    const sf = ann && typeof ann.startFrame === 'number' ? ann.startFrame : null;
+    const ef = ann && typeof ann.endFrame === 'number' ? ann.endFrame : null;
+    if (sf !== null && frameIndex < sf) return false;
+    if (ef !== null && frameIndex > ef) return false;
+    return true;
+  }
+
   function renderDocument(canvasEl, bgImage, doc, dprOverride, opts = {}) {
     const layout = getFrameLayout(doc);
     const dpr = dprOverride || (doc.canvas && doc.canvas.devicePixelRatio) || 2;
@@ -1085,7 +1094,7 @@
         drawRoundedRectPath(ctx, layout.offsetX, layout.offsetY, doc.canvas.width, doc.canvas.height, layout.frame === 'browser' ? 0 : 8);
         ctx.clip();
       }
-      if (bgImage && bgImage.naturalWidth > 0) {
+      if (bgImage && ((bgImage.naturalWidth || 0) > 0 || (bgImage.width || 0) > 0)) {
         ctx.drawImage(bgImage, layout.offsetX, layout.offsetY, doc.canvas.width, doc.canvas.height);
       } else {
         ctx.fillStyle = '#FFFDF9';
@@ -1099,7 +1108,9 @@
     // Draw annotations in screenshot coordinate space
     ctx.save();
     ctx.translate(layout.offsetX, layout.offsetY);
+    const frameIdx = (opts && opts.frameIndex != null && Number.isFinite(opts.frameIndex)) ? opts.frameIndex : null;
     for (const ann of (doc.annotations || [])) {
+      if (frameIdx !== null && !isAnnotationVisibleAtFrame(ann, frameIdx)) continue;
       renderAnnotation(ctx, rc, bgImage, doc, ann);
     }
     ctx.restore();
@@ -1112,6 +1123,7 @@
     getFrameLayout,
     measureLabelBox,
     computeArrowAnchors,
+    isAnnotationVisibleAtFrame,
     renderAnnotation,
     renderDocument,
     preloadDocumentAssets,

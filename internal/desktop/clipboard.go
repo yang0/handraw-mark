@@ -22,14 +22,76 @@ import (
 	"github.com/yang0/handraw-mark/internal/server"
 )
 
-// CopyImageBytes copies PNG bytes directly into the system clipboard (Windows/macOS).
-func CopyImageBytes(pngBytes []byte) error {
+func isGIFBytes(b []byte) bool {
+	return len(b) >= 6 && (string(b[:6]) == "GIF87a" || string(b[:6]) == "GIF89a")
+}
+
+// copyGIFBytes writes an animated GIF into a persistent temp clip directory and places it
+// on the OS clipboard as a file drop (CF_HDROP on Windows, POSIX file on macOS) so chat apps,
+// browsers, and Explorer paste the full animated GIF instead of flattening it to a static bitmap.
+func copyGIFBytes(gifBytes []byte) error {
+	clipDir := filepath.Join(os.TempDir(), "handraw-mark-clip")
+	if err := os.MkdirAll(clipDir, 0o755); err != nil {
+		return err
+	}
+	pruneOldClipFiles(clipDir, 30*time.Minute)
+
+	stamp := strings.ReplaceAll(time.Now().Format("20060102-150405.000"), ".", "-")
+	gifPath := filepath.Join(clipDir, fmt.Sprintf("handraw-mark-%s.gif", stamp))
+	if err := os.WriteFile(gifPath, gifBytes, 0o644); err != nil {
+		return err
+	}
+
+	switch runtime.GOOS {
+	case "windows":
+		if err := setClipboardFileDropWindows([]string{gifPath}); err != nil {
+			return fmt.Errorf("clipboard gif copy failed: %w", err)
+		}
+		return nil
+	case "darwin":
+		escaped := strings.ReplaceAll(gifPath, `"`, `\"`)
+		script := fmt.Sprintf(`set the clipboard to POSIX file "%s"`, escaped)
+		cmd := exec.Command("osascript", "-e", script)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			return fmt.Errorf("clipboard gif copy failed: %v (%s)", err, strings.TrimSpace(string(out)))
+		}
+		return nil
+	default:
+		cmd := exec.Command("xclip", "-selection", "clipboard", "-t", "image/gif", "-i", gifPath)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			return fmt.Errorf("clipboard gif copy failed: %v (%s)", err, strings.TrimSpace(string(out)))
+		}
+		return nil
+	}
+}
+
+func pruneOldClipFiles(dir string, maxAge time.Duration) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return
+	}
+	cutoff := time.Now().Add(-maxAge)
+	for _, ent := range entries {
+		if ent.IsDir() {
+			continue
+		}
+		if info, err := ent.Info(); err == nil && info.ModTime().Before(cutoff) {
+			_ = os.Remove(filepath.Join(dir, ent.Name()))
+		}
+	}
+}
+
+// CopyImageBytes copies PNG or animated GIF bytes directly into the system clipboard (Windows/macOS).
+func CopyImageBytes(imgBytes []byte) error {
+	if isGIFBytes(imgBytes) {
+		return copyGIFBytes(imgBytes)
+	}
 	tmp, err := os.CreateTemp("", "handraw-mark-clip-*.png")
 	if err != nil {
 		return err
 	}
 	tmpPath := tmp.Name()
-	if _, err := tmp.Write(pngBytes); err != nil {
+	if _, err := tmp.Write(imgBytes); err != nil {
 		_ = tmp.Close()
 		_ = os.Remove(tmpPath)
 		return err
@@ -41,7 +103,7 @@ func CopyImageBytes(pngBytes []byte) error {
 	case "windows":
 		escaped := strings.ReplaceAll(tmpPath, "'", "''")
 		script := fmt.Sprintf(
-			"Add-Type -AssemblyName System.Windows.Forms; Add-Type -AssemblyName System.Drawing; $img=[System.Drawing.Image]::FromFile('%s'); [System.Windows.Forms.Clipboard]::SetImage($img); $img.Dispose()",
+			"Add-Type -AssemblyName System.Windows.Forms; Add-Type -AssemblyName System.Drawing; $img=[System.Drawing.Image]::FromFile('%s'); $data = New-Object System.Windows.Forms.DataObject; $data.SetImage($img); [System.Windows.Forms.Clipboard]::SetDataObject($data, $true, 10, 80); $img.Dispose()",
 			escaped,
 		)
 		cmd := exec.Command("powershell.exe", "-NoProfile", "-NonInteractive", "-STA", "-WindowStyle", "Hidden", "-Command", script)
@@ -85,6 +147,17 @@ func ReadClipboardImages(lang string) ([]server.ClipboardImage, error) {
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
+if ([System.Windows.Forms.Clipboard]::ContainsFileDropList()) {
+  $files = [System.Windows.Forms.Clipboard]::GetFileDropList()
+  $hasGif = $false
+  foreach ($f in $files) {
+    if ($f -match '\.gif$') { $hasGif = $true; break }
+  }
+  if ($hasGif) {
+    foreach ($f in $files) { Write-Output ('FILE:' + $f) }
+    exit 0
+  }
+}
 if ([System.Windows.Forms.Clipboard]::ContainsImage()) {
   $img = [System.Windows.Forms.Clipboard]::GetImage()
   if ($null -ne $img) {
@@ -162,6 +235,10 @@ func loadLocalImageAsPNG(path string) ([]byte, error) {
 	raw, err := os.ReadFile(path)
 	if err != nil || len(raw) == 0 {
 		return nil, errors.New("empty file")
+	}
+	// Preserve animated GIFs verbatim so copying/pasting a GIF never flattens it to a static frame.
+	if isGIFBytes(raw) {
+		return raw, nil
 	}
 	// If already PNG magic header, pass straight through
 	if len(raw) >= 8 && string(raw[:8]) == "\x89PNG\r\n\x1a\n" {

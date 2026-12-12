@@ -1473,6 +1473,52 @@ func (m *Manager) SaveItemExportGIF(itemID string, doc schema.Document, rendered
 	return outPath, nil
 }
 
+// SaveItemExportMP4 persists the latest annotation document and writes an MP4 video
+// to exports/ (with unique filename collision avoidance) or a user-chosen path.
+func (m *Manager) SaveItemExportMP4(itemID string, doc schema.Document, mp4Bytes []byte, customPath string) (string, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.active == nil {
+		return "", errors.New("no active project")
+	}
+	var target *ProjectItem
+	for i := range m.active.Items {
+		if m.active.Items[i].ID == itemID {
+			m.active.Items[i].Doc = doc
+			m.active.Items[i].UpdatedAt = time.Now().Format(time.RFC3339)
+			target = &m.active.Items[i]
+			break
+		}
+	}
+	if target == nil {
+		return "", fmt.Errorf("未找到图片项：%s", itemID)
+	}
+	m.active.UpdatedAt = time.Now().Format(time.RFC3339)
+	if err := saveProjectFile(m.active); err != nil {
+		return "", err
+	}
+
+	outPath := strings.TrimSpace(customPath)
+	if outPath == "" {
+		exportsDir := filepath.Join(m.active.Dir, "exports")
+		_ = os.MkdirAll(exportsDir, 0o755)
+		fname := sanitizeFileName(target.Title)
+		if fname == "" {
+			fname = target.ID
+		}
+		outPath = UniqueExportFilePath(exportsDir, fname, ".mp4")
+	} else if !strings.EqualFold(filepath.Ext(outPath), ".mp4") {
+		outPath += ".mp4"
+	}
+	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
+		return "", err
+	}
+	if err := os.WriteFile(outPath, mp4Bytes, 0o644); err != nil {
+		return "", err
+	}
+	return outPath, nil
+}
+
 // UniqueExportFilePath picks a non-colliding file path under dir by appending
 // -2, -3, ... when <stem><ext> already exists.
 func UniqueExportFilePath(dir, stem, ext string) string {

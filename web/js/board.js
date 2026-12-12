@@ -116,6 +116,7 @@
       this.panY = 60;
       this.zoom = 0.45;
       this.selected = new Set(); // Set of "item:<id>" | "note:<id>" | "table:<id>"
+      this.cutKeys = new Set();  // Set of keys currently cut for cross-project migration
       this.imageCache = new Map();
       this.panning = null;
       this.marquee = null;
@@ -407,13 +408,19 @@
 
     _syncSelectionDOM() {
       this.worldEl.querySelectorAll('.artboard').forEach(el => {
-        el.classList.toggle('selected', this.selected.has(objKey('item', el.dataset.id)));
+        const k = objKey('item', el.dataset.id);
+        el.classList.toggle('selected', this.selected.has(k));
+        el.classList.toggle('is-cut', this.cutKeys.has(k));
       });
       this.worldEl.querySelectorAll('.sticky-note').forEach(el => {
-        el.classList.toggle('selected', this.selected.has(objKey('note', el.dataset.noteId)));
+        const k = objKey('note', el.dataset.noteId);
+        el.classList.toggle('selected', this.selected.has(k));
+        el.classList.toggle('is-cut', this.cutKeys.has(k));
       });
       this.worldEl.querySelectorAll('.canvas-table').forEach(el => {
-        el.classList.toggle('selected', this.selected.has(objKey('table', el.dataset.tableId)));
+        const k = objKey('table', el.dataset.tableId);
+        el.classList.toggle('selected', this.selected.has(k));
+        el.classList.toggle('is-cut', this.cutKeys.has(k));
       });
       this.worldEl.querySelectorAll('.board-group-frame').forEach(el => {
         const gid = el.dataset.groupId;
@@ -421,6 +428,16 @@
         const anySel = members.some(m => this.selected.has(objKey(m.kind, m.id)));
         el.classList.toggle('active', anySel);
       });
+    }
+
+    setCutKeys(keys) {
+      this.cutKeys = new Set(keys || []);
+      this._syncSelectionDOM();
+    }
+
+    selectKeys(keys) {
+      this.selected = new Set(keys || []);
+      this._notifySelection();
     }
 
     clearSelection() {
@@ -1042,7 +1059,8 @@
       const dispH = Math.round(lay.totalH * sc);
 
       const card = document.createElement('div');
-      card.className = 'artboard' + (this.selected.has(objKey('item', item.id)) ? ' selected' : '');
+      const k = objKey('item', item.id);
+      card.className = 'artboard' + (this.selected.has(k) ? ' selected' : '') + (this.cutKeys.has(k) ? ' is-cut' : '');
       card.dataset.id = item.id;
       card.style.left = Math.round(item.boardX) + 'px';
       card.style.top = Math.round(item.boardY) + 'px';
@@ -1221,7 +1239,8 @@
       const pal = NOTE_COLORS.find(c => c.key === note.color) || NOTE_COLORS[0];
       const fs = Math.max(14, Math.min(180, note.fontSize || 68));
       const el = document.createElement('div');
-      el.className = 'sticky-note font-marker' + (this.selected.has(objKey('note', note.id)) ? ' selected' : '');
+      const k = objKey('note', note.id);
+      el.className = 'sticky-note font-marker' + (this.selected.has(k) ? ' selected' : '') + (this.cutKeys.has(k) ? ' is-cut' : '');
       el.dataset.noteId = note.id;
       el.style.left = Math.round(note.x) + 'px';
       el.style.top = Math.round(note.y) + 'px';
@@ -1383,7 +1402,8 @@
       const tint = TABLE_HEADER_TINTS.find(t => t.key === tbl.headerTint) || TABLE_HEADER_TINTS[0];
       const sc = tbl.scale || 1;
       const card = document.createElement('div');
-      card.className = 'canvas-table' + (this.selected.has(objKey('table', tbl.id)) ? ' selected' : '');
+      const k = objKey('table', tbl.id);
+      card.className = 'canvas-table' + (this.selected.has(k) ? ' selected' : '') + (this.cutKeys.has(k) ? ' is-cut' : '');
       card.dataset.tableId = tbl.id;
       card.dataset.scale = String(sc);
       card.style.left = Math.round(tbl.x) + 'px';

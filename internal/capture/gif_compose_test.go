@@ -91,3 +91,90 @@ func TestComposeAnnotatedGIFPreservesFramesAndAppliesOverlay(t *testing.T) {
 		t.Fatalf("expected green animated background on frame 1, got rgb(%d,%d,%d)", bg1r>>8, bg1g>>8, bg1b>>8)
 	}
 }
+
+func TestComposeAnnotatedGIFWithTrimSpeedAndSegments(t *testing.T) {
+	pal := color.Palette{
+		color.RGBA{255, 255, 255, 255},
+		color.RGBA{20, 40, 120, 255},
+		color.RGBA{30, 120, 40, 255},
+		color.RGBA{120, 30, 120, 255},
+		color.RGBA{20, 110, 120, 255},
+	}
+	makeFrame := func(idx uint8) *image.Paletted {
+		img := image.NewPaletted(image.Rect(0, 0, 32, 24), pal)
+		for i := range img.Pix {
+			img.Pix[i] = idx
+		}
+		return img
+	}
+	var srcBuf bytes.Buffer
+	err := gif.EncodeAll(&srcBuf, &gif.GIF{
+		Image: []*image.Paletted{makeFrame(1), makeFrame(2), makeFrame(3), makeFrame(4), makeFrame(1)},
+		Delay: []int{20, 20, 20, 20, 20},
+		Config: image.Config{ColorModel: pal, Width: 32, Height: 24},
+	})
+	if err != nil {
+		t.Fatalf("encode src gif: %v", err)
+	}
+
+	makeOv := func(c color.RGBA) []byte {
+		ov := image.NewRGBA(image.Rect(0, 0, 32, 24))
+		for y := 2; y < 10; y++ {
+			for x := 2; x < 10; x++ {
+				ov.SetRGBA(x, y, c)
+			}
+		}
+		var b bytes.Buffer
+		if err := png.Encode(&b, ov); err != nil {
+			t.Fatal(err)
+		}
+		return b.Bytes()
+	}
+
+	ovRed := makeOv(color.RGBA{230, 30, 30, 255})
+	ovYellow := makeOv(color.RGBA{240, 220, 20, 255})
+
+	outBytes, err := ComposeAnnotatedGIFWithOptions(srcBuf.Bytes(), GIFComposeOptions{
+		TrimStart: 1,
+		TrimEnd:   3, // keeps frames 1, 2, 3 -> 3 output frames
+		Speed:     2.0,
+		Segments: []GIFOverlaySegment{
+			{StartFrame: 1, EndFrame: 1, OverlayPNG: ovRed},
+			{StartFrame: 2, EndFrame: 3, OverlayPNG: ovYellow},
+		},
+	})
+	if err != nil {
+		t.Fatalf("ComposeAnnotatedGIFWithOptions: %v", err)
+	}
+	dec, err := gif.DecodeAll(bytes.NewReader(outBytes))
+	if err != nil {
+		t.Fatalf("decode output gif: %v", err)
+	}
+	if len(dec.Image) != 3 {
+		t.Fatalf("expected 3 trimmed frames, got %d", len(dec.Image))
+	}
+	for i, d := range dec.Delay {
+		if d != 10 {
+			t.Fatalf("expected 2x speed delay 10 on frame %d, got %d", i, d)
+		}
+	}
+	// Frame 0 of output (= original frame 1) should have red overlay at (5,5)
+	r0, g0, _, _ := dec.Image[0].At(5, 5).RGBA()
+	if r0>>8 < 180 || g0>>8 > 80 {
+		t.Fatalf("expected red segment overlay on output frame 0, got r=%d g=%d", r0>>8, g0>>8)
+	}
+	// Composite through output frame 2 (= original frame 3) -> should have yellow overlay at (5,5)
+	canvas := image.NewRGBA(image.Rect(0, 0, 32, 24))
+	for _, fr := range dec.Image {
+		b := fr.Bounds()
+		for y := b.Min.Y; y < b.Max.Y; y++ {
+			for x := b.Min.X; x < b.Max.X; x++ {
+				canvas.Set(x, y, fr.At(x, y))
+			}
+		}
+	}
+	r2, g2, b2, _ := canvas.At(5, 5).RGBA()
+	if r2>>8 < 190 || g2>>8 < 170 || b2>>8 > 90 {
+		t.Fatalf("expected yellow segment overlay on output frame 2, got rgb(%d,%d,%d)", r2>>8, g2>>8, b2>>8)
+	}
+}

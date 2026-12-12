@@ -18,7 +18,7 @@
           <div class="brand-wordmark">
             <div class="brand-name-row">
               <span class="brand-name">手绘图注</span>
-              <span class="brand-ver" id="brand-ver" data-no-i18n>v1.1.4</span>
+              <span class="brand-ver" id="brand-ver" data-no-i18n>v1.1.5</span>
             </div>
             <svg class="brand-swoosh" width="66" height="6" viewBox="0 0 66 6" fill="none">
               <path d="M2 4.3C18 1.5 46 1.2 64 3.4" stroke="#B74227" stroke-width="2" stroke-linecap="round"/>
@@ -174,6 +174,13 @@
             <span>打开项目文件夹</span>
           </button>
           <div class="proj-menu-sep" id="exp-save-as-sep"></div>
+          <button class="proj-menu-action" id="btn-export-mp4" type="button" role="menuitem" style="display:none;" title="将动态 GIF（含裁剪、倍速与分段标注）导出为高清 MP4 视频">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none">
+              <rect x="2.5" y="4.5" width="14.5" height="15" rx="2.5" fill="#FCE6DF" stroke="#C94B30" stroke-width="1.8"/>
+              <path d="m17 10 4.5-2.6v9.2L17 14" fill="#FDE68A" stroke="#C94B30" stroke-width="1.8" stroke-linejoin="round"/>
+            </svg>
+            <span>导出 MP4 视频</span>
+          </button>
           <button class="proj-menu-action" id="btn-save-as" type="button" role="menuitem" title="另存为 PNG">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none">
               <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" fill="#DBEAFE" stroke="#2563EB" stroke-width="1.8" stroke-linejoin="round"/>
@@ -441,6 +448,17 @@
               <button class="slide-rail-btn" id="btn-slide-toggle" title="折叠 / 展开左侧预览栏">«</button>
             </div>
           </div>
+          <div class="slide-sel-bar" id="slide-sel-bar" style="display:none;">
+            <div class="slide-sel-top">
+              <span class="slide-sel-count" id="slide-sel-count">已选 2 张</span>
+              <button class="slide-sel-x" id="btn-slide-clear" type="button" title="取消多选">×</button>
+            </div>
+            <div class="slide-sel-acts">
+              <button class="slide-sel-btn" id="btn-slide-copy" type="button" title="复制所选卡片 (Ctrl+C)">复制</button>
+              <button class="slide-sel-btn" id="btn-slide-cut" type="button" title="剪切所选卡片 (Ctrl+X)">剪切</button>
+              <button class="slide-sel-btn danger" id="btn-slide-del" type="button" title="删除所选卡片 (Del)">删除</button>
+            </div>
+          </div>
           <div class="slide-list" id="slide-list"></div>
         </aside>
 
@@ -453,6 +471,82 @@
               <textarea class="inline-editor" id="inline-editor" style="display:none;"></textarea>
             </div>
           </main>
+
+          <!-- Compact GIF Bar (Collapsed default in Focus mode — zero CPU overhead) -->
+          <div class="gif-mini-bar" id="gif-mini-bar" style="display:none;">
+            <button class="gif-mini-play" id="btn-gif-mini-play" type="button" title="暂停 GIF">⏸</button>
+            <span class="gif-mini-info" id="gif-mini-info">GIF</span>
+            <button class="gif-mini-open" id="btn-gif-open-tl" type="button" title="展开 GIF 时间轴：掐头去尾、倍速与分段标注">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none">
+                <circle cx="6" cy="6" r="3" stroke="currentColor" stroke-width="2"/>
+                <circle cx="6" cy="18" r="3" stroke="currentColor" stroke-width="2"/>
+                <line x1="20" y1="4" x2="8.12" y2="15.88" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                <line x1="14.47" y1="14.48" x2="20" y2="20" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+              </svg>
+              <span>剪辑时间轴</span>
+            </button>
+          </div>
+
+          <!-- Expandable Warm-Paper GIF Timeline Drawer -->
+          <div class="gif-tl-drawer" id="gif-timeline-drawer" style="display:none;">
+            <div class="tl-head">
+              <div class="tl-head-left">
+                <button class="tl-ico-btn play" id="btn-tl-play" type="button" title="播放预览 (Space)">▶</button>
+                <button class="tl-ico-btn" id="btn-tl-prev" type="button" title="上一帧 (,)">‹</button>
+                <button class="tl-ico-btn" id="btn-tl-next" type="button" title="下一帧 (.)">›</button>
+                <span class="tl-time-readout" id="tl-time-readout" data-no-i18n>0.0s / 0.0s · 帧 1/1</span>
+              </div>
+              <div class="tl-head-right">
+                <div class="tl-speed-group" title="导出与预览倍速">
+                  <button class="tl-speed-btn" data-speed="0.5" type="button" data-no-i18n>0.5×</button>
+                  <button class="tl-speed-btn active" data-speed="1" type="button" data-no-i18n>1×</button>
+                  <button class="tl-speed-btn" data-speed="1.5" type="button" data-no-i18n>1.5×</button>
+                  <button class="tl-speed-btn" data-speed="2" type="button" data-no-i18n>2×</button>
+                </div>
+                <button class="tl-text-btn" id="btn-tl-reset-trim" type="button" style="display:none;">重置裁剪</button>
+                <button class="tl-text-btn close" id="btn-tl-close" type="button" title="收起时间轴 (Esc)">收起</button>
+              </div>
+            </div>
+
+            <div class="tl-grid-row tl-film-row">
+              <div class="tl-row-gutter">
+                <span class="tl-gutter-title">主画面</span>
+                <span class="tl-gutter-sub">拖红柄裁剪</span>
+              </div>
+              <div class="tl-film-track" id="tl-film-track">
+                <canvas class="tl-film-canvas" id="tl-film-canvas"></canvas>
+                <div class="tl-trim-mask left" id="tl-trim-mask-l"></div>
+                <div class="tl-trim-mask right" id="tl-trim-mask-r"></div>
+                <div class="tl-trim-window" id="tl-trim-window">
+                  <div class="tl-trim-handle left" id="tl-trim-handle-l" title="拖动裁剪开头"></div>
+                  <div class="tl-trim-handle right" id="tl-trim-handle-r" title="拖动裁剪结尾"></div>
+                </div>
+                <div class="tl-playhead" id="tl-playhead"></div>
+              </div>
+            </div>
+
+            <div class="tl-ann-toolbar">
+              <div class="tl-mode-switch" title="展开时间轴时新绘制的标注默认时长">
+                <span class="tl-mode-lbl">新画标注</span>
+                <button class="tl-mode-btn active" id="btn-tl-mode-seg" type="button">当前片段 1.5s</button>
+                <button class="tl-mode-btn" id="btn-tl-mode-full" type="button">全程显示</button>
+              </div>
+              <div class="tl-ann-presets">
+                <span class="tl-ann-label" id="tl-ann-label">拖动播放头定位后，直接画标注即可分段显示</span>
+                <button class="tl-preset-btn" id="btn-tl-ann-start" type="button" title="让选中标注从当前帧开始出现" disabled>设起点</button>
+                <button class="tl-preset-btn" id="btn-tl-ann-end" type="button" title="让选中标注到当前帧结束消失" disabled>设终点</button>
+                <button class="tl-preset-btn" id="btn-tl-ann-full" type="button" title="让选中标注在整段 GIF 全程显示" disabled>全程</button>
+              </div>
+            </div>
+
+            <div class="tl-grid-row tl-ann-area">
+              <div class="tl-row-gutter">
+                <span class="tl-gutter-title">标注轨</span>
+                <span class="tl-gutter-sub" id="tl-ann-count-sub">0 条</span>
+              </div>
+              <div class="tl-ann-lanes" id="tl-ann-lanes"></div>
+            </div>
+          </div>
 
           <!-- Floating Bottom Icon+Text Dock (Focus Mode) -->
           <div class="tool-dock" id="focus-dock">
@@ -1285,7 +1379,7 @@
       <div class="upd-ver-row">
         <div class="upd-ver-box">
           <span class="upd-ver-lbl">当前版本</span>
-          <strong class="upd-ver-num" id="upd-cur-ver" data-no-i18n>v1.1.4</strong>
+          <strong class="upd-ver-num" id="upd-cur-ver" data-no-i18n>v1.1.5</strong>
         </div>
         <span class="upd-ver-arrow">→</span>
         <div class="upd-ver-box latest">
@@ -1322,6 +1416,12 @@
   </div>
 
   <div class="ctx-menu" id="ctx-menu"></div>
+  <div class="card-clip-bar" id="card-clip-bar" style="display:none;">
+    <span class="card-clip-dot" id="card-clip-dot"></span>
+    <span class="card-clip-text" id="card-clip-text"></span>
+    <button class="card-clip-paste" id="btn-clip-paste" type="button" title="粘贴到当前项目 (Ctrl+V)">粘贴到当前项目</button>
+    <button class="card-clip-clear" id="btn-clip-clear" type="button" title="清空卡片剪贴板">×</button>
+  </div>
   <div class="toast" id="toast"></div>
 
   <script src="/js/i18n.js"></script>
@@ -1329,6 +1429,8 @@
   <script src="/js/renderer.js"></script>
   <script src="/js/board.js"></script>
   <script src="/js/editor.js"></script>
+  <script src="/js/gif_timeline.js"></script>
+  <script src="/js/mp4_muxer.js"></script>
   <script src="/js/app.js"></script>
 </body>
 </html>

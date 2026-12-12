@@ -345,6 +345,7 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("/api/items/delete", s.handleDeleteItem)
 	s.mux.HandleFunc("/api/items/export", s.handleExportItem)
 	s.mux.HandleFunc("/api/items/export-all", s.handleExportAll)
+	s.mux.HandleFunc("/api/board/transfer", s.handleTransferBoardObjects)
 
 	s.mux.HandleFunc("/api/clipboard", s.handleClipboard)
 	s.mux.HandleFunc("/api/targets", s.handleTargets)
@@ -1200,24 +1201,35 @@ func (s *Server) handleExportItem(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
-	var req struct {
-		ItemID           string          `json:"itemId"`
-		Doc              schema.Document `json:"doc"`
-		PNGBase64        string          `json:"pngBase64"`
-		OverlayPNGBase64 string          `json:"overlayPngBase64,omitempty"`
-		OffsetX          int             `json:"offsetX,omitempty"`
-		OffsetY          int             `json:"offsetY,omitempty"`
-		Format           string          `json:"format,omitempty"`
-		SaveAs           bool            `json:"saveAs"`
+	type gifSegmentReq struct {
+		StartFrame       int    `json:"startFrame"`
+		EndFrame         int    `json:"endFrame"`
+		OverlayPNGBase64 string `json:"overlayPngBase64"`
+		OffsetX          int    `json:"offsetX,omitempty"`
+		OffsetY          int    `json:"offsetY,omitempty"`
 	}
-	if err := json.NewDecoder(io.LimitReader(r.Body, 80<<20)).Decode(&req); err != nil {
+	var req struct {
+		ItemID           string              `json:"itemId"`
+		Doc              schema.Document     `json:"doc"`
+		PNGBase64        string              `json:"pngBase64"`
+		MP4Base64        string              `json:"mp4Base64,omitempty"`
+		OverlayPNGBase64 string              `json:"overlayPngBase64,omitempty"`
+		OffsetX          int                 `json:"offsetX,omitempty"`
+		OffsetY          int                 `json:"offsetY,omitempty"`
+		Segments         []gifSegmentReq     `json:"segments,omitempty"`
+		GIFEdit          *schema.GIFEditSpec `json:"gifEdit,omitempty"`
+		Format           string              `json:"format,omitempty"`
+		SaveAs           bool                `json:"saveAs"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 120<<20)).Decode(&req); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
 		return
 	}
 
-	isGIFExport := strings.EqualFold(strings.TrimSpace(req.Format), "gif")
-	if !isGIFExport {
-		if it, err := s.projects.GetItem(req.ItemID); err == nil && strings.HasSuffix(strings.ToLower(it.AssetFile), ".gif") && req.OverlayPNGBase64 != "" {
+	isMP4Export := strings.EqualFold(strings.TrimSpace(req.Format), "mp4")
+	isGIFExport := !isMP4Export && strings.EqualFold(strings.TrimSpace(req.Format), "gif")
+	if !isMP4Export && !isGIFExport {
+		if it, err := s.projects.GetItem(req.ItemID); err == nil && strings.HasSuffix(strings.ToLower(it.AssetFile), ".gif") && (req.OverlayPNGBase64 != "" || len(req.Segments) > 0) {
 			isGIFExport = true
 		}
 	}
@@ -1228,7 +1240,9 @@ func (s *Server) handleExportItem(w http.ResponseWriter, r *http.Request) {
 		host := s.host
 		s.mu.RUnlock()
 		ext := ".png"
-		if isGIFExport {
+		if isMP4Export {
+			ext = ".mp4"
+		} else if isGIFExport {
 			ext = ".gif"
 		}
 		defaultName := "handraw-marked" + ext
@@ -1244,22 +1258,126 @@ func (s *Server) handleExportItem(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	if isGIFExport {
-		overlayRaw := req.OverlayPNGBase64
-		if overlayRaw == "" {
-			overlayRaw = req.PNGBase64
+	if isMP4Export {
+		var mp4Bytes []byte
+		if req.MP4Base64 != "" {
+			var err error
+			mp4Bytes, err = decodeDataURLOrBase64(req.MP4Base64)
+			if err != nil {
+				writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
+				return
+			}
+		} else {
+			rawGIF, err := s.projects.ReadItemAsset(req.ItemID)
+			if err != nil {
+				writeJSON(w, http.StatusInternalServerError, map[string]any{"error": err.Error()})
+				return
+			}
+			editSpec := req.GIFEdit
+			if editSpec == nil {
+				editSpec = req.Doc.GIFEdit
+			}
+			opts := capture.GIFComposeOptions{}
+			if editSpec != nil {
+				opts.TrimStart = editSpec.TrimStart
+				opts.TrimEnd = editSpec.TrimEnd
+				opts.Speed = editSpec.Speed
+			}
+			for _, seg := range req.Segments {
+				var ovBytes []byte
+				if seg.OverlayPNGBase64 != "" {
+					ovBytes, err = decodeDataURLOrBase64(seg.OverlayPNGBase64)
+					if err != nil {
+						writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
+						return
+					}
+				}
+				opts.Segments = append(opts.Segments, capture.GIFOverlaySegment{
+					StartFrame: seg.StartFrame,
+					EndFrame:   seg.EndFrame,
+					OverlayPNG: ovBytes,
+					OffsetX:    seg.OffsetX,
+					OffsetY:    seg.OffsetY,
+				})
+			}
+			composedGIF := rawGIF
+			if len(opts.Segments) > 0 || opts.TrimStart > 0 || opts.TrimEnd > 0 || (opts.Speed > 0 && opts.Speed != 1) {
+				composedGIF, err = capture.ComposeAnnotatedGIFWithOptions(rawGIF, opts)
+				if err != nil {
+					writeJSON(w, http.StatusInternalServerError, map[string]any{"error": err.Error()})
+					return
+				}
+			}
+			mp4Bytes, err = capture.ConvertGIFToMP4ViaFFmpeg(composedGIF)
+			if err != nil {
+				writeJSON(w, http.StatusInternalServerError, map[string]any{"error": err.Error()})
+				return
+			}
 		}
-		overlayBytes, err := decodeDataURLOrBase64(overlayRaw)
+		outPath, err := s.projects.SaveItemExportMP4(req.ItemID, req.Doc, mp4Bytes, customPath)
 		if err != nil {
-			writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
+			writeJSON(w, http.StatusInternalServerError, map[string]any{"error": err.Error()})
 			return
 		}
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "path": outPath, "format": "mp4"})
+		return
+	}
+
+	if isGIFExport {
 		rawGIF, err := s.projects.ReadItemAsset(req.ItemID)
 		if err != nil {
 			writeJSON(w, http.StatusInternalServerError, map[string]any{"error": err.Error()})
 			return
 		}
-		composedGIF, err := capture.ComposeAnnotatedGIF(rawGIF, overlayBytes, req.OffsetX, req.OffsetY)
+		editSpec := req.GIFEdit
+		if editSpec == nil {
+			editSpec = req.Doc.GIFEdit
+		}
+		opts := capture.GIFComposeOptions{}
+		if editSpec != nil {
+			opts.TrimStart = editSpec.TrimStart
+			opts.TrimEnd = editSpec.TrimEnd
+			opts.Speed = editSpec.Speed
+		}
+		if len(req.Segments) > 0 {
+			for _, seg := range req.Segments {
+				var ovBytes []byte
+				if seg.OverlayPNGBase64 != "" {
+					ovBytes, err = decodeDataURLOrBase64(seg.OverlayPNGBase64)
+					if err != nil {
+						writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
+						return
+					}
+				}
+				opts.Segments = append(opts.Segments, capture.GIFOverlaySegment{
+					StartFrame: seg.StartFrame,
+					EndFrame:   seg.EndFrame,
+					OverlayPNG: ovBytes,
+					OffsetX:    seg.OffsetX,
+					OffsetY:    seg.OffsetY,
+				})
+			}
+		} else {
+			overlayRaw := req.OverlayPNGBase64
+			if overlayRaw == "" {
+				overlayRaw = req.PNGBase64
+			}
+			if overlayRaw != "" {
+				overlayBytes, decErr := decodeDataURLOrBase64(overlayRaw)
+				if decErr != nil {
+					writeJSON(w, http.StatusBadRequest, map[string]any{"error": decErr.Error()})
+					return
+				}
+				opts.Segments = append(opts.Segments, capture.GIFOverlaySegment{
+					StartFrame: 0,
+					EndFrame:   1 << 30,
+					OverlayPNG: overlayBytes,
+					OffsetX:    req.OffsetX,
+					OffsetY:    req.OffsetY,
+				})
+			}
+		}
+		composedGIF, err := capture.ComposeAnnotatedGIFWithOptions(rawGIF, opts)
 		if err != nil {
 			writeJSON(w, http.StatusInternalServerError, map[string]any{"error": err.Error()})
 			return
@@ -1285,6 +1403,33 @@ func (s *Server) handleExportItem(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "path": outPath, "format": "png"})
+}
+
+func (s *Server) handleTransferBoardObjects(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	var req project.TransferRequest
+	if err := json.NewDecoder(io.LimitReader(r.Body, 4<<20)).Decode(&req); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
+		return
+	}
+	res, err := s.projects.TransferFromProject(req)
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
+		return
+	}
+	s.Emit("project_changed", map[string]any{"project": res.Project})
+	payload := s.workspacePayload()
+	payload["transfer"] = map[string]any{
+		"addedItemIds":  res.AddedItemIDs,
+		"addedNoteIds":  res.AddedNoteIDs,
+		"addedTableIds": res.AddedTableIDs,
+		"moved":         res.Moved,
+		"count":         res.Count,
+	}
+	writeJSON(w, http.StatusOK, payload)
 }
 
 func (s *Server) handleExportAll(w http.ResponseWriter, r *http.Request) {
@@ -1356,9 +1501,13 @@ func (s *Server) handleClipboard(w http.ResponseWriter, r *http.Request) {
 			if len(ci.PNG) == 0 {
 				continue
 			}
+			mime := "image/png"
+			if len(ci.PNG) >= 6 && (string(ci.PNG[:6]) == "GIF87a" || string(ci.PNG[:6]) == "GIF89a") {
+				mime = "image/gif"
+			}
 			out = append(out, map[string]any{
 				"title":   ci.Title,
-				"dataUrl": "data:image/png;base64," + base64.StdEncoding.EncodeToString(ci.PNG),
+				"dataUrl": "data:" + mime + ";base64," + base64.StdEncoding.EncodeToString(ci.PNG),
 			})
 		}
 		if len(out) == 0 {
@@ -1372,26 +1521,116 @@ func (s *Server) handleClipboard(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
-	var req struct {
-		PNGBase64 string `json:"pngBase64"`
+	type clipGIFSegmentReq struct {
+		StartFrame       int    `json:"startFrame"`
+		EndFrame         int    `json:"endFrame"`
+		OverlayPNGBase64 string `json:"overlayPngBase64"`
+		OffsetX          int    `json:"offsetX,omitempty"`
+		OffsetY          int    `json:"offsetY,omitempty"`
 	}
-	if err := json.NewDecoder(io.LimitReader(r.Body, 60<<20)).Decode(&req); err != nil {
+	var req struct {
+		ItemID           string              `json:"itemId,omitempty"`
+		PNGBase64        string              `json:"pngBase64,omitempty"`
+		OverlayPNGBase64 string              `json:"overlayPngBase64,omitempty"`
+		OffsetX          int                 `json:"offsetX,omitempty"`
+		OffsetY          int                 `json:"offsetY,omitempty"`
+		Segments         []clipGIFSegmentReq `json:"segments,omitempty"`
+		GIFEdit          *schema.GIFEditSpec `json:"gifEdit,omitempty"`
+		Format           string              `json:"format,omitempty"`
+		HasAnnotations   *bool               `json:"hasAnnotations,omitempty"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 80<<20)).Decode(&req); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
 		return
 	}
+
+	isGIFCopy := strings.EqualFold(strings.TrimSpace(req.Format), "gif")
+	if !isGIFCopy && req.ItemID != "" {
+		if it, err := s.projects.GetItem(req.ItemID); err == nil && strings.HasSuffix(strings.ToLower(it.AssetFile), ".gif") {
+			isGIFCopy = true
+		}
+	}
+
+	s.mu.RLock()
+	host := s.host
+	s.mu.RUnlock()
+
+	if isGIFCopy && req.ItemID != "" {
+		rawGIF, err := s.projects.ReadItemAsset(req.ItemID)
+		if err != nil {
+			writeJSON(w, http.StatusInternalServerError, map[string]any{"error": err.Error()})
+			return
+		}
+		finalGIF := rawGIF
+		hasEdit := req.GIFEdit != nil && (req.GIFEdit.TrimStart > 0 || req.GIFEdit.TrimEnd > 0 || (req.GIFEdit.Speed > 0 && req.GIFEdit.Speed != 1))
+		needCompose := len(req.Segments) > 0 || req.OverlayPNGBase64 != "" || hasEdit
+		if len(req.Segments) == 0 && !hasEdit && req.HasAnnotations != nil && !*req.HasAnnotations && req.OffsetX == 0 && req.OffsetY == 0 {
+			needCompose = false
+		}
+		if needCompose {
+			opts := capture.GIFComposeOptions{}
+			if req.GIFEdit != nil {
+				opts.TrimStart = req.GIFEdit.TrimStart
+				opts.TrimEnd = req.GIFEdit.TrimEnd
+				opts.Speed = req.GIFEdit.Speed
+			}
+			if len(req.Segments) > 0 {
+				for _, seg := range req.Segments {
+					var ovBytes []byte
+					if seg.OverlayPNGBase64 != "" {
+						ovBytes, err = decodeDataURLOrBase64(seg.OverlayPNGBase64)
+						if err != nil {
+							writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
+							return
+						}
+					}
+					opts.Segments = append(opts.Segments, capture.GIFOverlaySegment{
+						StartFrame: seg.StartFrame,
+						EndFrame:   seg.EndFrame,
+						OverlayPNG: ovBytes,
+						OffsetX:    seg.OffsetX,
+						OffsetY:    seg.OffsetY,
+					})
+				}
+			} else if req.OverlayPNGBase64 != "" {
+				overlayBytes, decErr := decodeDataURLOrBase64(req.OverlayPNGBase64)
+				if decErr != nil {
+					writeJSON(w, http.StatusBadRequest, map[string]any{"error": decErr.Error()})
+					return
+				}
+				opts.Segments = append(opts.Segments, capture.GIFOverlaySegment{
+					StartFrame: 0,
+					EndFrame:   1 << 30,
+					OverlayPNG: overlayBytes,
+					OffsetX:    req.OffsetX,
+					OffsetY:    req.OffsetY,
+				})
+			}
+			composedGIF, err := capture.ComposeAnnotatedGIFWithOptions(rawGIF, opts)
+			if err != nil {
+				writeJSON(w, http.StatusInternalServerError, map[string]any{"error": err.Error()})
+				return
+			}
+			finalGIF = composedGIF
+		}
+		if err := host.CopyImageBytes(finalGIF); err != nil {
+			writeJSON(w, http.StatusInternalServerError, map[string]any{"error": err.Error()})
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "format": "gif"})
+		return
+	}
+
 	pngData, err := decodeDataURLOrBase64(req.PNGBase64)
 	if err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
 		return
 	}
-	s.mu.RLock()
-	host := s.host
-	s.mu.RUnlock()
 	if err := host.CopyImageBytes(pngData); err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]any{"error": err.Error()})
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "format": "png"})
 }
 
 func (s *Server) handleTargets(w http.ResponseWriter, r *http.Request) {

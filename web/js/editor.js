@@ -20,6 +20,10 @@
       this.bgImage = null;
       this.isGIF = false;
       this.gifPaused = false;
+      this.gifTimelineActive = false;
+      this.gifFrameIndex = null;
+      this.gifFrameImage = null;
+      this.getNewAnnotationTiming = null;
       this.gifSrc = '';
       this.tool = 'select';
       this.selectedId = null;
@@ -91,6 +95,9 @@
     setGIFMode(isGIF, assetUrl = '') {
       this.isGIF = Boolean(isGIF);
       this.gifPaused = false;
+      this.gifTimelineActive = false;
+      this.gifFrameIndex = null;
+      this.gifFrameImage = null;
       this.gifSrc = this.isGIF ? assetUrl : '';
       if (this.gifBgEl) {
         if (this.isGIF && this.gifSrc) {
@@ -102,6 +109,28 @@
         }
       }
       if (this.doc) this.render();
+    }
+
+    setGIFFrameDisplay(frameIndex, frameSource) {
+      if (!this.isGIF || !this.doc) return;
+      if (frameSource) {
+        this.gifTimelineActive = true;
+        this.gifFrameIndex = Number.isFinite(frameIndex) ? frameIndex : 0;
+        this.gifFrameImage = frameSource;
+      } else {
+        this.gifTimelineActive = false;
+        this.gifFrameIndex = null;
+        this.gifFrameImage = null;
+      }
+      this.render();
+    }
+
+    isAnnotationVisible(a) {
+      if (!a) return false;
+      if (this.isGIF && this.gifTimelineActive && this.gifFrameIndex !== null) {
+        return R.isAnnotationVisibleAtFrame(a, this.gifFrameIndex);
+      }
+      return true;
     }
 
     setGIFPaused(paused) {
@@ -128,7 +157,7 @@
 
     _syncGIFBgRect() {
       if (!this.gifBgEl || !this.doc) return;
-      if (this.isGIF && !this.gifPaused) {
+      if (this.isGIF && !this.gifPaused && !this.gifTimelineActive) {
         this.gifBgEl.style.display = 'block';
         this.gifBgEl.style.left = Math.round(this.layout.offsetX * this.zoom) + 'px';
         this.gifBgEl.style.top = Math.round(this.layout.offsetY * this.zoom) + 'px';
@@ -379,13 +408,15 @@
       return off.toDataURL('image/png');
     }
 
-    exportOverlayPNGDataURL() {
+    exportOverlayPNGDataURL(frameIndex = null, frameBg = null) {
       if (!this.doc) return null;
       const off = document.createElement('canvas');
-      const srcImg = (this.isGIF && !this.gifPaused && this.gifBgEl && this.gifBgEl.naturalWidth > 0)
-        ? this.gifBgEl
-        : this.bgImage;
-      const layout = R.renderDocument(off, srcImg, this.doc, 1, { skipBg: true });
+      const srcImg = frameBg
+        || (this.isGIF && this.gifTimelineActive && this.gifFrameImage)
+        || ((this.isGIF && !this.gifPaused && this.gifBgEl && this.gifBgEl.naturalWidth > 0) ? this.gifBgEl : this.bgImage);
+      const opts = { skipBg: true };
+      if (frameIndex !== null && Number.isFinite(frameIndex)) opts.frameIndex = frameIndex;
+      const layout = R.renderDocument(off, srcImg, this.doc, 1, opts);
       return {
         dataUrl: off.toDataURL('image/png'),
         offsetX: Math.round(layout.offsetX || 0),
@@ -396,8 +427,13 @@
     render() {
       if (!this.doc) return;
       const dpr = (this.doc.canvas && this.doc.canvas.devicePixelRatio) || 2;
-      const liveGIF = this.isGIF && !this.gifPaused && Boolean(this.gifBgEl);
-      this.layout = R.renderDocument(this.baseCanvas, this.bgImage, this.doc, dpr, { skipBg: liveGIF });
+      const liveGIF = this.isGIF && !this.gifPaused && !this.gifTimelineActive && Boolean(this.gifBgEl);
+      const activeBg = (this.isGIF && this.gifTimelineActive && this.gifFrameImage) ? this.gifFrameImage : this.bgImage;
+      const renderOpts = { skipBg: liveGIF };
+      if (this.isGIF && this.gifTimelineActive && this.gifFrameIndex !== null) {
+        renderOpts.frameIndex = this.gifFrameIndex;
+      }
+      this.layout = R.renderDocument(this.baseCanvas, activeBg, this.doc, dpr, renderOpts);
       this.setZoom(this.zoom);
       this.renderOverlay();
     }
@@ -464,7 +500,7 @@
       ctx.save();
       ctx.translate(this.layout.offsetX, this.layout.offsetY);
 
-      const selList = this.getSelectedList();
+      const selList = this.getSelectedList().filter(a => this.isAnnotationVisible(a));
       if (selList.length === 1) {
         this._drawSelectionUI(ctx, selList[0], true);
       } else if (selList.length > 1) {
@@ -521,7 +557,7 @@
     }
 
     _multiSelectionBounds(ctx) {
-      const selList = this.getSelectedList();
+      const selList = this.getSelectedList().filter(a => this.isAnnotationVisible(a));
       if (selList.length <= 1) return null;
       let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
       for (const a of selList) {
@@ -693,7 +729,7 @@
       // 1. Check handles of single selected annotation first
       if (this.selectedIds.size === 1) {
         const sel = this.getSelected();
-        if (sel) {
+        if (sel && this.isAnnotationVisible(sel)) {
           if (sel.arrow) {
             if (sel.arrow.control && dist(pt, sel.arrow.control) <= 11) {
               return { ann: sel, part: 'arrow-control' };
@@ -726,6 +762,7 @@
       const list = this.doc.annotations || [];
       for (let i = list.length - 1; i >= 0; i--) {
         const a = list[i];
+        if (!this.isAnnotationVisible(a)) continue;
         if (a.type === 'note' && a.rect) {
           const r = a.rect;
           if (pt.x >= r.x - 4 && pt.x <= r.x + r.w + 4 && pt.y >= r.y - 4 && pt.y <= r.y + r.h + 4) {
@@ -1331,7 +1368,7 @@
 
     _newBaseAnnotation(type) {
       const theme = (this.doc && this.doc.theme) || {};
-      return {
+      const ann = {
         id: 'ann-' + Date.now().toString(36) + Math.floor(Math.random() * 999),
         type,
         color: theme.defaultColor || '#C93B2B',
@@ -1340,6 +1377,14 @@
         seed: Math.floor(1000 + Math.random() * 89000),
         opacity: 1,
       };
+      if (typeof this.getNewAnnotationTiming === 'function') {
+        const range = this.getNewAnnotationTiming();
+        if (range && typeof range.startFrame === 'number' && typeof range.endFrame === 'number') {
+          ann.startFrame = range.startFrame;
+          ann.endFrame = range.endFrame;
+        }
+      }
+      return ann;
     }
 
     _shiftAnnotation(a, dx, dy) {

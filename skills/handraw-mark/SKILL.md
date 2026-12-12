@@ -27,10 +27,11 @@ description: 手绘图注（handraw-mark）智能截图标注与项目画布 Ski
   }
 }
 ```
-已暴露 **15 个标准 MCP 工具**：
-- 项目管理：`list_projects`、`create_project`、`switch_project`、`get_project`、`delete_item`、`export_project`（一键批量高清导出项目全部画板）
-- 发现与抓图：`discover_target`、`list_windows`、`capture_and_annotate`（支持多步 `steps`、`box:`/`css:`、方向提示、打码与原地更新）、`capture_sequence`（单会话多步交互连拍整套教学分镜）
-- 标注与编辑：`annotate_item`（原地更新已有画板标注，避免重复卡片）、`crop_item`、`add_note`、`add_table`、`generate_image`（对接 OpenAI 兼容图像生成接口）
+已暴露 **21 个标准 MCP 工具**：
+- 项目与跨项目迁移：`list_projects`、`create_project`、`switch_project`、`get_project`、`transfer_cards`（跨项目或同项目批量复制/剪切截图、GIF、Note、表格卡片）、`delete_item`、`export_project`（一键批量高清导出项目全部画板）
+- 发现、抓图与素材导入：`discover_target`、`list_windows`、`capture_and_annotate`（支持多步 `steps`、`box:`/`css:`、方向提示、打码与原地更新）、`capture_sequence`（单会话多步交互连拍整套教学分镜）、`add_media_file`（导入本地 PNG/JPG/WebP/GIF 到画布）、`add_blank_page`（新建空白手绘页）
+- 标注与画布对象：`annotate_item`（原地更新已有画板标注，支持 GIF 分段 `startFrame`/`endFrame`）、`crop_item`、`add_note`、`add_table`、`generate_image`（对接 OpenAI 兼容图像生成接口）
+- GIF 时间线剪辑与视频导出：`get_gif_info`（读取帧数/时长/裁剪/倍速与标注时间区间）、`edit_gif_timeline`（非破坏性裁剪起止帧、倍速与分段标注区间调整）、`export_media`（单卡高清导出带分段手绘标注的 **GIF 动图**、**H.264 MP4 视频**（优先 WebCodecs，自动回退 ffmpeg）或 **PNG 静图**）
 
 ---
 
