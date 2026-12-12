@@ -192,6 +192,15 @@ func (h *wailsHost) OpenFolder(path string) error {
 	return OpenFolder(path)
 }
 
+func (h *wailsHost) StartFileDrag(paths []string) (bool, error) {
+	var dropped bool
+	var dragErr error
+	application.InvokeSync(func() {
+		dropped, dragErr = StartNativeFileDrag(paths)
+	})
+	return dropped, dragErr
+}
+
 func (h *wailsHost) restoreOrbTopmostLocked() {
 	if !h.orbVisible.Load() || h.gif.Load() != nil {
 		return
@@ -214,6 +223,7 @@ func (h *wailsHost) ShowMain(focusItemID string) {
 			}
 			h.mainWin.Show()
 			h.mainWin.Focus()
+			bringNativeWindowToFront(uintptr(h.mainWin.NativeWindow()))
 		}
 		h.restoreOrbTopmostLocked()
 	})

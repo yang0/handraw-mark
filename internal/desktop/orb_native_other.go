@@ -17,4 +17,5 @@ func excludeWindowFromCapture(uintptr) bool { return false }
 func startNativeWindowDrag(uintptr)          {}
 func hideNativeWindow(uintptr)               {}
 func showNativeTopmostWindow(uintptr)        {}
+func bringNativeWindowToFront(uintptr)       {}
 func showOrbContextMenu(uintptr, string) int { return 0 }

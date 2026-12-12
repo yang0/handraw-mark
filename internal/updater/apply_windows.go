@@ -40,6 +40,7 @@ func scheduleSelfReplace(exePath, newExePath string, _ int) error {
 	}
 	cmd := exec.Command(exePath)
 	cmd.Dir = filepath.Dir(exePath)
+	cmd.Env = append(os.Environ(), "HANDRAW_MARK_UPDATE_RESTART=1")
 	if err := cmd.Start(); err != nil {
 		return fmt.Errorf("relaunch updated executable: %w", err)
 	}

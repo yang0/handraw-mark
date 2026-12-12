@@ -629,6 +629,47 @@ svg { display: block; flex-shrink: 0; }
   cursor: grab;
 }
 .artboard-gif-bg { position: absolute; pointer-events: none; z-index: 0; display: block; }
+.artboard-gif-play-btn {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 4;
+  width: 54px;
+  height: 54px;
+  border-radius: 999px;
+  border: 2px solid rgba(255, 253, 249, 0.92);
+  background: rgba(30, 27, 24, 0.66);
+  color: #FFFDF9;
+  font-size: 21px;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.28);
+  backdrop-filter: blur(6px);
+  transition: transform 0.14s ease, opacity 0.16s ease, background 0.14s ease;
+}
+.artboard-gif-play-btn:hover {
+  background: rgba(183, 66, 39, 0.92);
+  transform: translate(-50%, -50%) scale(1.07);
+}
+.artboard-gif-play-btn.is-playing {
+  left: auto;
+  top: auto;
+  right: 12px;
+  bottom: 12px;
+  transform: none;
+  width: 34px;
+  height: 34px;
+  font-size: 14px;
+  opacity: 0.72;
+}
+.artboard-gif-play-btn.is-playing:hover {
+  opacity: 1;
+  transform: scale(1.06);
+}
 .artboard-canvas { position: relative; z-index: 1; display: block; }
 .gif-badge {
   display: inline-flex;

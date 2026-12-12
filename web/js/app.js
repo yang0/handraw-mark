@@ -752,6 +752,41 @@
     }
   }
 
+  const gifThumbPosterCache = new Map();
+  function applyStaticGIFThumb(imgEl, item, srcUrl) {
+    const cacheKey = `${item.id}:${item.updatedAt || '1'}`;
+    const cached = gifThumbPosterCache.get(cacheKey);
+    if (cached) {
+      imgEl.src = cached;
+      return;
+    }
+    const loader = new Image();
+    loader.crossOrigin = 'anonymous';
+    loader.onload = () => {
+      try {
+        const nw = loader.naturalWidth || 1;
+        const nh = loader.naturalHeight || 1;
+        const scale = Math.min(1, 360 / Math.max(nw, nh));
+        const cw = Math.max(1, Math.round(nw * scale));
+        const ch = Math.max(1, Math.round(nh * scale));
+        const c = document.createElement('canvas');
+        c.width = cw;
+        c.height = ch;
+        c.getContext('2d').drawImage(loader, 0, 0, cw, ch);
+        const poster = c.toDataURL('image/png');
+        gifThumbPosterCache.set(cacheKey, poster);
+        if (gifThumbPosterCache.size > 120) {
+          const oldest = gifThumbPosterCache.keys().next().value;
+          gifThumbPosterCache.delete(oldest);
+        }
+        imgEl.src = poster;
+      } catch {
+        imgEl.src = srcUrl;
+      }
+    };
+    loader.src = srcUrl;
+  }
+
   function renderFilmstrip() {
     const list = $('slide-list');
     const countEl = $('slide-rail-count');
@@ -779,9 +814,8 @@
         + (isMultiSel ? ' multi-selected' : '')
         + (isCut ? ' is-cut' : '');
       card.dataset.itemId = it.id;
-      card.draggable = true;
       card.tabIndex = 0;
-      card.title = `${num} · ${it.title || '未命名'}${cnt ? `（${cnt} 处标注）` : ''}（Ctrl/Shift 可多选 · 拖拽调整顺序）`;
+      card.title = `${num} · ${it.title || '未命名'}${cnt ? `（${cnt} 处标注）` : ''}（Ctrl/Shift 可多选 · 上下拖拽排序 · 拖出窗口可直拖到外部应用）`;
 
       const numEl = document.createElement('div');
       numEl.className = 'slide-num';
@@ -803,7 +837,12 @@
       img.draggable = false;
       img.loading = 'lazy';
       img.alt = it.title || num;
-      img.src = `/api/items/${encodeURIComponent(it.id)}/asset?v=${encodeURIComponent(it.updatedAt || '1')}`;
+      const rawThumbSrc = `/api/items/${encodeURIComponent(it.id)}/asset?v=${encodeURIComponent(it.updatedAt || '1')}`;
+      if (isGIFItem(it)) {
+        applyStaticGIFThumb(img, it, rawThumbSrc);
+      } else {
+        img.src = rawThumbSrc;
+      }
       thumbBox.appendChild(img);
 
       if (isGIFItem(it)) {
@@ -831,7 +870,6 @@
       const startInlineRename = (e) => {
         if (e) e.stopPropagation();
         if (titleRow.querySelector('.slide-title-input')) return;
-        card.draggable = false;
         const inp = document.createElement('input');
         inp.className = 'slide-title-input';
         inp.value = it.title || '';
@@ -840,7 +878,6 @@
         const finish = async (save) => {
           if (done) return;
           done = true;
-          card.draggable = true;
           const next = inp.value.trim();
           if (save && next && next !== it.title) {
             it.title = next;
@@ -888,52 +925,101 @@
       body.append(thumbBox, titleRow);
       card.append(numEl, body);
 
-      // Drag-and-drop slide reordering
-      card.addEventListener('dragstart', (ev) => {
-        if (ev.target && ev.target.closest('.slide-title-input')) {
-          ev.preventDefault();
-          return;
-        }
-        dragSlideId = it.id;
-        if (ev.dataTransfer) {
-          ev.dataTransfer.effectAllowed = 'move';
-          ev.dataTransfer.setData('text/plain', it.id);
-        }
-        requestAnimationFrame(() => card.classList.add('dragging'));
-      });
-      card.addEventListener('dragover', (ev) => {
-        if (!dragSlideId || dragSlideId === it.id) return;
-        ev.preventDefault();
-        if (ev.dataTransfer) ev.dataTransfer.dropEffect = 'move';
-        const rect = card.getBoundingClientRect();
-        const after = ev.clientY >= rect.top + rect.height / 2;
-        card.classList.toggle('drag-over-before', !after);
-        card.classList.toggle('drag-over-after', after);
-      });
-      card.addEventListener('dragleave', (ev) => {
-        if (!ev.relatedTarget || !card.contains(ev.relatedTarget)) {
-          card.classList.remove('drag-over-before', 'drag-over-after');
-        }
-      });
-      card.addEventListener('drop', (ev) => {
-        if (!dragSlideId || dragSlideId === it.id) return;
-        ev.preventDefault();
-        const rect = card.getBoundingClientRect();
-        const after = ev.clientY >= rect.top + rect.height / 2;
-        card.classList.remove('drag-over-before', 'drag-over-after');
-        const from = dragSlideId;
-        dragSlideId = null;
-        reorderProjectSlides(from, it.id, after);
-      });
-      card.addEventListener('dragend', () => {
-        dragSlideId = null;
-        list.querySelectorAll('.slide-card').forEach(el => {
-          el.classList.remove('dragging', 'drag-over-before', 'drag-over-after');
-        });
+      // Pointer-based drag: reorder inside slide rail, or drag outside window to hand off
+      // directly to native OS file drag-and-drop (CF_HDROP) into external apps like handraw-client.
+      let suppressSlideClick = false;
+      card.addEventListener('pointerdown', (ev) => {
+        if (ev.button !== 0) return;
+        if (ev.target && (ev.target.closest('.slide-title-input') || ev.target.closest('.slide-rename-btn'))) return;
+        const startX = ev.clientX;
+        const startY = ev.clientY;
+        const pid = ev.pointerId;
+        let moved = false;
+        let captured = false;
+        let handedOff = false;
+        let dropTargetId = null;
+        let dropAfter = false;
+
+        const clearIndicators = () => {
+          list.querySelectorAll('.slide-card').forEach(el => {
+            el.classList.remove('dragging', 'drag-over-before', 'drag-over-after');
+          });
+        };
+        const cleanup = () => {
+          window.removeEventListener('pointermove', onMove);
+          window.removeEventListener('pointerup', onEnd);
+          window.removeEventListener('pointercancel', onEnd);
+          if (captured) {
+            captured = false;
+            try { card.releasePointerCapture(pid); } catch {}
+          }
+          clearIndicators();
+          dragSlideId = null;
+        };
+
+        const onMove = (mv) => {
+          if (handedOff) return;
+          if (!moved) {
+            if (Math.hypot(mv.clientX - startX, mv.clientY - startY) <= 5) return;
+            moved = true;
+            dragSlideId = it.id;
+            card.classList.add('dragging');
+            try { card.setPointerCapture(pid); captured = true; } catch {}
+          }
+          const outsideWindow = mv.clientX < 0 || mv.clientY < 0
+            || mv.clientX > window.innerWidth || mv.clientY > window.innerHeight;
+          if (outsideWindow) {
+            handedOff = true;
+            suppressSlideClick = true;
+            setTimeout(() => { suppressSlideClick = false; }, 120);
+            cleanup();
+            const allItems = (workspace.project && workspace.project.items) || [];
+            const dragIds = (slideSelectedIds.has(it.id) && slideSelectedIds.size > 1)
+              ? allItems.filter(x => slideSelectedIds.has(x.id)).map(x => x.id)
+              : [it.id];
+            startExternalDragForItems(dragIds);
+            return;
+          }
+
+          clearIndicators();
+          card.classList.add('dragging');
+          dropTargetId = null;
+          const cards = Array.from(list.querySelectorAll('.slide-card'));
+          for (const other of cards) {
+            if (other === card) continue;
+            const rect = other.getBoundingClientRect();
+            if (mv.clientX >= rect.left - 12 && mv.clientX <= rect.right + 12 && mv.clientY >= rect.top && mv.clientY <= rect.bottom) {
+              dropTargetId = other.dataset.itemId;
+              dropAfter = mv.clientY >= rect.top + rect.height / 2;
+              other.classList.toggle('drag-over-before', !dropAfter);
+              other.classList.toggle('drag-over-after', dropAfter);
+              break;
+            }
+          }
+        };
+
+        const onEnd = (up) => {
+          const shouldReorder = moved && !handedOff && up.type === 'pointerup' && dropTargetId && dropTargetId !== it.id;
+          const targetId = dropTargetId;
+          const after = dropAfter;
+          if (moved) {
+            suppressSlideClick = true;
+            setTimeout(() => { suppressSlideClick = false; }, 120);
+          }
+          cleanup();
+          if (shouldReorder) {
+            reorderProjectSlides(it.id, targetId, after);
+          }
+        };
+
+        window.addEventListener('pointermove', onMove);
+        window.addEventListener('pointerup', onEnd);
+        window.addEventListener('pointercancel', onEnd);
       });
 
       card.addEventListener('focus', () => { slideRailFocused = true; });
       card.onclick = (ev) => {
+        if (suppressSlideClick) { suppressSlideClick = false; return; }
         if (ev.target.closest('.slide-title-input') || ev.target.closest('.slide-rename-btn')) return;
         slideRailFocused = true;
         const mod = ev.ctrlKey || ev.metaKey;
@@ -1342,7 +1428,7 @@
   let uiStateTimer = null;
   let uiStatePending = {};
   let uiRestoring = false;
-  let appVersion = '1.1.5';
+  let appVersion = '1.1.6';
 
   function syncBrandVersion() {
     const verTag = appVersion ? `v${String(appVersion).replace(/^v/, '')}` : '';
@@ -1459,19 +1545,7 @@
     scheduleUIStateSave({ viewMode: 'focus', activeItemId: target.id });
   }
 
-  function syncFocusMediaControls(isGIF, paused) {
-    const pauseBtn = $('btn-gif-pause');
-    if (pauseBtn) {
-      pauseBtn.style.display = isGIF ? 'inline-flex' : 'none';
-      const icon = $('gif-pause-icon');
-      const lbl = $('gif-pause-label');
-      if (icon) {
-        icon.innerHTML = paused
-          ? '<polygon points="7 4.5 19.5 12 7 19.5 7 4.5" fill="#1F7A4D" stroke="#1F7A4D" stroke-width="1.4" stroke-linejoin="round"/>'
-          : '<rect x="6" y="4.5" width="4" height="15" rx="1.2" fill="#B74227"/><rect x="14" y="4.5" width="4" height="15" rx="1.2" fill="#B74227"/>';
-      }
-      if (lbl) lbl.textContent = paused ? '播放' : '暂停';
-    }
+  function syncFocusMediaControls(isGIF) {
     const saveSpan = $('btn-save') && $('btn-save').querySelector('span');
     if (saveSpan) saveSpan.textContent = isGIF ? '导出 GIF' : '导出 PNG';
     const saveAsSpan = $('btn-save-as') && $('btn-save-as').querySelector('span');
@@ -3021,6 +3095,55 @@
     }
   }
 
+  let externalDragBusy = false;
+  async function startExternalDragForItems(itemIds) {
+    if (externalDragBusy) return;
+    const ids = Array.from(new Set((itemIds || []).filter(Boolean)));
+    if (!ids.length || !workspace.project) return;
+    externalDragBusy = true;
+    try {
+      const byId = new Map((workspace.project.items || []).map(it => [it.id, it]));
+      const payloadItems = [];
+      for (const id of ids) {
+        const it = byId.get(id);
+        if (!it) continue;
+        const isActiveFocus = (id === activeItemId && viewMode === 'focus' && editor && editor.doc);
+        const doc = isActiveFocus ? editor.doc : it.doc;
+        if (isGIFItem(it)) {
+          if (gifNeedsCompose(doc)) {
+            const { segments, gifEdit } = isActiveFocus
+              ? await buildGIFComposeArgsForActive(doc)
+              : await buildGIFComposeArgsForItem(it);
+            payloadItems.push({ itemId: it.id, segments, gifEdit });
+          } else {
+            payloadItems.push({ itemId: it.id });
+          }
+        } else {
+          const hasAnn = Boolean(doc && Array.isArray(doc.annotations) && doc.annotations.length > 0);
+          const frame = (doc && doc.canvas && doc.canvas.frame) || 'none';
+          const pad = (doc && doc.canvas && doc.canvas.padding) || 0;
+          if (hasAnn || frame !== 'none' || pad > 0) {
+            const dataUrl = isActiveFocus
+              ? editor.exportPNGDataURL()
+              : (await renderItemToPNGDataURL(it)).dataUrl;
+            payloadItems.push({ itemId: it.id, pngBase64: dataUrl });
+          } else {
+            payloadItems.push({ itemId: it.id });
+          }
+        }
+      }
+      if (!payloadItems.length) return;
+      const res = await api('/api/drag-out', { items: payloadItems });
+      if (res && res.dropped) {
+        showToast(res.count > 1 ? `已拖出 ${res.count} 张图片到外部应用` : '已拖出图片到外部应用');
+      }
+    } catch (err) {
+      showToast('跨软件拖出失败：' + err.message);
+    } finally {
+      externalDragBusy = false;
+    }
+  }
+
   async function readClipboardDataURLsFromBrowser() {
     if (!navigator.clipboard || typeof navigator.clipboard.read !== 'function') return [];
     const urls = [];
@@ -3948,7 +4071,7 @@
         appVersion = String(st.currentVersion).replace(/^v/, '');
         syncBrandVersion();
       }
-      if (curEl) curEl.textContent = st.currentVersion ? `v${st.currentVersion}` : 'v1.1.5';
+      if (curEl) curEl.textContent = st.currentVersion ? `v${st.currentVersion}` : 'v1.1.6';
       if (newEl) newEl.textContent = st.latestVersion ? `v${st.latestVersion}` : '';
 
       const notesEl = $('upd-notes');
@@ -4125,17 +4248,6 @@
     $('mode-board').onclick = () => enterBoardMode();
     $('mode-focus').onclick = () => enterFocusMode(activeItemId);
     $('btn-back-board').onclick = () => enterBoardMode();
-    $('btn-gif-pause').onclick = () => {
-      if (!editor || !editor.isGIF) return;
-      if (gifTimeline && gifTimeline.isFrameDriven()) {
-        gifTimeline.togglePlay();
-        return;
-      }
-      const paused = editor.setGIFPaused(!editor.gifPaused);
-      syncFocusMediaControls(true, paused);
-      if (gifTimeline) gifTimeline._syncMiniBar(paused);
-    };
-    $('btn-ppt-play').onclick = () => openPPTPlayer(true);
     $('btn-slide-play').onclick = () => openPPTPlayer(true);
     $('btn-slide-blank').onclick = () => createBlankPage();
     $('btn-slide-add').onclick = () => $('btn-import-img').click();
@@ -4745,7 +4857,6 @@
 
     $('btn-undo').onclick = () => editor.undo();
     $('btn-redo').onclick = () => editor.redo();
-    $('btn-copy').onclick = copyPNG;
     $('btn-save').onclick = () => exportCurrentItem(false);
     if ($('btn-export-mp4')) {
       $('btn-export-mp4').onclick = () => {
@@ -5370,8 +5481,8 @@
       }
       if (e.key === 'PageUp' || (e.altKey && e.key === 'ArrowUp')) { e.preventDefault(); stepFocusSlide(-1); return; }
       if (e.key === 'PageDown' || (e.altKey && e.key === 'ArrowDown')) { e.preventDefault(); stepFocusSlide(1); return; }
-      if (gifTimeline && gifTimeline.isFrameDriven() && !mod && !e.altKey) {
-        if (e.key === ' ') { e.preventDefault(); gifTimeline.togglePlay(); return; }
+      if (gifTimeline && gifTimeline.isGIF && !mod && !e.altKey) {
+        if (e.key === ' ') { e.preventDefault(); gifTimeline.toggleAnyPlay(); return; }
         if (gifTimeline.expanded) {
           if (e.key === ',') { e.preventDefault(); gifTimeline.stepFrame(-1); return; }
           if (e.key === '.') { e.preventDefault(); gifTimeline.stepFrame(1); return; }
@@ -5578,6 +5689,7 @@
         showToast('已移除组织区域框（框内元素均已保留）');
       },
       onDropFilesAt: (files, pt) => uploadFiles(files, pt),
+      onDragOutItems: (ids) => startExternalDragForItems(ids),
       onBatchPatch: (patches) => {
         setAutoSaveStatus('saving');
         api('/api/board/batch', { patches })

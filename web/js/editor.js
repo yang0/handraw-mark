@@ -94,19 +94,26 @@
 
     setGIFMode(isGIF, assetUrl = '') {
       this.isGIF = Boolean(isGIF);
-      this.gifPaused = false;
+      this.gifPaused = this.isGIF;
       this.gifTimelineActive = false;
       this.gifFrameIndex = null;
       this.gifFrameImage = null;
       this.gifSrc = this.isGIF ? assetUrl : '';
+      if (this.isGIF && this.bgImage && ((this.bgImage.naturalWidth || 0) > 0 || (this.bgImage.width || 0) > 0)) {
+        // Freeze initial frame into an offscreen canvas so paused GIFs never animate on redraw
+        try {
+          const snap = document.createElement('canvas');
+          snap.width = this.bgImage.naturalWidth || this.bgImage.width;
+          snap.height = this.bgImage.naturalHeight || this.bgImage.height;
+          snap.getContext('2d').drawImage(this.bgImage, 0, 0);
+          snap.naturalWidth = snap.width;
+          snap.naturalHeight = snap.height;
+          this.bgImage = snap;
+        } catch {}
+      }
       if (this.gifBgEl) {
-        if (this.isGIF && this.gifSrc) {
-          this.gifBgEl.src = this.gifSrc;
-          this.gifBgEl.style.display = 'block';
-        } else {
-          this.gifBgEl.style.display = 'none';
-          this.gifBgEl.removeAttribute('src');
-        }
+        this.gifBgEl.style.display = 'none';
+        this.gifBgEl.removeAttribute('src');
       }
       if (this.doc) this.render();
     }
@@ -149,7 +156,13 @@
         } catch {}
       }
       if (this.gifBgEl) {
-        this.gifBgEl.style.display = this.gifPaused ? 'none' : 'block';
+        if (this.gifPaused) {
+          this.gifBgEl.style.display = 'none';
+          this.gifBgEl.removeAttribute('src');
+        } else if (this.gifSrc) {
+          this.gifBgEl.src = this.gifSrc;
+          this.gifBgEl.style.display = 'block';
+        }
       }
       this.render();
       return this.gifPaused;

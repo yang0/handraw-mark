@@ -29,6 +29,7 @@ func (cliHost) ReadClipboardImages() ([]server.ClipboardImage, error) {
 	return ReadClipboardImages("en-US")
 }
 func (cliHost) OpenFolder(path string) error               { return OpenFolder(path) }
+func (cliHost) StartFileDrag([]string) (bool, error)       { return false, fmt.Errorf("nogui 模式不支持原生拖出") }
 func (cliHost) ShowMain(string)                            {}
 func (cliHost) ShowCaptureModal(string)                    {}
 func (cliHost) StartSnip(string) error                     { return fmt.Errorf("nogui 模式不支持桌面全屏截屏遮罩") }

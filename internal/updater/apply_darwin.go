@@ -81,10 +81,11 @@ func scheduleSelfReplace(exePath, stagedZipPath string, _ int) error {
 	_ = exec.Command("xattr", "-dr", "com.apple.quarantine", app).Run()
 
 	targetExe := filepath.Join(app, "Contents", "MacOS", exeName)
-	cmd := exec.Command("open", "-n", app)
+	cmd := exec.Command("open", "-n", "--env", "HANDRAW_MARK_UPDATE_RESTART=1", app)
 	if err := cmd.Start(); err != nil {
 		fallback := exec.Command(targetExe)
 		fallback.Dir = filepath.Dir(targetExe)
+		fallback.Env = append(os.Environ(), "HANDRAW_MARK_UPDATE_RESTART=1")
 		if fErr := fallback.Start(); fErr != nil {
 			return fmt.Errorf("relaunch updated .app bundle: %w", fErr)
 		}

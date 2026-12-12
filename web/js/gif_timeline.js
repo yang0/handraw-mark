@@ -101,15 +101,7 @@
         this.els.miniOpen.onclick = () => this.openDrawer();
       }
       if (this.els.miniPlay) {
-        this.els.miniPlay.onclick = () => {
-          if (this.isFrameDriven()) {
-            this.togglePlay();
-          } else if (this.editor && this.editor.isGIF) {
-            const paused = this.editor.setGIFPaused(!this.editor.gifPaused);
-            this._syncMiniBar(paused);
-            this.onStateChange({ expanded: false, playing: !paused, layoutChanged: false });
-          }
-        };
+        this.els.miniPlay.onclick = () => this.toggleAnyPlay();
       }
       if (this.els.btnClose) {
         this.els.btnClose.onclick = () => this.closeDrawer();
@@ -317,19 +309,43 @@
         this.expanded = false;
       }
 
-      this._syncMiniBar(this.editor ? this.editor.gifPaused : false);
+      this._syncMiniBar(true);
       if (autoOpen || this.expanded) {
         this.openDrawer();
       } else {
         if (this.els.miniBar) this.els.miniBar.style.display = 'inline-flex';
         if (this.els.drawer) this.els.drawer.style.display = 'none';
         if (this._needsFrameDrivenPlayback()) {
-          this._startCollapsedPreview();
+          this._prepareCollapsedPoster();
         }
       }
     }
 
-    async _startCollapsedPreview() {
+    async toggleAnyPlay() {
+      if (!this.isGIF) return;
+      if (this.isFrameDriven()) {
+        this.togglePlay();
+        return;
+      }
+      if (this._needsFrameDrivenPlayback()) {
+        const ready = await this._ensureDecoded();
+        if (ready && this.frameCount > 1) {
+          const ts = this._effectiveTrimStart();
+          const te = this._effectiveTrimEnd();
+          this.curFrame = clamp(this.curFrame, ts, te);
+          await this.seekFrame(this.curFrame);
+          this.startPlay();
+          return;
+        }
+      }
+      if (this.editor && this.editor.isGIF) {
+        const paused = this.editor.setGIFPaused(!this.editor.gifPaused);
+        this._syncMiniBar(paused);
+        this.onStateChange({ expanded: false, playing: !paused, layoutChanged: false });
+      }
+    }
+
+    async _prepareCollapsedPoster() {
       if (!this.isGIF || !this.doc || this.expanded || !this._needsFrameDrivenPlayback()) return;
       const itemId = this.itemId;
       const assetUrl = this.assetUrl;
@@ -342,8 +358,6 @@
       this.curFrame = clamp(this.curFrame, ts, te);
       await this.seekFrame(this.curFrame);
       if (!this.isGIF || this.expanded || this.itemId !== itemId || this.assetUrl !== assetUrl) return;
-      if (!this._needsFrameDrivenPlayback()) return;
-      if (!this.playing) this.startPlay();
       this._syncMiniBar(!this.playing);
     }
 
@@ -355,18 +369,18 @@
       }
       if (this._needsFrameDrivenPlayback()) {
         if (!this.editor || !this.editor.gifTimelineActive) {
-          this._startCollapsedPreview();
+          this._prepareCollapsedPoster();
         } else {
           this._syncMiniBar(!this.playing);
         }
       } else if (this.editor && this.editor.gifTimelineActive) {
         this.stopPlay();
-        this.editor.gifPaused = false;
+        this.editor.gifPaused = true;
         this.editor.setGIFFrameDisplay(null, null);
-        this._syncMiniBar(false);
-        this.onStateChange({ expanded: false, playing: true, layoutChanged: false });
+        this._syncMiniBar(true);
+        this.onStateChange({ expanded: false, playing: false, layoutChanged: false });
       } else {
-        this._syncMiniBar(this.editor ? this.editor.gifPaused : false);
+        this._syncMiniBar(this.editor ? this.editor.gifPaused : true);
       }
     }
 
@@ -404,6 +418,7 @@
 
     closeDrawer() {
       if (!this.expanded) return;
+      this.stopPlay();
       this.expanded = false;
       if (this.els.drawer) this.els.drawer.style.display = 'none';
       if (this.isGIF && this.els.miniBar) {
@@ -411,26 +426,21 @@
       }
 
       if (this._needsFrameDrivenPlayback() && this.frameCount > 1) {
-        // Keep frame-driven playback active while collapsed so segmented annotations,
-        // trim range, and playback speed remain accurate instead of stacking all marks.
+        // Keep paused on the current frame with frame-driven segmented annotations intact.
         const ts = this._effectiveTrimStart();
         const te = this._effectiveTrimEnd();
         this.curFrame = clamp(this.curFrame, ts, te);
-        if (!this.playing) {
-          this.startPlay();
-        }
-        this._syncMiniBar(!this.playing);
-        this.onStateChange({ expanded: false, playing: this.playing, layoutChanged: true });
+        this._syncMiniBar(true);
+        this.onStateChange({ expanded: false, playing: false, layoutChanged: true });
         return;
       }
 
-      this.stopPlay();
-      this._syncMiniBar(false);
+      this._syncMiniBar(true);
       if (this.editor && this.editor.isGIF) {
-        this.editor.gifPaused = false;
+        this.editor.gifPaused = true;
         this.editor.setGIFFrameDisplay(null, null);
       }
-      this.onStateChange({ expanded: false, playing: true, layoutChanged: true });
+      this.onStateChange({ expanded: false, playing: false, layoutChanged: true });
     }
 
     _syncMiniBar(paused) {

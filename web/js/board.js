@@ -78,7 +78,7 @@
       onUpdateSection, onDeleteSection, onCreateSectionRect,
       onDropFilesAt, onViewChange,
       onBatchPatch, onDuplicateObject, onDropElementToCell, onExtractCellImage,
-      onSelectionChange, onContextMenu, onBeforeMutate, onHandModeChange,
+      onSelectionChange, onContextMenu, onBeforeMutate, onHandModeChange, onDragOutItems,
     }) {
       this.container = container;
       this.worldEl = worldEl;
@@ -110,6 +110,7 @@
       this.onContextMenu = onContextMenu || (() => {});
       this.onBeforeMutate = onBeforeMutate || (() => {});
       this.onHandModeChange = onHandModeChange || (() => {});
+      this.onDragOutItems = onDragOutItems || (() => {});
 
       this.project = null;
       this.panX = 60;
@@ -117,6 +118,7 @@
       this.zoom = 0.45;
       this.selected = new Set(); // Set of "item:<id>" | "note:<id>" | "table:<id>"
       this.cutKeys = new Set();  // Set of keys currently cut for cross-project migration
+      this.playingGifs = new Set(); // GIF item IDs explicitly toggled to play on the board
       this.imageCache = new Map();
       this.panning = null;
       this.marquee = null;
@@ -291,6 +293,10 @@
     }
 
     setProject(project, preserveViewport = false) {
+      const prevId = this.project && this.project.id;
+      if (project && project.id !== prevId) {
+        this.playingGifs.clear();
+      }
       this.project = project;
       this._pruneSelection();
       if (!preserveViewport && project && project.board && project.board.zoom > 0) {
@@ -1045,6 +1051,9 @@
         primaryTarget,
         clickFocusTarget,
         canDropIntoCell,
+        pointerId: e.pointerId,
+        captured: false,
+        handedOffExternal: false,
         startClientX: e.clientX,
         startClientY: e.clientY,
         snapshotTaken: false,
@@ -1153,22 +1162,67 @@
       let gifBg = null;
       const canvasW = (item.doc && item.doc.canvas && item.doc.canvas.width) || lay.totalW;
       const canvasH = (item.doc && item.doc.canvas && item.doc.canvas.height) || lay.totalH;
+      const isGifPlaying = isGIF && this.playingGifs.has(item.id);
       if (isGIF) {
         gifBg = document.createElement('img');
         gifBg.className = 'artboard-gif-bg';
         gifBg.draggable = false;
         gifBg.alt = item.title || 'GIF';
-        gifBg.src = `/api/items/${encodeURIComponent(item.id)}/asset?t=${encodeURIComponent(item.updatedAt || Date.now())}`;
         gifBg.style.left = Math.round(lay.offsetX * sc) + 'px';
         gifBg.style.top = Math.round(lay.offsetY * sc) + 'px';
         gifBg.style.width = Math.round(canvasW * sc) + 'px';
         gifBg.style.height = Math.round(canvasH * sc) + 'px';
+        if (isGifPlaying) {
+          gifBg.src = `/api/items/${encodeURIComponent(item.id)}/asset?t=${encodeURIComponent(item.updatedAt || Date.now())}`;
+          gifBg.style.display = 'block';
+        } else {
+          gifBg.style.display = 'none';
+        }
         body.appendChild(gifBg);
       }
 
       const canvas = document.createElement('canvas');
       canvas.className = 'artboard-canvas';
       body.appendChild(canvas);
+
+      let loadedPosterImg = null;
+      const renderBoardCardCanvas = (playingNow) => {
+        if (!loadedPosterImg) return;
+        const opts = playingNow ? { skipBg: true } : { skipBg: false, frameIndex: 0 };
+        R.renderDocument(canvas, loadedPosterImg, item.doc, 1, opts);
+        canvas.style.width = dispW + 'px';
+        canvas.style.height = dispH + 'px';
+      };
+
+      if (isGIF) {
+        const playBtn = document.createElement('button');
+        playBtn.type = 'button';
+        playBtn.className = 'artboard-gif-play-btn' + (isGifPlaying ? ' is-playing' : '');
+        const syncPlayBtn = (playingNow) => {
+          playBtn.classList.toggle('is-playing', playingNow);
+          playBtn.innerHTML = playingNow ? '⏸' : '▶';
+          playBtn.title = playingNow ? '暂停 GIF 预览' : '播放 GIF 预览';
+        };
+        syncPlayBtn(isGifPlaying);
+        playBtn.addEventListener('mousedown', (e) => { e.stopPropagation(); });
+        playBtn.addEventListener('dblclick', (e) => { e.stopPropagation(); });
+        playBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const nextPlaying = !this.playingGifs.has(item.id);
+          if (nextPlaying) {
+            this.playingGifs.add(item.id);
+            gifBg.src = `/api/items/${encodeURIComponent(item.id)}/asset?play=${Date.now()}`;
+            gifBg.style.display = 'block';
+          } else {
+            this.playingGifs.delete(item.id);
+            gifBg.style.display = 'none';
+            gifBg.removeAttribute('src');
+          }
+          syncPlayBtn(nextPlaying);
+          renderBoardCardCanvas(nextPlaying);
+        });
+        body.appendChild(playBtn);
+      }
 
       const resizeHandle = document.createElement('div');
       resizeHandle.className = 'artboard-resize';
@@ -1191,9 +1245,23 @@
       this.worldEl.appendChild(card);
 
       this._loadItemImage(item).then((img) => {
-        R.renderDocument(canvas, img, item.doc, 1, { skipBg: isGIF });
-        canvas.style.width = dispW + 'px';
-        canvas.style.height = dispH + 'px';
+        if (isGIF) {
+          // Freeze frame 0 into a static offscreen canvas so paused GIFs never animate on redraw
+          try {
+            const snap = document.createElement('canvas');
+            snap.width = img.naturalWidth || img.width || 1;
+            snap.height = img.naturalHeight || img.height || 1;
+            snap.getContext('2d').drawImage(img, 0, 0);
+            snap.naturalWidth = snap.width;
+            snap.naturalHeight = snap.height;
+            loadedPosterImg = snap;
+          } catch {
+            loadedPosterImg = img;
+          }
+        } else {
+          loadedPosterImg = img;
+        }
+        renderBoardCardCanvas(this.playingGifs.has(item.id));
       }).catch(() => {});
 
       body.addEventListener('dblclick', (e) => {
@@ -2242,8 +2310,37 @@
           if (screenDist > 5) {
             if (!ds.snapshotTaken) { ds.snapshotTaken = true; this.onBeforeMutate(); }
             ds.moved = true;
+            if (!ds.captured && ds.pointerId != null) {
+              ds.captured = true;
+              try { this.container.setPointerCapture(ds.pointerId); } catch {}
+            }
           }
           if (!ds.moved) return;
+
+          // If dragging image/GIF card(s) outside the window border, seamlessly hand off to
+          // native OS file drag-and-drop (CF_HDROP) so users can drop directly into external apps.
+          const outsideWindow = e.clientX < 0 || e.clientY < 0
+            || e.clientX > window.innerWidth || e.clientY > window.innerHeight;
+          if (outsideWindow && !ds.handedOffExternal) {
+            const dragItemIds = ds.items.filter(it => it.kind === 'item').map(it => it.id);
+            if (dragItemIds.length > 0) {
+              ds.handedOffExternal = true;
+              if (ds.captured && ds.pointerId != null) {
+                try { this.container.releasePointerCapture(ds.pointerId); } catch {}
+              }
+              this._clearDropCellHighlight();
+              for (const it of ds.items) {
+                this._setObjPos(it.kind, it.obj, it.origX, it.origY);
+                it.el.style.left = it.origX + 'px';
+                it.el.style.top = it.origY + 'px';
+                it.el.classList.remove('dragging-to-cell');
+              }
+              this.draggingSelection = null;
+              this.onDragOutItems(dragItemIds);
+              return;
+            }
+          }
+
           const dx = (e.clientX - ds.startClientX) / this.zoom;
           const dy = (e.clientY - ds.startClientY) / this.zoom;
 
@@ -2469,6 +2566,9 @@
         }
         if (this.draggingSelection) {
           const ds = this.draggingSelection;
+          if (ds.captured && ds.pointerId != null) {
+            try { this.container.releasePointerCapture(ds.pointerId); } catch {}
+          }
           this.draggingSelection = null;
           const dropCell = this.hoveredDropCell;
           this._clearDropCellHighlight();

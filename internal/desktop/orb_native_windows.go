@@ -21,6 +21,7 @@ var (
 	procPostMessageW        = user32HK.NewProc("PostMessageW")
 	procShowWindow          = user32HK.NewProc("ShowWindow")
 	procSetWindowPos        = user32HK.NewProc("SetWindowPos")
+	procIsIconic            = user32HK.NewProc("IsIconic")
 )
 
 const (
@@ -29,6 +30,8 @@ const (
 
 	swHide           = 0
 	swShowNoActivate = 4
+	swShow           = 5
+	swRestore        = 9
 	hwndTopmost      = ^uintptr(0) // -1 (HWND_TOPMOST)
 	hwndNoTopmost    = ^uintptr(1) // -2 (HWND_NOTOPMOST)
 	swpNoSize        = 0x0001
@@ -93,6 +96,26 @@ func showNativeTopmostWindow(hwnd uintptr) {
 	}
 	procShowWindow.Call(hwnd, swShowNoActivate)
 	procSetWindowPos.Call(hwnd, hwndTopmost, 0, 0, 0, 0, swpShowWindow|swpNoMove|swpNoSize|swpNoActivate)
+}
+
+// bringNativeWindowToFront restores a hidden or minimized window and raises it reliably to the foreground.
+func bringNativeWindowToFront(hwnd uintptr) {
+	if hwnd == 0 {
+		return
+	}
+	iconic, _, _ := procIsIconic.Call(hwnd)
+	if iconic != 0 {
+		procShowWindow.Call(hwnd, swRestore)
+	} else {
+		procShowWindow.Call(hwnd, swShow)
+	}
+	ok, _, _ := procSetForegroundWindow.Call(hwnd)
+	if ok == 0 {
+		// Fallback Z-order nudge if Windows foreground lock was still active.
+		procSetWindowPos.Call(hwnd, hwndTopmost, 0, 0, 0, 0, swpShowWindow|swpNoMove|swpNoSize)
+		procSetWindowPos.Call(hwnd, hwndNoTopmost, 0, 0, 0, 0, swpShowWindow|swpNoMove|swpNoSize)
+		procSetForegroundWindow.Call(hwnd)
+	}
 }
 
 // showOrbContextMenu displays a localized native Windows right-click menu outside the small orb bounds.

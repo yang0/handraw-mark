@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/yang0/handraw-mark/internal/aigen"
+	"github.com/yang0/handraw-mark/internal/capture"
 	"github.com/yang0/handraw-mark/internal/project"
 	"github.com/yang0/handraw-mark/internal/schema"
 	"github.com/yang0/handraw-mark/internal/stickers"
@@ -25,6 +26,7 @@ import (
 type LiveInstance struct {
 	Addr      string `json:"addr"`
 	PID       int    `json:"pid"`
+	Mode      string `json:"mode,omitempty"` // gui | web
 	StartedAt string `json:"startedAt"`
 }
 
@@ -33,11 +35,16 @@ func LiveInstancePath() string {
 }
 
 func WriteLiveInstance(addr string) func() {
+	return WriteLiveInstanceWithMode(addr, "gui")
+}
+
+func WriteLiveInstanceWithMode(addr, mode string) func() {
 	path := LiveInstancePath()
 	_ = os.MkdirAll(filepath.Dir(path), 0o755)
 	b, _ := json.MarshalIndent(LiveInstance{
 		Addr:      addr,
 		PID:       os.Getpid(),
+		Mode:      mode,
 		StartedAt: time.Now().Format(time.RFC3339),
 	}, "", "  ")
 	_ = os.WriteFile(path, b, 0o644)
@@ -69,6 +76,33 @@ func NotifyLiveInstance() bool {
 	}
 	client := &http.Client{Timeout: 1200 * time.Millisecond}
 	resp, err := client.Post(strings.TrimRight(inst.Addr, "/")+"/api/sync/reload", "application/json", strings.NewReader("{}"))
+	if err != nil {
+		return false
+	}
+	_ = resp.Body.Close()
+	return resp.StatusCode == http.StatusOK
+}
+
+// ActivateLiveInstance brings an already-running desktop instance to the foreground
+// (and optionally asks it to open a file/project path). Returns true when the existing
+// instance accepted the activation request.
+func ActivateLiveInstance(openPath string, orbOnly bool, beforeRequest func(pid int)) bool {
+	inst, err := ReadLiveInstance()
+	if err != nil || inst == nil || inst.Addr == "" {
+		return false
+	}
+	if inst.PID == os.Getpid() {
+		return false
+	}
+	if beforeRequest != nil {
+		beforeRequest(inst.PID)
+	}
+	payload, _ := json.Marshal(map[string]any{
+		"openPath": strings.TrimSpace(openPath),
+		"orbOnly":  orbOnly,
+	})
+	client := &http.Client{Timeout: 1500 * time.Millisecond}
+	resp, err := client.Post(strings.TrimRight(inst.Addr, "/")+"/api/sync/activate", "application/json", strings.NewReader(string(payload)))
 	if err != nil {
 		return false
 	}
@@ -113,6 +147,8 @@ func (s *Server) registerExtendedRoutes() {
 	s.mux.HandleFunc("/api/ai/test", s.handleAITest)
 	s.mux.HandleFunc("/api/ai/generate-image", s.handleAIGenerateImage)
 	s.mux.HandleFunc("/api/sync/reload", s.handleSyncReload)
+	s.mux.HandleFunc("/api/sync/activate", s.handleSyncActivate)
+	s.mux.HandleFunc("/api/drag-out", s.handleDragOut)
 	s.mux.HandleFunc("/api/open-url", s.handleOpenExternalURL)
 }
 
@@ -1138,4 +1174,246 @@ func (s *Server) handleAddStickerToBoard(w http.ResponseWriter, r *http.Request)
 	res := s.workspacePayload()
 	res["addedItem"] = item
 	writeJSON(w, http.StatusOK, res)
+}
+
+func (s *Server) handleSyncActivate(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	s.mu.RLock()
+	exiting := s.shuttingDown
+	host := s.host
+	s.mu.RUnlock()
+	if exiting {
+		writeJSON(w, http.StatusServiceUnavailable, map[string]any{"error": "instance shutting down"})
+		return
+	}
+
+	var req struct {
+		OpenPath string `json:"openPath"`
+		OrbOnly  bool   `json:"orbOnly"`
+	}
+	_ = json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&req)
+
+	focusItemID := ""
+	if p := strings.TrimSpace(req.OpenPath); p != "" {
+		if err := s.OpenPath(p); err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
+			return
+		}
+		s.mu.Lock()
+		focusItemID = s.initialFocus
+		s.initialFocus = ""
+		s.mu.Unlock()
+		s.Emit("workspace_updated", s.workspacePayload())
+	}
+
+	if host != nil {
+		if req.OrbOnly && strings.TrimSpace(req.OpenPath) == "" {
+			if !host.IsOrbVisible() {
+				host.ToggleOrb()
+			} else {
+				host.RestoreOrb()
+			}
+		} else {
+			host.ShowMain(focusItemID)
+		}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "pid": os.Getpid()})
+}
+
+func sanitizeDragFilename(raw, fallback string) string {
+	s := strings.TrimSpace(raw)
+	repl := strings.NewReplacer(
+		"<", "_", ">", "_", ":", "_", "\"", "_", "/", "_", "\\", "_", "|", "_", "?", "_", "*", "_",
+		"\r", " ", "\n", " ", "\t", " ",
+	)
+	s = strings.Trim(strings.TrimSpace(repl.Replace(s)), ". ")
+	if len([]rune(s)) > 64 {
+		s = string([]rune(s)[:64])
+	}
+	if s == "" {
+		s = fallback
+	}
+	return s
+}
+
+func cleanupOldDragStagingDirs(root string) {
+	entries, err := os.ReadDir(root)
+	if err != nil {
+		return
+	}
+	cutoff := time.Now().Add(-2 * time.Hour)
+	for _, ent := range entries {
+		if !ent.IsDir() {
+			continue
+		}
+		if info, err := ent.Info(); err == nil && info.ModTime().Before(cutoff) {
+			_ = os.RemoveAll(filepath.Join(root, ent.Name()))
+		}
+	}
+}
+
+// handleDragOut stages one or more rendered/raw item files into a temporary directory with clean
+// filenames and invokes the OS native file drag-and-drop (CF_HDROP on Windows) so users can drop
+// screenshots or animated GIFs straight into external apps such as handraw-client, WeChat, Obsidian, or Chrome.
+func (s *Server) handleDragOut(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	type dragSegReq struct {
+		StartFrame       int    `json:"startFrame"`
+		EndFrame         int    `json:"endFrame"`
+		OverlayPNGBase64 string `json:"overlayPngBase64"`
+		OffsetX          int    `json:"offsetX,omitempty"`
+		OffsetY          int    `json:"offsetY,omitempty"`
+	}
+	type dragItemReq struct {
+		ItemID              string              `json:"itemId"`
+		PNGBase64           string              `json:"pngBase64,omitempty"`
+		GIFOverlayPNGBase64 string              `json:"gifOverlayPngBase64,omitempty"`
+		OffsetX             int                 `json:"offsetX,omitempty"`
+		OffsetY             int                 `json:"offsetY,omitempty"`
+		Segments            []dragSegReq        `json:"segments,omitempty"`
+		GIFEdit             *schema.GIFEditSpec `json:"gifEdit,omitempty"`
+	}
+	var req struct {
+		Items []dragItemReq `json:"items"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 120<<20)).Decode(&req); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
+		return
+	}
+	if len(req.Items) == 0 {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "no items to drag"})
+		return
+	}
+
+	dragRoot := filepath.Join(os.TempDir(), "handraw-mark-drag")
+	sessionDir := filepath.Join(dragRoot, fmt.Sprintf("s-%d", time.Now().UnixNano()))
+	if err := os.MkdirAll(sessionDir, 0o755); err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]any{"error": err.Error()})
+		return
+	}
+	go cleanupOldDragStagingDirs(dragRoot)
+
+	usedNames := make(map[string]int)
+	stagedPaths := make([]string, 0, len(req.Items))
+
+	for idx, di := range req.Items {
+		it, err := s.projects.GetItem(strings.TrimSpace(di.ItemID))
+		if err != nil {
+			continue
+		}
+		isGIF := strings.HasSuffix(strings.ToLower(it.AssetFile), ".gif")
+		ext := ".png"
+		var fileBytes []byte
+
+		if isGIF {
+			ext = ".gif"
+			rawGIF, rErr := s.projects.ReadItemAsset(it.ID)
+			if rErr != nil {
+				continue
+			}
+			editSpec := di.GIFEdit
+			if editSpec == nil {
+				editSpec = it.Doc.GIFEdit
+			}
+			opts := capture.GIFComposeOptions{}
+			if editSpec != nil {
+				opts.TrimStart = editSpec.TrimStart
+				opts.TrimEnd = editSpec.TrimEnd
+				opts.Speed = editSpec.Speed
+			}
+			for _, seg := range di.Segments {
+				var ovBytes []byte
+				if seg.OverlayPNGBase64 != "" {
+					ovBytes, _ = decodeDataURLOrBase64(seg.OverlayPNGBase64)
+				}
+				opts.Segments = append(opts.Segments, capture.GIFOverlaySegment{
+					StartFrame: seg.StartFrame,
+					EndFrame:   seg.EndFrame,
+					OverlayPNG: ovBytes,
+					OffsetX:    seg.OffsetX,
+					OffsetY:    seg.OffsetY,
+				})
+			}
+			if len(opts.Segments) == 0 && di.GIFOverlayPNGBase64 != "" {
+				if ovBytes, dErr := decodeDataURLOrBase64(di.GIFOverlayPNGBase64); dErr == nil && len(ovBytes) > 0 {
+					opts.Segments = append(opts.Segments, capture.GIFOverlaySegment{
+						StartFrame: 0,
+						EndFrame:   1 << 30,
+						OverlayPNG: ovBytes,
+						OffsetX:    di.OffsetX,
+						OffsetY:    di.OffsetY,
+					})
+				}
+			}
+			needCompose := len(opts.Segments) > 0 || opts.TrimStart > 0 || opts.TrimEnd > 0 || (opts.Speed > 0 && opts.Speed != 1)
+			if needCompose {
+				composed, cErr := capture.ComposeAnnotatedGIFWithOptions(rawGIF, opts)
+				if cErr == nil && len(composed) > 0 {
+					fileBytes = composed
+				} else {
+					fileBytes = rawGIF
+				}
+			} else {
+				fileBytes = rawGIF
+			}
+		} else if di.PNGBase64 != "" {
+			decoded, dErr := decodeDataURLOrBase64(di.PNGBase64)
+			if dErr != nil || len(decoded) == 0 {
+				continue
+			}
+			fileBytes = decoded
+		} else {
+			rawBytes, rErr := s.projects.ReadItemAsset(it.ID)
+			if rErr != nil || len(rawBytes) == 0 {
+				continue
+			}
+			if aExt := strings.ToLower(filepath.Ext(it.AssetFile)); aExt == ".png" || aExt == ".jpg" || aExt == ".jpeg" || aExt == ".webp" {
+				ext = aExt
+			}
+			fileBytes = rawBytes
+		}
+
+		stem := sanitizeDragFilename(it.Title, fmt.Sprintf("handraw-%02d", idx+1))
+		key := strings.ToLower(stem + ext)
+		usedNames[key]++
+		finalName := stem + ext
+		if usedNames[key] > 1 {
+			finalName = fmt.Sprintf("%s-%d%s", stem, usedNames[key], ext)
+		}
+		dstPath := filepath.Join(sessionDir, finalName)
+		if wErr := os.WriteFile(dstPath, fileBytes, 0o644); wErr != nil {
+			continue
+		}
+		stagedPaths = append(stagedPaths, dstPath)
+	}
+
+	if len(stagedPaths) == 0 {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "未能准备可拖出的图片文件"})
+		return
+	}
+
+	s.mu.RLock()
+	host := s.host
+	s.mu.RUnlock()
+	if host == nil {
+		writeJSON(w, http.StatusNotImplemented, map[string]any{"error": "当前模式不支持跨软件原生拖出"})
+		return
+	}
+	dropped, err := host.StartFileDrag(stagedPaths)
+	if err != nil {
+		writeJSON(w, http.StatusNotImplemented, map[string]any{"error": err.Error(), "paths": stagedPaths})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":      true,
+		"dropped": dropped,
+		"count":   len(stagedPaths),
+		"paths":   stagedPaths,
+	})
 }

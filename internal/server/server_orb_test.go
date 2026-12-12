@@ -10,6 +10,7 @@ import (
 	"image/png"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -26,6 +27,12 @@ type spyOrbHost struct {
 	shownMain    []string
 	clipImages   []ClipboardImage
 	copiedBytes  []byte
+	draggedPaths []string
+}
+
+func (h *spyOrbHost) StartFileDrag(paths []string) (bool, error) {
+	h.draggedPaths = append([]string(nil), paths...)
+	return true, nil
 }
 
 func (h *spyOrbHost) CopyImageBytes(b []byte) error {
@@ -263,5 +270,117 @@ func TestClipboardAnimatedGIFCopyAndRead(t *testing.T) {
 	}
 	if !clipResp.OK || len(clipResp.Images) != 1 || !strings.HasPrefix(clipResp.Images[0]["dataUrl"], "data:image/gif;base64,") {
 		t.Fatalf("expected data:image/gif;base64,... from GET /api/clipboard, got %#v", clipResp)
+	}
+}
+
+func TestSyncActivateBringsMainToFrontAndShutdown(t *testing.T) {
+	tmpDir := t.TempDir()
+	mgr, err := project.NewManager(filepath.Join(tmpDir, "projects"))
+	if err != nil {
+		t.Fatalf("NewManager: %v", err)
+	}
+	srv := New(web.FS, mgr)
+	spy := &spyOrbHost{}
+	srv.SetHost(spy)
+
+	released := false
+	srv.SetReleaseInstanceLock(func() { released = true })
+
+	// 1. Plain activation brings main window to front
+	req := httptest.NewRequest(http.MethodPost, "/api/sync/activate", strings.NewReader(`{}`))
+	rec := httptest.NewRecorder()
+	srv.handleSyncActivate(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("activate status=%d body=%s", rec.Code, rec.Body.String())
+	}
+	if len(spy.shownMain) != 1 || spy.shownMain[0] != "" {
+		t.Fatalf("expected ShowMain(\"\"), got %#v", spy.shownMain)
+	}
+
+	// 2. Activation with openPath opens the image and focuses its item ID
+	imgPath := filepath.Join(tmpDir, "opened.png")
+	if err := os.WriteFile(imgPath, makeTinyPNG(t), 0o644); err != nil {
+		t.Fatalf("write png: %v", err)
+	}
+	body, _ := json.Marshal(map[string]any{"openPath": imgPath})
+	req = httptest.NewRequest(http.MethodPost, "/api/sync/activate", bytes.NewReader(body))
+	rec = httptest.NewRecorder()
+	srv.handleSyncActivate(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("activate with openPath status=%d body=%s", rec.Code, rec.Body.String())
+	}
+	if len(spy.shownMain) != 2 || spy.shownMain[1] == "" {
+		t.Fatalf("expected ShowMain(<itemId>) after openPath, got %#v", spy.shownMain)
+	}
+
+	// 3. MarkShuttingDown invokes release callback and returns 503 for subsequent activations
+	srv.MarkShuttingDown()
+	if !released {
+		t.Fatalf("expected SetReleaseInstanceLock callback to run on MarkShuttingDown")
+	}
+	req = httptest.NewRequest(http.MethodPost, "/api/sync/activate", strings.NewReader(`{}`))
+	rec = httptest.NewRecorder()
+	srv.handleSyncActivate(rec, req)
+	if rec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("expected 503 after MarkShuttingDown, got %d", rec.Code)
+	}
+}
+
+func TestDragOutStagesAnnotatedPNGAndGIF(t *testing.T) {
+	tmpDir := t.TempDir()
+	mgr, err := project.NewManager(filepath.Join(tmpDir, "projects"))
+	if err != nil {
+		t.Fatalf("NewManager: %v", err)
+	}
+	pngItem, err := mgr.AddImageBytes("登录按钮说明", makeTinyPNG(t), schema.SourceMeta{Kind: "image"}, nil, nil)
+	if err != nil {
+		t.Fatalf("AddImageBytes(png): %v", err)
+	}
+	gifItem, err := mgr.AddImageBytes("操作动图", makeTinyAnimatedGIF(t), schema.SourceMeta{Kind: "gif"}, nil, nil)
+	if err != nil {
+		t.Fatalf("AddImageBytes(gif): %v", err)
+	}
+
+	srv := New(web.FS, mgr)
+	spy := &spyOrbHost{}
+	srv.SetHost(spy)
+
+	renderedPNG := makeTinyPNG(t)
+	body, _ := json.Marshal(map[string]any{
+		"items": []map[string]any{
+			{
+				"itemId":    pngItem.ID,
+				"pngBase64": "data:image/png;base64," + base64.StdEncoding.EncodeToString(renderedPNG),
+			},
+			{
+				"itemId": gifItem.ID,
+			},
+		},
+	})
+	req := httptest.NewRequest(http.MethodPost, "/api/drag-out", bytes.NewReader(body))
+	rec := httptest.NewRecorder()
+	srv.handleDragOut(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("POST /api/drag-out status=%d body=%s", rec.Code, rec.Body.String())
+	}
+	if len(spy.draggedPaths) != 2 {
+		t.Fatalf("expected 2 staged drag files, got %#v", spy.draggedPaths)
+	}
+	if filepath.Dir(spy.draggedPaths[0]) != filepath.Dir(spy.draggedPaths[1]) {
+		t.Fatalf("staged drag files must share one directory for SHCreateDataObject: %#v", spy.draggedPaths)
+	}
+	if filepath.Base(spy.draggedPaths[0]) != "登录按钮说明.png" {
+		t.Fatalf("unexpected png drag filename: %s", filepath.Base(spy.draggedPaths[0]))
+	}
+	if filepath.Base(spy.draggedPaths[1]) != "操作动图.gif" {
+		t.Fatalf("unexpected gif drag filename: %s", filepath.Base(spy.draggedPaths[1]))
+	}
+	gifBytes, err := os.ReadFile(spy.draggedPaths[1])
+	if err != nil {
+		t.Fatalf("read staged gif: %v", err)
+	}
+	dec, err := gif.DecodeAll(bytes.NewReader(gifBytes))
+	if err != nil || len(dec.Image) != 2 {
+		t.Fatalf("expected 2-frame staged gif, err=%v frames=%d", err, len(dec.Image))
 	}
 }

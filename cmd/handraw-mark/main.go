@@ -35,7 +35,7 @@ import (
 	"github.com/yang0/handraw-mark/web"
 )
 
-var Version = "1.1.5"
+var Version = "1.1.6"
 
 type multiFlag []string
 
@@ -117,6 +117,42 @@ func printUsage() {
 }
 
 func runGUI(args []string, orbOnly bool) {
+	openPath := ""
+	if len(args) > 0 && strings.TrimSpace(args[0]) != "" {
+		openPath = strings.TrimSpace(args[0])
+		if abs, err := filepath.Abs(openPath); err == nil {
+			openPath = abs
+		}
+	}
+
+	// Enforce a single desktop GUI instance: if one is already running, bring its window
+	// to the front (and forward any file/project argument) instead of spawning a second process.
+	releaseLock, alreadyRunning, lockErr := desktop.AcquireSingleInstance("HandrawMarkSingleInstance")
+	if lockErr == nil && alreadyRunning && os.Getenv("HANDRAW_MARK_UPDATE_RESTART") == "1" {
+		// Wait briefly for the previous version to finish quitting during self-update restart.
+		deadline := time.Now().Add(5 * time.Second)
+		for time.Now().Before(deadline) {
+			time.Sleep(100 * time.Millisecond)
+			releaseLock, alreadyRunning, lockErr = desktop.AcquireSingleInstance("HandrawMarkSingleInstance")
+			if lockErr == nil && !alreadyRunning {
+				break
+			}
+		}
+	}
+	if lockErr == nil && alreadyRunning {
+		deadline := time.Now().Add(2500 * time.Millisecond)
+		for {
+			if server.ActivateLiveInstance(openPath, orbOnly, desktop.AllowForegroundProcess) {
+				return
+			}
+			if time.Now().After(deadline) {
+				return
+			}
+			time.Sleep(120 * time.Millisecond)
+		}
+	}
+	defer releaseLock()
+
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
 
@@ -126,8 +162,8 @@ func runGUI(args []string, orbOnly bool) {
 	}
 	srv := server.New(web.FS, mgr)
 	srv.StartUpdater(ctx, Version)
-	if len(args) > 0 && strings.TrimSpace(args[0]) != "" {
-		if err := srv.OpenPath(args[0]); err != nil {
+	if openPath != "" {
+		if err := srv.OpenPath(openPath); err != nil {
 			log.Fatalf("打开路径失败：%v", err)
 		}
 	}
@@ -135,8 +171,12 @@ func runGUI(args []string, orbOnly bool) {
 	if err != nil {
 		log.Fatalf("启动本地服务失败：%v", err)
 	}
-	cleanupLive := server.WriteLiveInstance(addr)
+	cleanupLive := server.WriteLiveInstanceWithMode(addr, "gui")
 	defer cleanupLive()
+	srv.SetReleaseInstanceLock(func() {
+		cleanupLive()
+		releaseLock()
+	})
 	if err := desktop.Run(Version, srv, addr, orbOnly); err != nil {
 		log.Fatalf("桌面界面异常：%v", err)
 	}
@@ -167,7 +207,7 @@ func runWeb(args []string) {
 	if err != nil {
 		log.Fatalf("启动服务失败：%v", err)
 	}
-	cleanupLive := server.WriteLiveInstance(addr)
+	cleanupLive := server.WriteLiveInstanceWithMode(addr, "web")
 	defer cleanupLive()
 	fmt.Printf("手绘图注 Web 工作台已就绪：%s\n按 Ctrl+C 停止。\n", addr)
 	if !*noOpen {
@@ -189,6 +229,7 @@ func (webHost) ReadClipboardImages() ([]server.ClipboardImage, error) {
 	return desktop.ReadClipboardImages("en-US")
 }
 func (webHost) OpenFolder(path string) error               { return desktop.OpenFolder(path) }
+func (webHost) StartFileDrag([]string) (bool, error)       { return false, errors.New("native file drag requires desktop GUI mode") }
 func (webHost) ShowMain(string)                            {}
 func (webHost) ShowCaptureModal(string)                    {}
 func (webHost) StartSnip(string) error                     { return errors.New("desktop snip overlay requires GUI mode") }

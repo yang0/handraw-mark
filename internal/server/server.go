@@ -41,6 +41,7 @@ type Host interface {
 	CopyImageBytes(pngBytes []byte) error
 	ReadClipboardImages() ([]ClipboardImage, error)
 	OpenFolder(path string) error
+	StartFileDrag(paths []string) (bool, error)
 	ShowMain(focusItemID string)
 	ShowCaptureModal(mode string)
 	StartSnip(mode string) error
@@ -69,6 +70,7 @@ func (nopHost) ReadClipboardImages() ([]ClipboardImage, error) {
 	return nil, errors.New("clipboard unavailable")
 }
 func (nopHost) OpenFolder(string) error                    { return errors.New("open folder unavailable") }
+func (nopHost) StartFileDrag([]string) (bool, error)       { return false, errors.New("native file drag unavailable") }
 func (nopHost) ShowMain(string)                            {}
 func (nopHost) ShowCaptureModal(string)                    {}
 func (nopHost) StartSnip(string) error                     { return errors.New("desktop snip overlay unavailable in web mode") }
@@ -116,8 +118,31 @@ type Server struct {
 	dropMu      sync.Mutex
 	recentDrops map[string]time.Time
 
+	shuttingDown          bool
+	onReleaseInstanceLock func()
+
 	mux     *http.ServeMux
 	httpSrv *http.Server
+}
+
+// SetReleaseInstanceLock registers a cleanup callback invoked right before an auto-update
+// restarts the application so the newly launched process can acquire the single-instance lock.
+func (s *Server) SetReleaseInstanceLock(fn func()) {
+	s.mu.Lock()
+	s.onReleaseInstanceLock = fn
+	s.mu.Unlock()
+}
+
+// MarkShuttingDown marks the server as exiting and releases any single-instance lock.
+func (s *Server) MarkShuttingDown() {
+	s.mu.Lock()
+	s.shuttingDown = true
+	release := s.onReleaseInstanceLock
+	s.onReleaseInstanceLock = nil
+	s.mu.Unlock()
+	if release != nil {
+		release()
+	}
 }
 
 func New(webFS fs.FS, mgr *project.Manager) *Server {
@@ -485,6 +510,7 @@ func (s *Server) handleUpdateApply(w http.ResponseWriter, r *http.Request) {
 	}
 	go func() {
 		_ = u.DownloadAndApply(context.Background(), func() {
+			s.MarkShuttingDown()
 			if host != nil {
 				host.Quit()
 			}
