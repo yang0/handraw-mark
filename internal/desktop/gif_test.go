@@ -42,3 +42,32 @@ func TestUniqueGIFPathAvoidsOverwrite(t *testing.T) {
 		t.Fatalf("second path = %q", p2)
 	}
 }
+
+func TestGIFControlBoundsFallbackWhenScreensEmpty(t *testing.T) {
+	region := image.Rect(100, 100, 900, 600)
+	desktop := image.Rect(0, 0, 1920, 1080)
+	bounds, overlaps := gifControlBoundsWithFallback(region, nil, desktop)
+	if bounds.Empty() {
+		t.Fatalf("expected non-empty fallback control bounds when screens slice is empty")
+	}
+	if overlaps || bounds.Overlaps(region) {
+		t.Fatalf("expected non-overlapping fallback placement on 1920x1080 desktop, got bounds=%v overlaps=%v", bounds, overlaps)
+	}
+}
+
+func TestCleanupStaleGIFClearsFailedSession(t *testing.T) {
+	h := &wailsHost{}
+	h.quitting.Store(true) // avoid invoking Wails event loop in unit test
+	rec := &gifRecording{
+		id:     "stale-1",
+		phase:  "failed",
+		cancel: func() {},
+	}
+	h.gif.Store(rec)
+	if active := h.cleanupStaleGIF(); active != nil {
+		t.Fatalf("expected failed GIF session to be cleared, got %+v", active)
+	}
+	if h.gif.Load() != nil {
+		t.Fatalf("expected h.gif pointer to be nil after cleanup")
+	}
+}

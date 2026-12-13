@@ -1492,7 +1492,7 @@
   let uiStateTimer = null;
   let uiStatePending = {};
   let uiRestoring = false;
-  let appVersion = '1.1.8';
+  let appVersion = '1.1.9';
 
   function syncBrandVersion() {
     const verTag = appVersion ? `v${String(appVersion).replace(/^v/, '')}` : '';
@@ -4223,7 +4223,7 @@
         appVersion = String(st.currentVersion).replace(/^v/, '');
         syncBrandVersion();
       }
-      if (curEl) curEl.textContent = st.currentVersion ? `v${st.currentVersion}` : 'v1.1.8';
+      if (curEl) curEl.textContent = st.currentVersion ? `v${st.currentVersion}` : 'v1.1.9';
       if (newEl) newEl.textContent = st.latestVersion ? `v${st.latestVersion}` : '';
 
       const notesEl = $('upd-notes');

@@ -19,6 +19,9 @@ type DesktopShot struct {
 	Height int
 }
 
+// VirtualDesktopBounds returns an empty rect on macOS (GIF region capture is Windows-only).
+func VirtualDesktopBounds() image.Rectangle { return image.Rectangle{} }
+
 // CaptureFullDesktop captures the primary display cleanly via macOS built-in screencapture.
 func CaptureFullDesktop() (*DesktopShot, error) {
 	tmp, err := os.CreateTemp("", "handraw-mark-shot-*.png")

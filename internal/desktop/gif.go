@@ -23,9 +23,62 @@ import (
 	"github.com/yang0/handraw-mark/internal/i18n"
 	"github.com/yang0/handraw-mark/internal/schema"
 	"github.com/yang0/handraw-mark/internal/server"
+	"github.com/yang0/handraw-mark/internal/targets"
 )
 
 const gifControlWidth, gifControlHeight = 368, 62
+
+var gifLogMu sync.Mutex
+
+func gifDebugLog(format string, args ...any) {
+	msg := fmt.Sprintf(format, args...)
+	log.Println("GIF:", msg)
+	gifLogMu.Lock()
+	defer gifLogMu.Unlock()
+	dir := targets.ConfigDir()
+	_ = os.MkdirAll(dir, 0o755)
+	logPath := filepath.Join(dir, "gif-debug.log")
+	if info, err := os.Stat(logPath); err == nil && info.Size() > 256*1024 {
+		_ = os.Truncate(logPath, 0)
+	}
+	f, err := os.OpenFile(logPath, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
+	if err != nil {
+		return
+	}
+	_, _ = fmt.Fprintf(f, "%s %s\n", time.Now().Format(time.RFC3339), msg)
+	_ = f.Close()
+}
+
+// cleanupStaleGIF clears any finished/failed/closed GIF recording state so subsequent
+// clicks on the GIF record button can never get permanently stuck.
+// If an active recording is still in progress, it brings the recording control pill to front.
+func (h *wailsHost) cleanupStaleGIF() *gifRecording {
+	rec := h.gif.Load()
+	if rec == nil {
+		return nil
+	}
+	rec.mu.Lock()
+	phase := rec.phase
+	rec.mu.Unlock()
+	switch phase {
+	case "failed", "saved", "ready", "closed", "":
+		gifDebugLog("cleaning up stale GIF session in phase=%q", phase)
+		h.closeGIF(rec, true)
+		h.gif.CompareAndSwap(rec, nil)
+		return nil
+	default:
+		if rec.window != nil && !h.quitting.Load() {
+			application.InvokeAsync(func() {
+				if rec.window != nil {
+					rec.window.Show()
+					bringNativeWindowToFront(uintptr(rec.window.NativeWindow()))
+					rec.window.Focus()
+				}
+			})
+		}
+		return rec
+	}
+}
 
 type gifRecording struct {
 	id     string
@@ -49,8 +102,9 @@ type gifRecording struct {
 func (h *wailsHost) StartGIF(selection *server.SnipSession, region image.Rectangle) error {
 	h.snipLock.Lock()
 	defer h.snipLock.Unlock()
-	if h.gif.Load() != nil || h.quitting.Load() {
-		return errors.New("a GIF recording is already open")
+	if h.cleanupStaleGIF() != nil || h.quitting.Load() {
+		gifDebugLog("StartGIF rejected: another GIF recording is active")
+		return errors.New("已有正在进行的 GIF 录制")
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	lang := h.srv.Projects().Language()
@@ -62,9 +116,10 @@ func (h *wailsHost) StartGIF(selection *server.SnipSession, region image.Rectang
 	h.gif.Store(rec)
 	var openErr error
 	application.InvokeSync(func() {
-		bounds, overlaps := gifControlBounds(region, h.app.Screen.GetAll())
+		bounds, overlaps := gifControlBoundsWithFallback(region, h.app.Screen.GetAll(), capture.VirtualDesktopBounds())
 		if bounds.Empty() {
-			openErr = errors.New("no display is available for the recording controls")
+			openErr = errors.New("未检测到可用显示器区域")
+			gifDebugLog("StartGIF: gifControlBoundsWithFallback empty for region=%v", region)
 			return
 		}
 		rec.window = h.app.Window.NewWithOptions(application.WebviewWindowOptions{
@@ -77,16 +132,32 @@ func (h *wailsHost) StartGIF(selection *server.SnipSession, region image.Rectang
 		})
 		rec.window.Show()
 		rec.window.SetPhysicalBounds(application.Rect{X: bounds.Min.X, Y: bounds.Min.Y, Width: bounds.Dx(), Height: bounds.Dy()})
-		excluded := excludeWindowFromCapture(uintptr(rec.window.NativeWindow()))
-		actual := rec.window.PhysicalBounds()
-		actualBounds := image.Rect(actual.X, actual.Y, actual.X+actual.Width, actual.Y+actual.Height)
-		if actualBounds.Empty() || ((overlaps || actualBounds.Overlaps(region)) && !excluded) {
-			openErr = errors.New("could not place recording controls outside the capture region")
-			rec.window.Close()
-			return
+		hwnd := uintptr(rec.window.NativeWindow())
+		showNativeTopmostWindow(hwnd)
+		excluded := excludeWindowFromCapture(hwnd)
+		if !excluded {
+			// On Windows 10 < 2004 or DirectComposition transparent windows, SetWindowDisplayAffinity(0x11)
+			// may fail initially or be unsupported. Retry once after DWM commits the surface, and never
+			// hard-abort recording even if the control pill overlaps a fullscreen selection.
+			gifDebugLog("StartGIF: excludeWindowFromCapture returned false initially (overlaps=%v, region=%v, bounds=%v)", overlaps, region, bounds)
+			go func(w *application.WebviewWindow, c context.Context) {
+				t := time.NewTimer(180 * time.Millisecond)
+				defer t.Stop()
+				select {
+				case <-c.Done():
+					return
+				case <-t.C:
+					application.InvokeAsync(func() {
+						if w != nil {
+							excludeWindowFromCapture(uintptr(w.NativeWindow()))
+						}
+					})
+				}
+			}(rec.window, ctx)
 		}
 		if !h.srv.ConsumeGIFSelection(selection) {
-			openErr = errors.New("the GIF selection is no longer active")
+			openErr = errors.New("GIF 选区已失效，请重新框选")
+			gifDebugLog("StartGIF: ConsumeGIFSelection returned false")
 			rec.window.Close()
 			return
 		}
@@ -104,6 +175,7 @@ func (h *wailsHost) StartGIF(selection *server.SnipSession, region image.Rectang
 		rec.mu.Lock()
 		rec.phase = "starting"
 		rec.mu.Unlock()
+		bringNativeWindowToFront(hwnd)
 		rec.window.Focus()
 	})
 	if openErr != nil {
@@ -111,12 +183,14 @@ func (h *wailsHost) StartGIF(selection *server.SnipSession, region image.Rectang
 		cancel()
 		return openErr
 	}
+	gifDebugLog("StartGIF opened control window id=%s region=%v", rec.id, region)
 	go func() {
-		timer := time.NewTimer(10 * time.Second)
+		timer := time.NewTimer(20 * time.Second)
 		defer timer.Stop()
 		select {
 		case <-rec.ctx.Done():
 		case <-timer.C:
+			gifDebugLog("StartGIF watchdog timeout in starting phase id=%s", rec.id)
 			h.closeGIFInPhase(rec, "starting")
 		}
 	}()
@@ -170,6 +244,35 @@ func gifControlBounds(region image.Rectangle, screens []*application.Screen) (im
 		return best, false
 	}
 	return fallback, true
+}
+
+func gifControlBoundsWithFallback(region image.Rectangle, screens []*application.Screen, desktop image.Rectangle) (image.Rectangle, bool) {
+	bounds, overlaps := gifControlBounds(region, screens)
+	if !bounds.Empty() {
+		return bounds, overlaps
+	}
+	if !desktop.Empty() {
+		synth := []*application.Screen{{
+			ScaleFactor: 1,
+			PhysicalWorkArea: application.Rect{
+				X: desktop.Min.X, Y: desktop.Min.Y, Width: desktop.Dx(), Height: desktop.Dy(),
+			},
+		}}
+		bounds, overlaps = gifControlBounds(region, synth)
+		if !bounds.Empty() {
+			return bounds, overlaps
+		}
+		pos := image.Pt(
+			max(desktop.Min.X, min(region.Min.X, desktop.Max.X-gifControlWidth)),
+			max(desktop.Min.Y, min(region.Max.Y+10, desktop.Max.Y-gifControlHeight)),
+		)
+		return image.Rectangle{Min: pos, Max: pos.Add(image.Pt(gifControlWidth, gifControlHeight))}, true
+	}
+	if !region.Empty() {
+		pos := image.Pt(region.Min.X, region.Max.Y+10)
+		return image.Rectangle{Min: pos, Max: pos.Add(image.Pt(gifControlWidth, gifControlHeight))}, true
+	}
+	return image.Rectangle{}, true
 }
 
 func (h *wailsHost) GIFStatus(id string) (server.GIFStatus, bool) {
@@ -386,7 +489,7 @@ func (rec *gifRecording) fail(err error) {
 	defer rec.mu.Unlock()
 	if rec.phase != "closed" {
 		rec.phase, rec.err = "failed", err
-		log.Println("GIF recording:", err)
+		gifDebugLog("recording failed: %v", err)
 	}
 }
 

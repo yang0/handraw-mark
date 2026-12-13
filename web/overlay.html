@@ -109,35 +109,58 @@
     let scaleX = 1, scaleY = 1;
     let gifSubmitting = false;
 
+    function syncScale() {
+      if (!meta) return;
+      const vw = Math.max(1, window.innerWidth || document.documentElement.clientWidth || meta.width || 1);
+      const vh = Math.max(1, window.innerHeight || document.documentElement.clientHeight || meta.height || 1);
+      scaleX = meta.width / vw;
+      scaleY = meta.height / vh;
+    }
+
+    window.addEventListener('resize', () => {
+      syncScale();
+      draw();
+      if (selection) positionToolbar();
+    });
+
     async function init() {
       if (window.I18N) {
         await window.I18N.init().catch(() => {});
       }
-      const mRes = await fetch('/api/snip/meta');
+      const mRes = await fetch('/api/snip/meta', { cache: 'no-store' });
+      if (!mRes.ok) throw new Error('snip meta HTTP ' + mRes.status);
       meta = await mRes.json();
       img = new Image();
       await new Promise((resolve, reject) => {
         img.onload = resolve;
-        img.onerror = reject;
+        img.onerror = () => reject(new Error('load /api/snip/screen.png failed'));
         img.src = '/api/snip/screen.png?t=' + Date.now();
       });
 
       canvas.width = meta.width;
       canvas.height = meta.height;
-      scaleX = meta.width / window.innerWidth;
-      scaleY = meta.height / window.innerHeight;
+      syncScale();
+      const defaultGifLabels = {
+        record: '录制 GIF',
+        select: '拖拽框选区域或单击吸附窗口，按 Esc 取消',
+        start: '开始录制',
+        cancel: '取消',
+        failed: 'GIF 录制或保存失败',
+      };
+      const gifLabels = (meta && meta.gifLabels) || defaultGifLabels;
       if (startMode === 'gif') {
-        if (!meta.gifLabels || !selectionId) throw new Error('GIF selection expired');
+        if (!selectionId) throw new Error('GIF selectionId missing');
+        meta.gifLabels = gifLabels;
         hint.dataset.noI18n = '';
         toolbar.dataset.noI18n = '';
-        hint.textContent = meta.gifLabels.select;
+        hint.textContent = gifLabels.select || defaultGifLabels.select;
         for (const action of ['edit', 'scroll', 'add', 'copy']) {
           document.getElementById('act-' + action).hidden = true;
         }
         const start = document.getElementById('act-gif');
-        start.textContent = meta.gifLabels.start;
+        start.textContent = gifLabels.start || defaultGifLabels.start;
         start.hidden = false;
-        document.getElementById('act-cancel').textContent = meta.gifLabels.cancel;
+        document.getElementById('act-cancel').textContent = gifLabels.cancel || defaultGifLabels.cancel;
       } else if (startMode === 'window') {
         hint.textContent = '按窗口截屏：移动鼠标高亮窗口，单击截取 · 也可拖拽框选 · Esc 取消';
       } else if (startMode === 'scroll') {
@@ -166,9 +189,12 @@
     }
 
     function toImgPt(e) {
+      syncScale();
+      const vw = Math.max(1, window.innerWidth || document.documentElement.clientWidth || meta.width || 1);
+      const vh = Math.max(1, window.innerHeight || document.documentElement.clientHeight || meta.height || 1);
       return {
-        x: Math.max(0, Math.min(meta.width, Math.round(e.clientX * meta.width / window.innerWidth))),
-        y: Math.max(0, Math.min(meta.height, Math.round(e.clientY * meta.height / window.innerHeight))),
+        x: Math.max(0, Math.min(meta.width, Math.round(e.clientX * meta.width / vw))),
+        y: Math.max(0, Math.min(meta.height, Math.round(e.clientY * meta.height / vh))),
       };
     }
 
@@ -247,6 +273,7 @@
         toolbar.classList.remove('open');
         return;
       }
+      syncScale();
       toolbar.classList.add('open');
       const cssX = selection.x / scaleX;
       const cssY = (selection.y + selection.h) / scaleY + 10;
@@ -351,11 +378,18 @@
       try {
         const result = await request;
         if (result.ok) return;
-        const data = await result.json();
-        throw new Error(data.error);
+        const data = await result.json().catch(() => ({}));
+        throw new Error(data.error || ('HTTP ' + result.status));
       } catch (err) {
         gifSubmitting = false;
-        hint.textContent = meta.gifLabels.failed;
+        const baseMsg = (meta && meta.gifLabels && meta.gifLabels.failed) || 'GIF 录制失败';
+        const detail = String((err && err.message) || err || '');
+        hint.textContent = detail ? `${baseMsg}：${detail}` : baseMsg;
+        fetch('/api/debug/drop-log', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ where: 'overlay_gif_commit_err', error: detail, selection }),
+        }).catch(() => {});
         console.error(err);
         positionToolbar();
       }
@@ -378,7 +412,14 @@
       if (e.key === 'Enter' && selection) { e.preventDefault(); commit(startMode === 'gif' ? 'gif' : startMode === 'scroll' ? 'scroll' : 'add'); }
     });
 
-    init().catch(() => cancel());
+    init().catch((err) => {
+      fetch('/api/debug/drop-log', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ where: 'overlay_init_err', mode: startMode, selectionId, error: String((err && err.message) || err) }),
+      }).catch(() => {});
+      cancel();
+    });
   </script>
 </body>
 </html>

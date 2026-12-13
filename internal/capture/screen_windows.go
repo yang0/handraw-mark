@@ -44,6 +44,11 @@ func virtualDesktopBounds() image.Rectangle {
 	return image.Rectangle{Min: image.Pt(x, y), Max: image.Pt(x+int(int32(vw)), y+int(int32(vh)))}
 }
 
+// VirtualDesktopBounds returns the combined physical pixel bounds of all active monitors.
+func VirtualDesktopBounds() image.Rectangle {
+	return virtualDesktopBounds()
+}
+
 // CaptureFullDesktop captures the entire Windows virtual desktop using BitBlt.
 func CaptureFullDesktop() (*DesktopShot, error) {
 	procSetProcessDpiAware.Call()
@@ -80,6 +85,14 @@ func CaptureFullDesktop() (*DesktopShot, error) {
 		hdcScreen, uintptr(x), uintptr(y),
 		srcCopy|captureBlt,
 	)
+	if ok == 0 {
+		// Some Windows 10 display/RDP/mirror drivers reject CAPTUREBLT; retry with plain SRCCOPY.
+		ok, _, _ = procBitBlt.Call(
+			hdcMem, 0, 0, uintptr(w), uintptr(h),
+			hdcScreen, uintptr(x), uintptr(y),
+			srcCopy,
+		)
+	}
 	if ok == 0 {
 		return nil, errors.New("BitBlt desktop capture failed")
 	}

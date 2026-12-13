@@ -242,9 +242,24 @@
       post('/api/orb/menu').catch(() => {});
     });
 
-    document.getElementById('btn-snip').onclick = () => post('/api/snip/start', { mode: 'region', source: 'orb' }).catch(() => {});
-    document.getElementById('btn-web').onclick = () => post('/api/snip/start', { mode: 'scroll', source: 'orb' }).catch(() => {});
-    document.getElementById('btn-gif').onclick = () => post('/api/snip/start', { mode: 'gif', source: 'orb' }).catch(() => {});
+    let snipStarting = false;
+    async function triggerSnip(mode) {
+      if (snipStarting) return;
+      snipStarting = true;
+      try {
+        await post('/api/snip/start', { mode, source: 'orb' });
+      } catch (err) {
+        const msg = String((err && err.message) || err || '启动失败');
+        sendDropLog({ where: 'orb_snip_err', mode, error: msg });
+        flashStatus('err', mode === 'gif' ? '录制启动失败' : '截屏启动失败', msg.slice(0, 22));
+      } finally {
+        setTimeout(() => { snipStarting = false; }, 350);
+      }
+    }
+
+    document.getElementById('btn-snip').onclick = () => triggerSnip('region');
+    document.getElementById('btn-web').onclick = () => triggerSnip('scroll');
+    document.getElementById('btn-gif').onclick = () => triggerSnip('gif');
     document.getElementById('btn-open').onclick = () => post('/api/host/action', { action: 'show-main' }).catch(() => {});
 
     function readFileAsDataURL(file) {

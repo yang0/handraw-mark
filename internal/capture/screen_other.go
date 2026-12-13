@@ -2,7 +2,10 @@
 
 package capture
 
-import "errors"
+import (
+	"errors"
+	"image"
+)
 
 type DesktopShot struct {
 	PNG    []byte
@@ -11,6 +14,8 @@ type DesktopShot struct {
 	Width  int
 	Height int
 }
+
+func VirtualDesktopBounds() image.Rectangle { return image.Rectangle{} }
 
 func CaptureFullDesktop() (*DesktopShot, error) {
 	return nil, errors.New("full desktop capture is currently implemented on Windows")

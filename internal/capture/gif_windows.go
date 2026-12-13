@@ -96,7 +96,8 @@ func RecordRegionGIF(ctx context.Context, stop <-chan time.Time, region image.Re
 	defer runtime.UnlockOSThread()
 
 	desktop := virtualDesktopBounds()
-	if !region.In(desktop) {
+	region = region.Intersect(desktop)
+	if region.Empty() {
 		return errors.New("GIF capture region is outside the desktop")
 	}
 	size := gifFrameSize(region)
@@ -136,16 +137,25 @@ func RecordRegionGIF(ctx context.Context, stop <-chan time.Time, region image.Re
 	}
 	frame := unsafe.Slice((*uint32)(pixels), size.X*size.Y)
 	grab := func() ([]uint32, error) {
-		if virtualDesktopBounds() != desktop {
+		curDesktop := virtualDesktopBounds()
+		if !region.In(curDesktop) {
 			return nil, errors.New("desktop bounds changed during GIF recording")
 		}
 		var copied uintptr
 		if scaled {
 			copied, _, _ = procStretchBlt.Call(memory, 0, 0, uintptr(size.X), uintptr(size.Y),
 				screen, uintptr(region.Min.X), uintptr(region.Min.Y), uintptr(region.Dx()), uintptr(region.Dy()), srcCopy|captureBlt)
+			if copied == 0 {
+				copied, _, _ = procStretchBlt.Call(memory, 0, 0, uintptr(size.X), uintptr(size.Y),
+					screen, uintptr(region.Min.X), uintptr(region.Min.Y), uintptr(region.Dx()), uintptr(region.Dy()), srcCopy)
+			}
 		} else {
 			copied, _, _ = procBitBlt.Call(memory, 0, 0, uintptr(size.X), uintptr(size.Y),
 				screen, uintptr(region.Min.X), uintptr(region.Min.Y), srcCopy|captureBlt)
+			if copied == 0 {
+				copied, _, _ = procBitBlt.Call(memory, 0, 0, uintptr(size.X), uintptr(size.Y),
+					screen, uintptr(region.Min.X), uintptr(region.Min.Y), srcCopy)
+			}
 		}
 		if copied != 0 {
 			drawCursorIntoGIF(memory, region, size, scaled)

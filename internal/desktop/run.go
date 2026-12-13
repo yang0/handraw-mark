@@ -400,8 +400,9 @@ func (h *wailsHost) ShowOrbMenu() {
 func (h *wailsHost) StartSnip(mode string) error {
 	h.snipLock.Lock()
 	defer h.snipLock.Unlock()
-	if h.gif.Load() != nil {
-		return errors.New("a GIF recording is already open")
+	if h.cleanupStaleGIF() != nil {
+		gifDebugLog("StartSnip(%s) rejected: active GIF recording open", mode)
+		return errors.New("已有正在进行的 GIF 录制")
 	}
 	fromOrb := false
 	if strings.HasSuffix(mode, ":orb") {
@@ -444,6 +445,7 @@ func (h *wailsHost) StartSnip(mode string) error {
 
 	shot, err := capture.CaptureFullDesktop()
 	if err != nil {
+		gifDebugLog("StartSnip(%s): CaptureFullDesktop failed: %v", mode, err)
 		if orbWasVisible {
 			application.InvokeSync(func() { h.restoreOrbTopmostLocked() })
 		}
@@ -507,9 +509,12 @@ func (h *wailsHost) StartSnip(mode string) error {
 			},
 		})
 		h.snipWin.Show()
+		window := h.snipWin
+		window.SetPhysicalBounds(application.Rect{X: shot.X, Y: shot.Y, Width: shot.Width, Height: shot.Height})
+		hwnd := uintptr(window.NativeWindow())
+		showNativeTopmostWindow(hwnd)
+		bringNativeWindowToFront(hwnd)
 		if mode == "gif" {
-			window := h.snipWin
-			window.SetPhysicalBounds(application.Rect{X: shot.X, Y: shot.Y, Width: shot.Width, Height: shot.Height})
 			window.RegisterHook(events.Common.WindowClosing, func(e *application.WindowEvent) {
 				if h.snipWin == window && !h.quitting.Load() {
 					e.Cancel()
@@ -519,6 +524,9 @@ func (h *wailsHost) StartSnip(mode string) error {
 		}
 		h.snipWin.Focus()
 	})
+	if mode == "gif" {
+		gifDebugLog("StartSnip(gif) overlay opened shot=(%d,%d %dx%d) token=%s", shot.X, shot.Y, shot.Width, shot.Height, gifToken)
+	}
 	return nil
 }
 
