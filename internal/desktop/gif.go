@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"image"
 	"io"
-	"log"
 	"math"
 	"os"
 	"path/filepath"
@@ -19,34 +18,17 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
 
+	"github.com/yang0/handraw-mark/internal/applog"
 	"github.com/yang0/handraw-mark/internal/capture"
 	"github.com/yang0/handraw-mark/internal/i18n"
 	"github.com/yang0/handraw-mark/internal/schema"
 	"github.com/yang0/handraw-mark/internal/server"
-	"github.com/yang0/handraw-mark/internal/targets"
 )
 
 const gifControlWidth, gifControlHeight = 368, 62
 
-var gifLogMu sync.Mutex
-
 func gifDebugLog(format string, args ...any) {
-	msg := fmt.Sprintf(format, args...)
-	log.Println("GIF:", msg)
-	gifLogMu.Lock()
-	defer gifLogMu.Unlock()
-	dir := targets.ConfigDir()
-	_ = os.MkdirAll(dir, 0o755)
-	logPath := filepath.Join(dir, "gif-debug.log")
-	if info, err := os.Stat(logPath); err == nil && info.Size() > 256*1024 {
-		_ = os.Truncate(logPath, 0)
-	}
-	f, err := os.OpenFile(logPath, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
-	if err != nil {
-		return
-	}
-	_, _ = fmt.Fprintf(f, "%s %s\n", time.Now().Format(time.RFC3339), msg)
-	_ = f.Close()
+	applog.Infof("GIF", format, args...)
 }
 
 // cleanupStaleGIF clears any finished/failed/closed GIF recording state so subsequent

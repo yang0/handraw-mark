@@ -18,6 +18,7 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
 
+	"github.com/yang0/handraw-mark/internal/applog"
 	"github.com/yang0/handraw-mark/internal/capture"
 	"github.com/yang0/handraw-mark/internal/i18n"
 	"github.com/yang0/handraw-mark/internal/project"
@@ -389,6 +390,9 @@ func (h *wailsHost) ShowOrbMenu() {
 		go func() { _ = h.StartSnip("gif:orb") }()
 	case orbCmdOpenMain:
 		h.ShowMain("")
+	case orbCmdOpenLogs:
+		applog.Infof("LOG", "User opened diagnostic logs from orb menu")
+		go func() { _ = OpenFolder(applog.LogPath()) }()
 	case orbCmdHideOrb:
 		h.HideOrb()
 	case orbCmdQuit:
@@ -412,6 +416,7 @@ func (h *wailsHost) StartSnip(mode string) error {
 	if mode == "" {
 		mode = "region"
 	}
+	applog.Infof("SNIP", "StartSnip mode=%s fromOrb=%v", mode, fromOrb)
 	var gifToken string
 	var gifLabels *i18n.GIFStrings
 	if mode == "gif" && runtime.GOOS != "windows" {
@@ -445,7 +450,7 @@ func (h *wailsHost) StartSnip(mode string) error {
 
 	shot, err := capture.CaptureFullDesktop()
 	if err != nil {
-		gifDebugLog("StartSnip(%s): CaptureFullDesktop failed: %v", mode, err)
+		applog.Errorf("SNIP", "StartSnip(%s): CaptureFullDesktop failed: %v", mode, err)
 		if orbWasVisible {
 			application.InvokeSync(func() { h.restoreOrbTopmostLocked() })
 		}
@@ -524,9 +529,8 @@ func (h *wailsHost) StartSnip(mode string) error {
 		}
 		h.snipWin.Focus()
 	})
-	if mode == "gif" {
-		gifDebugLog("StartSnip(gif) overlay opened shot=(%d,%d %dx%d) token=%s", shot.X, shot.Y, shot.Width, shot.Height, gifToken)
-	}
+	applog.Infof("SNIP", "StartSnip(%s) overlay opened shot=(%d,%d %dx%d) windows=%d token=%s",
+		mode, shot.X, shot.Y, shot.Width, shot.Height, len(filtered), gifToken)
 	return nil
 }
 
@@ -583,6 +587,10 @@ func (h *wailsHost) rebuildTrayMenu(lang string) {
 	menu.AddSeparator()
 	menu.Add(ns.TrayToggleOrb + "  (" + cfg.Hotkeys.ToggleOrb + ")").OnClick(func(*application.Context) {
 		go h.ToggleOrb()
+	})
+	menu.Add(ns.TrayOpenLogs).OnClick(func(*application.Context) {
+		applog.Infof("LOG", "User opened diagnostic logs from system tray")
+		go func() { _ = OpenFolder(applog.LogPath()) }()
 	})
 	menu.AddSeparator()
 	menu.Add(ns.TrayQuit).OnClick(func(*application.Context) {
@@ -667,6 +675,7 @@ func (h *wailsHost) ApplyHotkeys(hk project.HotkeyConfig) []string {
 
 // Run launches the Wails v3 desktop workspace, Thunder-style floating orb, system tray, and global hotkeys.
 func Run(version string, srv *server.Server, addr string, startOrbOnly bool) error {
+	_ = applog.Init(version)
 	h := &wailsHost{
 		srv:     srv,
 		addr:    addr,

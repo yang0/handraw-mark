@@ -391,6 +391,7 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("/api/update/status", s.handleUpdateStatus)
 	s.mux.HandleFunc("/api/update/check", s.handleUpdateCheck)
 	s.mux.HandleFunc("/api/update/apply", s.handleUpdateApply)
+	s.registerDiagnosticRoutes()
 	s.registerExtendedRoutes()
 	s.mux.Handle("/", http.FileServer(http.FS(s.webFS)))
 }

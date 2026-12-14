@@ -10,6 +10,7 @@ const (
 	orbCmdHideOrb    = 105
 	orbCmdQuit       = 106
 	orbCmdGIF        = 107
+	orbCmdOpenLogs   = 108
 )
 
 func excludeWindowFromCapture(uintptr) bool { return false }

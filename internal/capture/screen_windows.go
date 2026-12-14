@@ -5,8 +5,11 @@ package capture
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"image"
 	"image/png"
+	"math"
+	"runtime"
 	"unsafe"
 )
 
@@ -35,6 +38,7 @@ type DesktopShot struct {
 }
 
 func virtualDesktopBounds() image.Rectangle {
+	procSetProcessDpiAware.Call()
 	vx, _, _ := procGetSystemMetrics.Call(smXVirtualScreen)
 	vy, _, _ := procGetSystemMetrics.Call(smYVirtualScreen)
 	vw, _, _ := procGetSystemMetrics.Call(smCXVirtualScreen)
@@ -49,8 +53,79 @@ func VirtualDesktopBounds() image.Rectangle {
 	return virtualDesktopBounds()
 }
 
-// CaptureFullDesktop captures the entire Windows virtual desktop using BitBlt.
+// createTopDownDIB32 allocates a 32-bit top-down BGRA DIB section directly accessible
+// as a byte slice, avoiding CreateCompatibleBitmap + GetDIBits (which fails on some
+// Windows 10/11 drivers, HDR, RDP, or multi-monitor setups).
+func createTopDownDIB32(hdc uintptr, w, h int) (uintptr, []byte, error) {
+	if w <= 0 || h <= 0 {
+		return 0, nil, fmt.Errorf("invalid DIB dimensions %dx%d", w, h)
+	}
+	byteLen := int64(w) * int64(h) * 4
+	if byteLen <= 0 || byteLen > math.MaxInt {
+		return 0, nil, fmt.Errorf("DIB dimensions overflow: %dx%d", w, h)
+	}
+	bi := bitmapInfo{
+		BmiHeader: bitmapInfoHeader{
+			BiSize:        uint32(unsafe.Sizeof(bitmapInfoHeader{})),
+			BiWidth:       int32(w),
+			BiHeight:      -int32(h), // top-down DIB
+			BiPlanes:      1,
+			BiBitCount:    32,
+			BiCompression: biRGB,
+		},
+	}
+	var ptr unsafe.Pointer
+	hBmp, _, callErr := procCreateDIBSection.Call(
+		hdc,
+		uintptr(unsafe.Pointer(&bi)),
+		dibRGBColors,
+		uintptr(unsafe.Pointer(&ptr)),
+		0,
+		0,
+	)
+	if (hBmp == 0 || ptr == nil) && hdc != 0 {
+		if hBmp != 0 {
+			procDeleteObject.Call(hBmp)
+		}
+		ptr = nil
+		hBmp, _, callErr = procCreateDIBSection.Call(
+			0,
+			uintptr(unsafe.Pointer(&bi)),
+			dibRGBColors,
+			uintptr(unsafe.Pointer(&ptr)),
+			0,
+			0,
+		)
+	}
+	if hBmp == 0 || ptr == nil {
+		if hBmp != 0 {
+			procDeleteObject.Call(hBmp)
+		}
+		return 0, nil, fmt.Errorf("CreateDIBSection(%dx%d) failed: %w", w, h, callErr)
+	}
+	return hBmp, unsafe.Slice((*byte)(ptr), int(byteLen)), nil
+}
+
+func bgraToRGBA(pix []byte, w, h int) *image.RGBA {
+	img := image.NewRGBA(image.Rect(0, 0, w, h))
+	n := len(img.Pix)
+	if len(pix) < n {
+		n = len(pix)
+	}
+	for i := 0; i+3 < n; i += 4 {
+		img.Pix[i+0] = pix[i+2]
+		img.Pix[i+1] = pix[i+1]
+		img.Pix[i+2] = pix[i+0]
+		img.Pix[i+3] = 255
+	}
+	return img
+}
+
+// CaptureFullDesktop captures the entire Windows virtual desktop using BitBlt into a 32-bit DIB section.
 func CaptureFullDesktop() (*DesktopShot, error) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+
 	procSetProcessDpiAware.Call()
 	bounds := virtualDesktopBounds()
 	x, y := bounds.Min.X, bounds.Min.Y
@@ -59,76 +134,49 @@ func CaptureFullDesktop() (*DesktopShot, error) {
 		return nil, errors.New("desktop screen dimensions unavailable")
 	}
 
-	hdcScreen, _, _ := procGetDC.Call(0)
+	hdcScreen, _, callErr := procGetDC.Call(0)
 	if hdcScreen == 0 {
-		return nil, errors.New("GetDC(0) failed")
+		return nil, fmt.Errorf("GetDC(0) failed: %w", callErr)
 	}
 	defer procReleaseDC.Call(0, hdcScreen)
 
-	hdcMem, _, _ := procCreateCompatibleDC.Call(hdcScreen)
+	hdcMem, _, callErr := procCreateCompatibleDC.Call(hdcScreen)
 	if hdcMem == 0 {
-		return nil, errors.New("CreateCompatibleDC failed")
+		return nil, fmt.Errorf("CreateCompatibleDC failed: %w", callErr)
 	}
 	defer procDeleteDC.Call(hdcMem)
 
-	hBmp, _, _ := procCreateCompatibleBitmap.Call(hdcScreen, uintptr(w), uintptr(h))
-	if hBmp == 0 {
-		return nil, errors.New("CreateCompatibleBitmap failed")
+	hBmp, pix, err := createTopDownDIB32(hdcScreen, w, h)
+	if err != nil {
+		return nil, err
 	}
 	defer procDeleteObject.Call(hBmp)
 
-	oldObj, _, _ := procSelectObject.Call(hdcMem, hBmp)
+	oldObj, _, callErr := procSelectObject.Call(hdcMem, hBmp)
+	if oldObj == 0 || oldObj == ^uintptr(0) {
+		return nil, fmt.Errorf("SelectObject desktop bitmap failed: %w", callErr)
+	}
 	defer procSelectObject.Call(hdcMem, oldObj)
 
-	ok, _, _ := procBitBlt.Call(
+	ok, _, callErr := procBitBlt.Call(
 		hdcMem, 0, 0, uintptr(w), uintptr(h),
 		hdcScreen, uintptr(x), uintptr(y),
 		srcCopy|captureBlt,
 	)
 	if ok == 0 {
 		// Some Windows 10 display/RDP/mirror drivers reject CAPTUREBLT; retry with plain SRCCOPY.
-		ok, _, _ = procBitBlt.Call(
+		ok, _, callErr = procBitBlt.Call(
 			hdcMem, 0, 0, uintptr(w), uintptr(h),
 			hdcScreen, uintptr(x), uintptr(y),
 			srcCopy,
 		)
 	}
 	if ok == 0 {
-		return nil, errors.New("BitBlt desktop capture failed")
+		return nil, fmt.Errorf("BitBlt desktop capture failed (%dx%d at %d,%d): %w", w, h, x, y, callErr)
 	}
+	procGdiFlush.Call()
 
-	bi := bitmapInfo{
-		BmiHeader: bitmapInfoHeader{
-			BiSize:        uint32(unsafe.Sizeof(bitmapInfoHeader{})),
-			BiWidth:       int32(w),
-			BiHeight:      -int32(h),
-			BiPlanes:      1,
-			BiBitCount:    32,
-			BiCompression: biRGB,
-		},
-	}
-
-	buf := make([]byte, w*h*4)
-	lines, _, _ := procGetDIBits.Call(
-		hdcMem,
-		hBmp,
-		0,
-		uintptr(h),
-		uintptr(unsafe.Pointer(&buf[0])),
-		uintptr(unsafe.Pointer(&bi)),
-		dibRGBColors,
-	)
-	if lines == 0 {
-		return nil, errors.New("GetDIBits desktop capture failed")
-	}
-
-	img := image.NewRGBA(image.Rect(0, 0, w, h))
-	for i := 0; i < len(buf); i += 4 {
-		img.Pix[i+0] = buf[i+2]
-		img.Pix[i+1] = buf[i+1]
-		img.Pix[i+2] = buf[i+0]
-		img.Pix[i+3] = 255
-	}
+	img := bgraToRGBA(pix, w, h)
 
 	var out bytes.Buffer
 	if err := png.Encode(&out, img); err != nil {

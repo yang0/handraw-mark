@@ -57,6 +57,7 @@ const (
 	orbCmdHideOrb    = 105
 	orbCmdQuit       = 106
 	orbCmdGIF        = 107
+	orbCmdOpenLogs   = 108
 )
 
 var procSetWindowDisplayAffinity = user32HK.NewProc("SetWindowDisplayAffinity")
@@ -144,6 +145,7 @@ func showOrbContextMenu(hwnd uintptr, lang string) int {
 	addItem(orbCmdGIF, i18n.GIF(lang).Record)
 	addSep()
 	addItem(orbCmdOpenMain, ns.OrbOpenBoard)
+	addItem(orbCmdOpenLogs, ns.TrayOpenLogs)
 	addSep()
 	addItem(orbCmdHideOrb, ns.OrbHideOrb)
 	addItem(orbCmdQuit, ns.OrbQuit)

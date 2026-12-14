@@ -251,11 +251,22 @@
       } catch (err) {
         const msg = String((err && err.message) || err || '启动失败');
         sendDropLog({ where: 'orb_snip_err', mode, error: msg });
+        reportOrbError('orb-snip', `mode=${mode} failed: ${msg}`);
         flashStatus('err', mode === 'gif' ? '录制启动失败' : '截屏启动失败', msg.slice(0, 22));
       } finally {
         setTimeout(() => { snipStarting = false; }, 350);
       }
     }
+
+    function reportOrbError(source, message, detail) {
+      fetch('/api/diagnostics/client-log', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ level: 'error', source: source || 'orb', message: String(message || ''), detail: String(detail || '') }),
+      }).catch(() => {});
+    }
+    window.addEventListener('error', (e) => reportOrbError('orb', e.message || 'error', `${e.filename || ''}:${e.lineno || 0}`));
+    window.addEventListener('unhandledrejection', (e) => reportOrbError('orb', (e && e.reason && e.reason.message) || String((e && e.reason) || 'rejection'), ''));
 
     document.getElementById('btn-snip').onclick = () => triggerSnip('region');
     document.getElementById('btn-web').onclick = () => triggerSnip('scroll');

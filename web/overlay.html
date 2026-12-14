@@ -98,6 +98,15 @@
     const hint = document.getElementById('hint');
     const params = new URLSearchParams(location.search);
     const startMode = params.get('mode') || 'region';
+    function reportOverlayError(msg, detail) {
+      fetch('/api/diagnostics/client-log', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ level: 'error', source: 'overlay', message: String(msg || ''), detail: String(detail || '') }),
+      }).catch(() => {});
+    }
+    window.addEventListener('error', (e) => reportOverlayError(e.message || 'error', `${e.filename || ''}:${e.lineno || 0}`));
+    window.addEventListener('unhandledrejection', (e) => reportOverlayError((e && e.reason && e.reason.message) || String((e && e.reason) || 'rejection'), ''));
     const selectionId = params.get('selectionId') || '';
 
     let meta = null;

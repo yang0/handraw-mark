@@ -5,7 +5,9 @@ package capture
 import (
 	"context"
 	"errors"
+	"fmt"
 	"image"
+	"runtime"
 	"time"
 	"unsafe"
 )
@@ -44,74 +46,56 @@ type winMouseInput struct {
 
 // CaptureScreenRectRGBA captures an exact virtual-desktop rectangle (x, y, w, h) into an *image.RGBA.
 func CaptureScreenRectRGBA(x, y, w, h int) (*image.RGBA, error) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+
 	procSetProcessDpiAware.Call()
 	if w <= 0 || h <= 0 {
 		return nil, errors.New("invalid capture rectangle")
 	}
 
-	hdcScreen, _, _ := procGetDC.Call(0)
+	hdcScreen, _, callErr := procGetDC.Call(0)
 	if hdcScreen == 0 {
-		return nil, errors.New("GetDC(0) failed")
+		return nil, fmt.Errorf("GetDC(0) failed: %w", callErr)
 	}
 	defer procReleaseDC.Call(0, hdcScreen)
 
-	hdcMem, _, _ := procCreateCompatibleDC.Call(hdcScreen)
+	hdcMem, _, callErr := procCreateCompatibleDC.Call(hdcScreen)
 	if hdcMem == 0 {
-		return nil, errors.New("CreateCompatibleDC failed")
+		return nil, fmt.Errorf("CreateCompatibleDC failed: %w", callErr)
 	}
 	defer procDeleteDC.Call(hdcMem)
 
-	hBmp, _, _ := procCreateCompatibleBitmap.Call(hdcScreen, uintptr(w), uintptr(h))
-	if hBmp == 0 {
-		return nil, errors.New("CreateCompatibleBitmap failed")
+	hBmp, pix, err := createTopDownDIB32(hdcScreen, w, h)
+	if err != nil {
+		return nil, err
 	}
 	defer procDeleteObject.Call(hBmp)
 
-	oldObj, _, _ := procSelectObject.Call(hdcMem, hBmp)
+	oldObj, _, callErr := procSelectObject.Call(hdcMem, hBmp)
+	if oldObj == 0 || oldObj == ^uintptr(0) {
+		return nil, fmt.Errorf("SelectObject rect bitmap failed: %w", callErr)
+	}
 	defer procSelectObject.Call(hdcMem, oldObj)
 
-	ok, _, _ := procBitBlt.Call(
+	ok, _, callErr := procBitBlt.Call(
 		hdcMem, 0, 0, uintptr(w), uintptr(h),
 		hdcScreen, uintptr(x), uintptr(y),
 		srcCopy|captureBlt,
 	)
 	if ok == 0 {
-		return nil, errors.New("BitBlt rect capture failed")
+		ok, _, callErr = procBitBlt.Call(
+			hdcMem, 0, 0, uintptr(w), uintptr(h),
+			hdcScreen, uintptr(x), uintptr(y),
+			srcCopy,
+		)
 	}
+	if ok == 0 {
+		return nil, fmt.Errorf("BitBlt rect capture failed (%dx%d at %d,%d): %w", w, h, x, y, callErr)
+	}
+	procGdiFlush.Call()
 
-	bi := bitmapInfo{
-		BmiHeader: bitmapInfoHeader{
-			BiSize:        uint32(unsafe.Sizeof(bitmapInfoHeader{})),
-			BiWidth:       int32(w),
-			BiHeight:      -int32(h),
-			BiPlanes:      1,
-			BiBitCount:    32,
-			BiCompression: biRGB,
-		},
-	}
-
-	buf := make([]byte, w*h*4)
-	lines, _, _ := procGetDIBits.Call(
-		hdcMem,
-		hBmp,
-		0,
-		uintptr(h),
-		uintptr(unsafe.Pointer(&buf[0])),
-		uintptr(unsafe.Pointer(&bi)),
-		dibRGBColors,
-	)
-	if lines == 0 {
-		return nil, errors.New("GetDIBits rect capture failed")
-	}
-
-	img := image.NewRGBA(image.Rect(0, 0, w, h))
-	for i := 0; i < len(buf); i += 4 {
-		img.Pix[i+0] = buf[i+2]
-		img.Pix[i+1] = buf[i+1]
-		img.Pix[i+2] = buf[i+0]
-		img.Pix[i+3] = 255
-	}
-	return img, nil
+	return bgraToRGBA(pix, w, h), nil
 }
 
 func sendWheelDown(notches int) {

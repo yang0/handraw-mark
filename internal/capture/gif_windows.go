@@ -120,6 +120,17 @@ func RecordRegionGIF(ctx context.Context, stop <-chan time.Time, region image.Re
 	bitmap, _, callErr := procCreateDIBSection.Call(screen, uintptr(unsafe.Pointer(&info)), dibRGBColors,
 		uintptr(unsafe.Pointer(&pixels)), 0, 0)
 	if bitmap == 0 || pixels == nil {
+		if bitmap != 0 {
+			procDeleteObject.Call(bitmap)
+		}
+		pixels = nil
+		bitmap, _, callErr = procCreateDIBSection.Call(0, uintptr(unsafe.Pointer(&info)), dibRGBColors,
+			uintptr(unsafe.Pointer(&pixels)), 0, 0)
+	}
+	if bitmap == 0 || pixels == nil {
+		if bitmap != 0 {
+			procDeleteObject.Call(bitmap)
+		}
 		return fmt.Errorf("could not create the GIF frame bitmap: %w", callErr)
 	}
 	defer procDeleteObject.Call(bitmap)

@@ -105,6 +105,13 @@ svg { display: block; flex-shrink: 0; }
   padding: 1px 6px;
   line-height: 1.25;
   transform: translateY(-1px);
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+.brand-ver:hover {
+  background: #FEF3C7;
+  border-color: rgba(217, 119, 6, 0.55);
+  color: #92400E;
 }
 .brand-swoosh {
   margin-top: -1px;
@@ -3134,6 +3141,70 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
   color: #B91C1C;
   font-size: 12px;
   word-break: break-word;
+}
+
+/* Diagnostic Logs & Feedback Modal */
+.diag-env-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.diag-env-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  min-width: 0;
+}
+.diag-env-path {
+  grid-column: 1 / -1;
+}
+.diag-env-lbl {
+  font-size: 11px;
+  color: var(--ink-muted);
+}
+.diag-env-val {
+  font-size: 12.5px;
+  color: var(--ink);
+  word-break: break-word;
+  user-select: text;
+}
+.diag-env-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11.5px;
+  color: var(--ink);
+  word-break: break-all;
+  user-select: text;
+}
+.diag-log-hdr {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 6px;
+}
+.diag-log-size {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px;
+  color: var(--ink-muted);
+}
+.diag-log-pre {
+  margin: 0;
+  height: 260px;
+  overflow: auto;
+  padding: 10px 12px;
+  background: #1C1917;
+  color: #F5F5F4;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11.5px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+  user-select: text;
 }
 
 /* Multi-select & cross-project Copy/Cut/Paste cards */

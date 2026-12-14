@@ -62,6 +62,7 @@ type NativeStrings struct {
 	TrayPasteClipboard    string
 	TrayScrollCapture     string
 	TrayToggleOrb         string
+	TrayOpenLogs          string
 	TrayQuit              string
 	OrbSnip               string
 	OrbPasteClipboard     string
@@ -90,6 +91,7 @@ var catalogs = map[string]NativeStrings{
 		TrayPasteClipboard:    "Paste Image from Clipboard",
 		TrayScrollCapture:     "Scrolling Window Capture",
 		TrayToggleOrb:         "Show / Hide Floating Bar",
+		TrayOpenLogs:          "Open Diagnostic Logs",
 		TrayQuit:              "Quit Handraw Mark",
 		OrbSnip:               "Snip Region / Window\tAlt+Shift+A",
 		OrbPasteClipboard:     "Paste from Clipboard\tAlt+Shift+W",
@@ -116,6 +118,7 @@ var catalogs = map[string]NativeStrings{
 		TrayPasteClipboard:    "剪贴板贴图入库",
 		TrayScrollCapture:     "当前窗口滚动截长图",
 		TrayToggleOrb:         "显示 / 隐藏桌面悬浮球",
+		TrayOpenLogs:          "查看运行日志（问题反馈）",
 		TrayQuit:              "退出 手绘图注",
 		OrbSnip:               "区域 / 窗口吸附截屏\tAlt+Shift+A",
 		OrbPasteClipboard:     "剪贴板贴图入库\tAlt+Shift+W",
@@ -142,6 +145,7 @@ var catalogs = map[string]NativeStrings{
 		TrayPasteClipboard:    "剪貼簿貼圖匯入",
 		TrayScrollCapture:     "視窗捲動長截圖",
 		TrayToggleOrb:         "顯示 / 隱藏懸浮工具列",
+		TrayOpenLogs:          "檢視執行日誌（問題回報）",
 		TrayQuit:              "結束 手繪圖註",
 		OrbSnip:               "區域 / 視窗吸附截圖\tAlt+Shift+A",
 		OrbPasteClipboard:     "剪貼簿貼圖匯入\tAlt+Shift+W",
@@ -168,6 +172,7 @@ var catalogs = map[string]NativeStrings{
 		TrayPasteClipboard:    "クリップボードから画像を追加",
 		TrayScrollCapture:     "スクロール長尺キャプチャ",
 		TrayToggleOrb:         "フローティングバーを表示 / 非表示",
+		TrayOpenLogs:          "診断ログを開く",
 		TrayQuit:              "Handraw Mark を終了",
 		OrbSnip:               "範囲・ウィンドウキャプチャ\tAlt+Shift+A",
 		OrbPasteClipboard:     "クリップボードから追加\tAlt+Shift+W",
@@ -194,6 +199,7 @@ var catalogs = map[string]NativeStrings{
 		TrayPasteClipboard:    "클립보드 이미지 붙여넣기",
 		TrayScrollCapture:     "스크롤 전체 캡처",
 		TrayToggleOrb:         "플로팅 바 표시 / 숨기기",
+		TrayOpenLogs:          "진단 로그 열기",
 		TrayQuit:              "Handraw Mark 종료",
 		OrbSnip:               "영역 / 창 캡처\tAlt+Shift+A",
 		OrbPasteClipboard:     "클립보드 이미지 추가\tAlt+Shift+W",
@@ -220,6 +226,7 @@ var catalogs = map[string]NativeStrings{
 		TrayPasteClipboard:    "Bild aus Zwischenablage",
 		TrayScrollCapture:     "Scroll-Aufnahme",
 		TrayToggleOrb:         "Schwebende Leiste ein-/ausblenden",
+		TrayOpenLogs:          "Diagnoseprotokolle öffnen",
 		TrayQuit:              "Handraw Mark beenden",
 		OrbSnip:               "Bereich / Fenster aufnehmen\tAlt+Shift+A",
 		OrbPasteClipboard:     "Aus Zwischenablage einfügen\tAlt+Shift+W",
@@ -246,6 +253,7 @@ var catalogs = map[string]NativeStrings{
 		TrayPasteClipboard:    "Coller depuis le presse-papiers",
 		TrayScrollCapture:     "Capture défilante",
 		TrayToggleOrb:         "Afficher / Masquer la barre flottante",
+		TrayOpenLogs:          "Ouvrir les journaux de diagnostic",
 		TrayQuit:              "Quitter Handraw Mark",
 		OrbSnip:               "Capturer zone / fenêtre\tAlt+Shift+A",
 		OrbPasteClipboard:     "Coller du presse-papiers\tAlt+Shift+W",
@@ -272,6 +280,7 @@ var catalogs = map[string]NativeStrings{
 		TrayPasteClipboard:    "Pegar imagen del portapapeles",
 		TrayScrollCapture:     "Captura con desplazamiento",
 		TrayToggleOrb:         "Mostrar / Ocultar barra flotante",
+		TrayOpenLogs:          "Abrir registros de diagnóstico",
 		TrayQuit:              "Salir de Handraw Mark",
 		OrbSnip:               "Capturar área / ventana\tAlt+Shift+A",
 		OrbPasteClipboard:     "Pegar del portapapeles\tAlt+Shift+W",
@@ -298,6 +307,7 @@ var catalogs = map[string]NativeStrings{
 		TrayPasteClipboard:    "Colar imagem da área de transferência",
 		TrayScrollCapture:     "Captura com rolagem",
 		TrayToggleOrb:         "Mostrar / Ocultar barra flutuante",
+		TrayOpenLogs:          "Abrir logs de diagnóstico",
 		TrayQuit:              "Sair do Handraw Mark",
 		OrbSnip:               "Capturar área / janela\tAlt+Shift+A",
 		OrbPasteClipboard:     "Colar da área de transferência\tAlt+Shift+W",
@@ -324,6 +334,7 @@ var catalogs = map[string]NativeStrings{
 		TrayPasteClipboard:    "Вставить из буфера обмена",
 		TrayScrollCapture:     "Длинный скриншот с прокруткой",
 		TrayToggleOrb:         "Показать / Скрыть плавающую панель",
+		TrayOpenLogs:          "Открыть журнал диагностики",
 		TrayQuit:              "Выйти из Handraw Mark",
 		OrbSnip:               "Снимок области / окна\tAlt+Shift+A",
 		OrbPasteClipboard:     "Вставить из буфера\tAlt+Shift+W",
@@ -350,6 +361,7 @@ var catalogs = map[string]NativeStrings{
 		TrayPasteClipboard:    "Incolla immagine dagli appunti",
 		TrayScrollCapture:     "Cattura a scorrimento",
 		TrayToggleOrb:         "Mostra / Nascondi barra mobile",
+		TrayOpenLogs:          "Apri log di diagnostica",
 		TrayQuit:              "Esci da Handraw Mark",
 		OrbSnip:               "Cattura area / finestra\tAlt+Shift+A",
 		OrbPasteClipboard:     "Incolla dagli appunti\tAlt+Shift+W",
@@ -376,6 +388,7 @@ var catalogs = map[string]NativeStrings{
 		TrayPasteClipboard:    "لصق صورة من الحافظة",
 		TrayScrollCapture:     "التقاط طويل بالتمرير",
 		TrayToggleOrb:         "إظهار / إخفاء الشريط العائم",
+		TrayOpenLogs:          "فتح سجلات التشخيص",
 		TrayQuit:              "إنهاء Handraw Mark",
 		OrbSnip:               "التقاط منطقة / نافذة\tAlt+Shift+A",
 		OrbPasteClipboard:     "لصق من الحافظة\tAlt+Shift+W",

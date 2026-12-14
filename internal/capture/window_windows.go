@@ -6,8 +6,8 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
-	"image"
 	"image/png"
+	"runtime"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -24,12 +24,10 @@ var (
 	procPrintWindow        = modUser32.NewProc("PrintWindow")
 	procSetProcessDpiAware = modUser32.NewProc("SetProcessDPIAware")
 
-	procCreateCompatibleDC     = modGdi32.NewProc("CreateCompatibleDC")
-	procCreateCompatibleBitmap = modGdi32.NewProc("CreateCompatibleBitmap")
-	procSelectObject           = modGdi32.NewProc("SelectObject")
-	procDeleteObject           = modGdi32.NewProc("DeleteObject")
-	procDeleteDC               = modGdi32.NewProc("DeleteDC")
-	procGetDIBits              = modGdi32.NewProc("GetDIBits")
+	procCreateCompatibleDC = modGdi32.NewProc("CreateCompatibleDC")
+	procSelectObject       = modGdi32.NewProc("SelectObject")
+	procDeleteObject       = modGdi32.NewProc("DeleteObject")
+	procDeleteDC           = modGdi32.NewProc("DeleteDC")
 )
 
 type rectWin struct {
@@ -67,6 +65,9 @@ func CaptureWindow(win targets.WindowInfo) (*CaptureResult, error) {
 	if win.Handle == 0 {
 		return nil, errors.New("invalid window handle")
 	}
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+
 	procSetProcessDpiAware.Call()
 
 	var r rectWin
@@ -80,25 +81,28 @@ func CaptureWindow(win targets.WindowInfo) (*CaptureResult, error) {
 		return nil, fmt.Errorf("window %q has empty dimensions (%dx%d)", win.Title, w, h)
 	}
 
-	hdcWin, _, _ := procGetWindowDC.Call(win.Handle)
+	hdcWin, _, callErr := procGetWindowDC.Call(win.Handle)
 	if hdcWin == 0 {
-		return nil, errors.New("GetWindowDC failed")
+		return nil, fmt.Errorf("GetWindowDC failed: %w", callErr)
 	}
 	defer procReleaseDC.Call(win.Handle, hdcWin)
 
-	hdcMem, _, _ := procCreateCompatibleDC.Call(hdcWin)
+	hdcMem, _, callErr := procCreateCompatibleDC.Call(hdcWin)
 	if hdcMem == 0 {
-		return nil, errors.New("CreateCompatibleDC failed")
+		return nil, fmt.Errorf("CreateCompatibleDC failed: %w", callErr)
 	}
 	defer procDeleteDC.Call(hdcMem)
 
-	hBmp, _, _ := procCreateCompatibleBitmap.Call(hdcWin, uintptr(w), uintptr(h))
-	if hBmp == 0 {
-		return nil, errors.New("CreateCompatibleBitmap failed")
+	hBmp, pix, err := createTopDownDIB32(hdcWin, w, h)
+	if err != nil {
+		return nil, err
 	}
 	defer procDeleteObject.Call(hBmp)
 
-	oldObj, _, _ := procSelectObject.Call(hdcMem, hBmp)
+	oldObj, _, callErr := procSelectObject.Call(hdcMem, hBmp)
+	if oldObj == 0 || oldObj == ^uintptr(0) {
+		return nil, fmt.Errorf("SelectObject window bitmap failed: %w", callErr)
+	}
 	defer procSelectObject.Call(hdcMem, oldObj)
 
 	printed, _, _ := procPrintWindow.Call(win.Handle, hdcMem, pwRenderFullContent)
@@ -109,40 +113,10 @@ func CaptureWindow(win targets.WindowInfo) (*CaptureResult, error) {
 			return nil, fmt.Errorf("PrintWindow failed for %q", win.Title)
 		}
 	}
+	procGdiFlush.Call()
 
-	bi := bitmapInfo{
-		BmiHeader: bitmapInfoHeader{
-			BiSize:        uint32(unsafe.Sizeof(bitmapInfoHeader{})),
-			BiWidth:       int32(w),
-			BiHeight:      -int32(h), // top-down DIB
-			BiPlanes:      1,
-			BiBitCount:    32,
-			BiCompression: biRGB,
-		},
-	}
-
-	buf := make([]byte, w*h*4)
-	lines, _, _ := procGetDIBits.Call(
-		hdcMem,
-		hBmp,
-		0,
-		uintptr(h),
-		uintptr(unsafe.Pointer(&buf[0])),
-		uintptr(unsafe.Pointer(&bi)),
-		dibRGBColors,
-	)
-	if lines == 0 {
-		return nil, errors.New("GetDIBits failed")
-	}
-
-	img := image.NewRGBA(image.Rect(0, 0, w, h))
-	for i := 0; i < len(buf); i += 4 {
-		// BGRA -> RGBA (force opaque alpha because PrintWindow alpha can be 0 on GDI surfaces)
-		img.Pix[i+0] = buf[i+2]
-		img.Pix[i+1] = buf[i+1]
-		img.Pix[i+2] = buf[i+0]
-		img.Pix[i+3] = 255
-	}
+	// BGRA -> RGBA (force opaque alpha because PrintWindow alpha can be 0 on GDI surfaces)
+	img := bgraToRGBA(pix, w, h)
 
 	var out bytes.Buffer
 	if err := png.Encode(&out, img); err != nil {

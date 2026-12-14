@@ -35,7 +35,7 @@ import (
 	"github.com/yang0/handraw-mark/web"
 )
 
-var Version = "1.1.9"
+var Version = "1.1.10"
 
 type multiFlag []string
 

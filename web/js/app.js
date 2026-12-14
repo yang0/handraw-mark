@@ -1492,7 +1492,7 @@
   let uiStateTimer = null;
   let uiStatePending = {};
   let uiRestoring = false;
-  let appVersion = '1.1.9';
+  let appVersion = '1.1.10';
 
   function syncBrandVersion() {
     const verTag = appVersion ? `v${String(appVersion).replace(/^v/, '')}` : '';
@@ -4223,7 +4223,7 @@
         appVersion = String(st.currentVersion).replace(/^v/, '');
         syncBrandVersion();
       }
-      if (curEl) curEl.textContent = st.currentVersion ? `v${st.currentVersion}` : 'v1.1.9';
+      if (curEl) curEl.textContent = st.currentVersion ? `v${st.currentVersion}` : 'v1.1.10';
       if (newEl) newEl.textContent = st.latestVersion ? `v${st.latestVersion}` : '';
 
       const notesEl = $('upd-notes');
@@ -4295,8 +4295,136 @@
       };
     }
     window.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') closeUpdateModal();
+      if (e.key === 'Escape') {
+        closeUpdateModal();
+        closeDiagnosticsModal();
+      }
     });
+
+    // Diagnostic Logs & User Feedback Modal
+    let latestDiagReport = null;
+    let clientErrCount = 0;
+    function sendClientDiagLog(level, source, message, detail) {
+      if (clientErrCount >= 20) return;
+      clientErrCount += 1;
+      fetch('/api/diagnostics/client-log', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          level: level || 'error',
+          source: source || 'main',
+          message: String(message || '').slice(0, 600),
+          detail: String(detail || '').slice(0, 600),
+        }),
+      }).catch(() => {});
+    }
+    window.addEventListener('error', (e) => {
+      sendClientDiagLog('error', 'main', e.message || 'uncaught error', `${e.filename || ''}:${e.lineno || 0}:${e.colno || 0}`);
+    });
+    window.addEventListener('unhandledrejection', (e) => {
+      const reason = e && e.reason;
+      sendClientDiagLog('error', 'main', (reason && reason.message) || String(reason || 'unhandled rejection'), reason && reason.stack ? String(reason.stack).slice(0, 400) : '');
+    });
+
+    function formatBytesShort(n) {
+      if (!n || n <= 0) return '0 B';
+      if (n < 1024) return `${n} B`;
+      if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+      return `${(n / (1024 * 1024)).toFixed(2)} MB`;
+    }
+    function renderDiagnosticsReport(rep) {
+      latestDiagReport = rep || null;
+      if ($('diag-ver')) $('diag-ver').textContent = (rep && rep.version) ? (String(rep.version).startsWith('v') ? rep.version : `v${rep.version}`) : '-';
+      if ($('diag-os')) $('diag-os').textContent = (rep && rep.osVersion) ? `${rep.osVersion} (${rep.arch || ''})` : '-';
+      if ($('diag-display')) $('diag-display').textContent = (rep && rep.display) || '-';
+      if ($('diag-path')) $('diag-path').textContent = (rep && rep.logPath) || '-';
+      if ($('diag-size')) $('diag-size').textContent = rep ? formatBytesShort(rep.logSize) : '';
+      const pre = $('diag-log-pre');
+      if (pre) {
+        pre.textContent = (rep && rep.tail && rep.tail.trim()) ? rep.tail : '暂无运行日志记录';
+        pre.scrollTop = pre.scrollHeight;
+      }
+    }
+    async function refreshDiagnostics() {
+      try {
+        const res = await fetch('/api/diagnostics', { cache: 'no-store' });
+        if (!res.ok) throw new Error('读取日志失败');
+        const rep = await res.json();
+        renderDiagnosticsReport(rep);
+      } catch (err) {
+        if ($('diag-log-pre')) $('diag-log-pre').textContent = `加载日志失败：${err.message || err}`;
+      }
+    }
+    function openDiagnosticsModal() {
+      const modal = $('diagnostics-modal');
+      if (!modal) return;
+      modal.classList.add('open');
+      refreshDiagnostics();
+    }
+    function closeDiagnosticsModal() {
+      const modal = $('diagnostics-modal');
+      if (modal) modal.classList.remove('open');
+    }
+    if ($('brand-ver')) {
+      $('brand-ver').onclick = openDiagnosticsModal;
+      $('brand-ver').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          openDiagnosticsModal();
+        }
+      });
+    }
+    if ($('diag-close')) $('diag-close').onclick = closeDiagnosticsModal;
+    if ($('diagnostics-modal')) {
+      $('diagnostics-modal').addEventListener('click', (e) => {
+        if (e.target === $('diagnostics-modal')) closeDiagnosticsModal();
+      });
+    }
+    if ($('diag-refresh')) $('diag-refresh').onclick = refreshDiagnostics;
+    if ($('diag-open-file')) {
+      $('diag-open-file').onclick = async () => {
+        try {
+          await api('/api/diagnostics/open', {});
+        } catch (err) {
+          showToast(err.message || '打开日志文件失败');
+        }
+      };
+    }
+    if ($('diag-clear')) {
+      $('diag-clear').onclick = async () => {
+        try {
+          const rep = await api('/api/diagnostics/clear', {});
+          renderDiagnosticsReport(rep);
+          showToast('运行日志已清空');
+        } catch (err) {
+          showToast(err.message || '清空日志失败');
+        }
+      };
+    }
+    if ($('diag-copy-report')) {
+      $('diag-copy-report').onclick = async () => {
+        if (!latestDiagReport) await refreshDiagnostics();
+        const text = (latestDiagReport && latestDiagReport.markdown) || '';
+        if (!text) return;
+        let copied = false;
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(text);
+            copied = true;
+          }
+        } catch (_) {}
+        if (!copied) {
+          try {
+            await api('/api/clipboard/text', { text });
+            copied = true;
+          } catch (err) {
+            showToast(err.message || '复制诊断报告失败');
+            return;
+          }
+        }
+        showToast('已复制诊断报告，可直接粘贴发送反馈');
+      };
+    }
 
     // Dedicated New Project Modal (accessible directly from Topbar + Project Hub)
     const updateNewProjPreview = () => {
@@ -4401,6 +4529,12 @@
         closeProjectMenu();
       } catch (err) { showToast(err.message); }
     };
+    if ($('proj-open-diag')) {
+      $('proj-open-diag').onclick = () => {
+        closeProjectMenu();
+        openDiagnosticsModal();
+      };
+    }
 
     // Dual view mode switcher
     $('mode-board').onclick = () => enterBoardMode();
