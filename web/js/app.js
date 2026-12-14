@@ -1131,8 +1131,16 @@
         const isMulti = selIds.length > 1;
         const menu = [];
         if (isMulti) {
+          const selItems = selIds
+            .map(id => (workspace.project && workspace.project.items || []).find(x => x.id === id))
+            .filter(Boolean);
           menu.push(
             { section: `已选 ${selIds.length} 张图卡` },
+            ...(selItems.length >= 2 ? [{
+              icon: 'grid',
+              label: `拼图（横拼 / 竖拼 / 宫格，${selItems.length} 张）…`,
+              action: () => openCollageModal(selItems, { source: 'slide', afterItemID: selIds[selIds.length - 1] }),
+            }] : []),
             { icon: 'copy', label: `复制所选卡片 (${selIds.length} 张)`, shortcut: 'Ctrl+C', action: () => copySlideSelection('copy', selIds) },
             { icon: 'cut', label: `剪切所选卡片 (${selIds.length} 张)`, shortcut: 'Ctrl+X', action: () => copySlideSelection('cut', selIds) },
           );
@@ -1492,7 +1500,7 @@
   let uiStateTimer = null;
   let uiStatePending = {};
   let uiRestoring = false;
-  let appVersion = '1.1.10';
+  let appVersion = '1.1.11';
 
   function syncBrandVersion() {
     const verTag = appVersion ? `v${String(appVersion).replace(/^v/, '')}` : '';
@@ -2074,6 +2082,11 @@
     });
     const distBtn = $('sel-align-dist');
     if (distBtn) distBtn.style.display = info.count >= 3 ? 'inline-flex' : 'none';
+    const colBtn = $('sel-collage');
+    if (colBtn) {
+      const imgCount = (info.entries || []).filter(e => e.kind === 'item').length;
+      colBtn.style.display = imgCount >= 2 ? 'inline-flex' : 'none';
+    }
   }
 
   async function duplicateBoardSelection() {
@@ -2429,6 +2442,20 @@
         });
       }
       items.push({ divider: true });
+    }
+
+    // Multi-Image Collage / Stitch action when 2+ image cards are selected
+    const selItems = (selection.entries || []).filter(e => e.kind === 'item' && e.obj).map(e => e.obj);
+    if (selItems.length >= 2) {
+      items.push(
+        { section: `多图拼图 (${selItems.length} 张)` },
+        {
+          icon: 'grid',
+          label: `拼图（横拼 / 竖拼 / 宫格，${selItems.length} 张）…`,
+          action: () => openCollageModal(selItems, { source: 'board' }),
+        },
+        { divider: true },
+      );
     }
 
     // Cross-Project Card Copy / Cut / Paste
@@ -4150,6 +4177,321 @@
     showToast(`批量生图完成：成功 ${okCount} 张${failCount ? `，失败 ${failCount} 张` : ''}`);
   }
 
+  // Multi-Image Collage / Stitch Studio Modal
+  const collageState = {
+    open: false,
+    source: 'board', // 'board' | 'slide'
+    afterItemID: '',
+    items: [],        // ordered array of prepared entries
+    mode: 'horizontal', // 'horizontal' | 'vertical' | 'grid'
+    columns: 2,
+    fit: 'normalize', // 'normalize' | 'original'
+    gap: 12,
+    bg: '#FFFDF9',
+    includeAnnotations: true,
+    outerPadding: true,
+    rounded: true,
+    userReordered: false,
+    busy: false,
+    loadSeq: 0,
+  };
+
+  function itemHasVisualEdits(item) {
+    const doc = item && item.doc;
+    if (!doc) return false;
+    const hasAnn = Array.isArray(doc.annotations) && doc.annotations.length > 0;
+    const frame = (doc.canvas && doc.canvas.frame) || 'none';
+    const pad = (doc.canvas && doc.canvas.padding) || 0;
+    return hasAnn || frame !== 'none' || pad > 0;
+  }
+
+  function getCollageRenderEntries() {
+    return collageState.items.map(rec => {
+      const useAnn = collageState.includeAnnotations && rec.annSource;
+      const src = useAnn ? rec.annSource : rec.rawImg;
+      const w = useAnn ? rec.annW : rec.rawW;
+      const h = useAnn ? rec.annH : rec.rawH;
+      return { id: rec.item.id, title: rec.item.title || '', source: src, width: w, height: h };
+    }).filter(e => e.source && e.width > 0 && e.height > 0);
+  }
+
+  function getCollageTitle() {
+    const modeLabel = collageState.mode === 'vertical' ? '竖拼' : (collageState.mode === 'grid' ? '宫格拼图' : '横拼');
+    return `${modeLabel}-${collageState.items.length}张`;
+  }
+
+  function syncCollageControlUI() {
+    const setSegActive = (wrapId, attr, val) => {
+      const wrap = $(wrapId);
+      if (!wrap) return;
+      wrap.querySelectorAll('button').forEach(b => {
+        b.classList.toggle('active', String(b.dataset[attr]) === String(val));
+      });
+    };
+    setSegActive('col-mode-seg', 'mode', collageState.mode);
+    setSegActive('col-cols-seg', 'cols', collageState.columns);
+    setSegActive('col-fit-seg', 'fit', collageState.fit);
+    setSegActive('col-gap-seg', 'gap', collageState.gap);
+    const isGrid = collageState.mode === 'grid';
+    if (!isGrid && collageState.fit === 'justify') {
+      collageState.fit = 'normalize';
+    }
+    const colsGroup = $('col-grid-cols-group');
+    if (colsGroup) colsGroup.style.display = isGrid ? 'flex' : 'none';
+    const justBtn = $('col-fit-justify');
+    if (justBtn) justBtn.style.display = isGrid ? 'inline-flex' : 'none';
+    const normBtn = $('col-fit-norm');
+    if (normBtn) {
+      const label = isGrid ? '严格对齐' : '自适应对齐';
+      normBtn.textContent = window.I18N ? window.I18N.tr(label) : label;
+    }
+    setSegActive('col-fit-seg', 'fit', collageState.fit);
+    const bgWrap = $('col-bg-swatches');
+    if (bgWrap) {
+      bgWrap.querySelectorAll('button').forEach(b => {
+        b.classList.toggle('active', b.dataset.bg === collageState.bg);
+      });
+    }
+    if ($('col-opt-ann')) $('col-opt-ann').checked = collageState.includeAnnotations;
+    if ($('col-opt-pad')) $('col-opt-pad').checked = collageState.outerPadding;
+    if ($('col-opt-round')) $('col-opt-round').checked = collageState.rounded;
+  }
+
+  function renderCollagePreview() {
+    const canvas = $('col-preview-canvas');
+    if (!canvas || !window.HandrawCollage) return;
+    const entries = getCollageRenderEntries();
+    if (entries.length === 0) {
+      if ($('col-meta-pill')) $('col-meta-pill').textContent = `${collageState.items.length} 张`;
+      return;
+    }
+    const layout = window.HandrawCollage.renderToCanvas(canvas, entries, {
+      mode: collageState.mode,
+      columns: collageState.columns,
+      fit: collageState.fit,
+      gap: collageState.gap,
+      bg: collageState.bg,
+      outerPadding: collageState.outerPadding,
+      rounded: collageState.rounded,
+      maxPreviewDim: 1400,
+    });
+    if ($('col-meta-pill')) {
+      $('col-meta-pill').textContent = `${entries.length} 张 · ${layout.width} × ${layout.height} px`;
+    }
+  }
+
+  let dragThumbIdx = -1;
+  function renderCollageOrderStrip() {
+    const strip = $('col-order-strip');
+    if (!strip) return;
+    strip.innerHTML = '';
+    collageState.items.forEach((rec, idx) => {
+      const card = document.createElement('div');
+      card.className = 'collage-thumb';
+      card.draggable = true;
+      card.title = rec.item.title || `图片 ${idx + 1}`;
+
+      const badge = document.createElement('span');
+      badge.className = 'collage-thumb-badge';
+      badge.textContent = String(idx + 1);
+
+      const img = document.createElement('img');
+      img.className = 'collage-thumb-img';
+      img.src = rec.thumbUrl;
+      img.alt = rec.item.title || '';
+      img.draggable = false;
+
+      const actions = document.createElement('div');
+      actions.className = 'collage-thumb-actions';
+
+      const prevBtn = document.createElement('button');
+      prevBtn.type = 'button';
+      prevBtn.className = 'collage-thumb-btn';
+      prevBtn.textContent = '←';
+      prevBtn.title = '前移一位';
+      prevBtn.disabled = idx === 0;
+      prevBtn.onclick = (e) => {
+        e.stopPropagation();
+        if (idx <= 0) return;
+        const tmp = collageState.items[idx - 1];
+        collageState.items[idx - 1] = collageState.items[idx];
+        collageState.items[idx] = tmp;
+        collageState.userReordered = true;
+        renderCollageOrderStrip();
+        renderCollagePreview();
+      };
+
+      const nextBtn = document.createElement('button');
+      nextBtn.type = 'button';
+      nextBtn.className = 'collage-thumb-btn';
+      nextBtn.textContent = '→';
+      nextBtn.title = '后移一位';
+      nextBtn.disabled = idx === collageState.items.length - 1;
+      nextBtn.onclick = (e) => {
+        e.stopPropagation();
+        if (idx >= collageState.items.length - 1) return;
+        const tmp = collageState.items[idx + 1];
+        collageState.items[idx + 1] = collageState.items[idx];
+        collageState.items[idx] = tmp;
+        collageState.userReordered = true;
+        renderCollageOrderStrip();
+        renderCollagePreview();
+      };
+
+      actions.append(prevBtn, nextBtn);
+      card.append(badge, img, actions);
+
+      card.addEventListener('dragstart', (e) => {
+        dragThumbIdx = idx;
+        card.classList.add('dragging');
+        if (e.dataTransfer) {
+          e.dataTransfer.effectAllowed = 'move';
+          e.dataTransfer.setData('text/plain', String(idx));
+        }
+      });
+      card.addEventListener('dragend', () => {
+        dragThumbIdx = -1;
+        strip.querySelectorAll('.collage-thumb').forEach(el => el.classList.remove('dragging', 'drag-over'));
+      });
+      card.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        if (dragThumbIdx >= 0 && dragThumbIdx !== idx) {
+          card.classList.add('drag-over');
+        }
+      });
+      card.addEventListener('dragleave', () => card.classList.remove('drag-over'));
+      card.addEventListener('drop', (e) => {
+        e.preventDefault();
+        card.classList.remove('drag-over');
+        if (dragThumbIdx < 0 || dragThumbIdx === idx) return;
+        const [moved] = collageState.items.splice(dragThumbIdx, 1);
+        collageState.items.splice(idx, 0, moved);
+        collageState.userReordered = true;
+        dragThumbIdx = -1;
+        renderCollageOrderStrip();
+        renderCollagePreview();
+      });
+
+      strip.appendChild(card);
+    });
+  }
+
+  function closeCollageModal() {
+    collageState.open = false;
+    const modal = $('collage-modal');
+    if (modal) modal.classList.remove('open');
+  }
+
+  async function openCollageModal(items, opts = {}) {
+    const list = (items || []).filter(Boolean);
+    if (list.length < 2) {
+      showToast('请先选中至少 2 张图片再拼图');
+      return;
+    }
+    if (!window.HandrawCollage) {
+      showToast('拼图模块未加载');
+      return;
+    }
+    const seq = ++collageState.loadSeq;
+    collageState.open = true;
+    collageState.source = opts.source || 'board';
+    collageState.afterItemID = opts.afterItemID || '';
+    collageState.mode = 'horizontal';
+    collageState.columns = window.HandrawCollage.autoGridColumns(list.length);
+    collageState.fit = 'normalize';
+    collageState.gap = 12;
+    collageState.bg = '#FFFDF9';
+    collageState.includeAnnotations = true;
+    collageState.outerPadding = true;
+    collageState.rounded = true;
+    collageState.userReordered = collageState.source === 'slide';
+    collageState.busy = false;
+
+    const ordered = collageState.userReordered
+      ? list.slice()
+      : window.HandrawCollage.sortItemsForMode(list, collageState.mode);
+
+    collageState.items = ordered.map(item => ({
+      item,
+      thumbUrl: `/api/items/${encodeURIComponent(item.id)}/asset`,
+      rawImg: null,
+      rawW: (item.doc && item.doc.canvas && item.doc.canvas.width) || item.width || 0,
+      rawH: (item.doc && item.doc.canvas && item.doc.canvas.height) || item.height || 0,
+      annSource: null,
+      annW: 0,
+      annH: 0,
+    }));
+
+    syncCollageControlUI();
+    renderCollageOrderStrip();
+    const modal = $('collage-modal');
+    if (modal) modal.classList.add('open');
+    if ($('col-loading')) $('col-loading').style.display = 'flex';
+    if ($('col-meta-pill')) $('col-meta-pill').textContent = `${ordered.length} 张 · 准备中…`;
+
+    try {
+      await ensureFonts();
+      const stamp = Date.now();
+      await Promise.all(collageState.items.map(async (rec) => {
+        const url = `/api/items/${encodeURIComponent(rec.item.id)}/asset?t=${stamp}`;
+        const img = await loadImage(url);
+        rec.rawImg = img;
+        rec.rawW = img.naturalWidth || img.width || rec.rawW || 1;
+        rec.rawH = img.naturalHeight || img.height || rec.rawH || 1;
+        if (itemHasVisualEdits(rec.item) && window.HandrawRenderer) {
+          if (window.HandrawRenderer.preloadDocumentAssets) {
+            await window.HandrawRenderer.preloadDocumentAssets(rec.item.doc);
+          }
+          const off = document.createElement('canvas');
+          const docW = (rec.item.doc && rec.item.doc.canvas && rec.item.doc.canvas.width) || rec.rawW;
+          const dpr = Math.max(1, Math.min(2, rec.rawW / Math.max(1, docW) || 2));
+          window.HandrawRenderer.renderDocument(off, img, rec.item.doc, dpr);
+          rec.annSource = off;
+          rec.annW = off.width;
+          rec.annH = off.height;
+        } else {
+          rec.annSource = img;
+          rec.annW = rec.rawW;
+          rec.annH = rec.rawH;
+        }
+      }));
+    } catch (err) {
+      if (seq === collageState.loadSeq) {
+        showToast('加载拼图图片失败：' + (err.message || err));
+      }
+    } finally {
+      if (seq === collageState.loadSeq) {
+        if ($('col-loading')) $('col-loading').style.display = 'none';
+        renderCollagePreview();
+      }
+    }
+  }
+
+  function renderFullResCollageDataURL() {
+    const entries = getCollageRenderEntries();
+    if (entries.length < 2) throw new Error('至少需要 2 张有效图片');
+    const off = document.createElement('canvas');
+    const layout = window.HandrawCollage.renderToCanvas(off, entries, {
+      mode: collageState.mode,
+      columns: collageState.columns,
+      fit: collageState.fit,
+      gap: collageState.gap,
+      bg: collageState.bg,
+      outerPadding: collageState.outerPadding,
+      rounded: collageState.rounded,
+      maxPreviewDim: 0,
+    });
+    return { dataUrl: off.toDataURL('image/png'), width: layout.width, height: layout.height };
+  }
+
+  function setCollageBusy(flag) {
+    collageState.busy = flag;
+    ['col-add-board', 'col-copy-clip', 'col-export-png'].forEach(id => {
+      const b = $(id);
+      if (b) b.disabled = flag;
+    });
+  }
+
   function bindUI() {
     // 12-Language Switcher (Topbar Globe Button)
     const syncLanguageUI = () => {
@@ -4223,7 +4565,7 @@
         appVersion = String(st.currentVersion).replace(/^v/, '');
         syncBrandVersion();
       }
-      if (curEl) curEl.textContent = st.currentVersion ? `v${st.currentVersion}` : 'v1.1.10';
+      if (curEl) curEl.textContent = st.currentVersion ? `v${st.currentVersion}` : 'v1.1.11';
       if (newEl) newEl.textContent = st.latestVersion ? `v${st.latestVersion}` : '';
 
       const notesEl = $('upd-notes');
@@ -4298,6 +4640,7 @@
       if (e.key === 'Escape') {
         closeUpdateModal();
         closeDiagnosticsModal();
+        closeCollageModal();
       }
     });
 
@@ -4941,6 +5284,198 @@
       }
     };
     $('sel-wrap-section').onclick = () => addBoardSection();
+    if ($('sel-collage')) {
+      $('sel-collage').onclick = () => {
+        if (!board) return;
+        const info = board.getSelectionInfo();
+        const selItems = (info && info.entries || []).filter(e => e.kind === 'item' && e.obj).map(e => e.obj);
+        if (selItems.length < 2) {
+          showToast('请先在画布中选中至少 2 张图片');
+          return;
+        }
+        openCollageModal(selItems, { source: 'board' });
+      };
+    }
+
+    // Collage Studio Modal event bindings
+    if ($('col-close')) $('col-close').onclick = closeCollageModal;
+    if ($('col-cancel')) $('col-cancel').onclick = closeCollageModal;
+    if ($('collage-modal')) {
+      $('collage-modal').addEventListener('click', (e) => {
+        if (e.target === $('collage-modal')) closeCollageModal();
+      });
+    }
+    if ($('col-mode-seg')) {
+      $('col-mode-seg').querySelectorAll('button').forEach(btn => {
+        btn.onclick = () => {
+          const nextMode = btn.dataset.mode || 'horizontal';
+          collageState.mode = nextMode;
+          if (!collageState.userReordered && collageState.source === 'board' && window.HandrawCollage) {
+            const sortedItems = window.HandrawCollage.sortItemsForMode(
+              collageState.items.map(r => r.item),
+              nextMode,
+            );
+            const byId = new Map(collageState.items.map(r => [r.item.id, r]));
+            collageState.items = sortedItems.map(it => byId.get(it.id)).filter(Boolean);
+            renderCollageOrderStrip();
+          }
+          syncCollageControlUI();
+          renderCollagePreview();
+        };
+      });
+    }
+    if ($('col-cols-seg')) {
+      $('col-cols-seg').querySelectorAll('button').forEach(btn => {
+        btn.onclick = () => {
+          collageState.columns = Number(btn.dataset.cols) || 2;
+          syncCollageControlUI();
+          renderCollagePreview();
+        };
+      });
+    }
+    if ($('col-fit-seg')) {
+      $('col-fit-seg').querySelectorAll('button').forEach(btn => {
+        btn.onclick = () => {
+          collageState.fit = btn.dataset.fit || 'normalize';
+          syncCollageControlUI();
+          renderCollagePreview();
+        };
+      });
+    }
+    if ($('col-gap-seg')) {
+      $('col-gap-seg').querySelectorAll('button').forEach(btn => {
+        btn.onclick = () => {
+          collageState.gap = Number(btn.dataset.gap) || 0;
+          syncCollageControlUI();
+          renderCollagePreview();
+        };
+      });
+    }
+    if ($('col-bg-swatches')) {
+      $('col-bg-swatches').querySelectorAll('button').forEach(btn => {
+        btn.onclick = () => {
+          collageState.bg = btn.dataset.bg || '#FFFDF9';
+          syncCollageControlUI();
+          renderCollagePreview();
+        };
+      });
+    }
+    if ($('col-opt-ann')) {
+      $('col-opt-ann').onchange = (e) => {
+        collageState.includeAnnotations = Boolean(e.target.checked);
+        renderCollagePreview();
+      };
+    }
+    if ($('col-opt-pad')) {
+      $('col-opt-pad').onchange = (e) => {
+        collageState.outerPadding = Boolean(e.target.checked);
+        renderCollagePreview();
+      };
+    }
+    if ($('col-opt-round')) {
+      $('col-opt-round').onchange = (e) => {
+        collageState.rounded = Boolean(e.target.checked);
+        renderCollagePreview();
+      };
+    }
+
+    if ($('col-copy-clip')) {
+      $('col-copy-clip').onclick = async () => {
+        if (collageState.busy) return;
+        setCollageBusy(true);
+        try {
+          const { dataUrl } = renderFullResCollageDataURL();
+          await api('/api/clipboard', { pngBase64: dataUrl });
+          showToast('已复制高清拼图到剪贴板');
+        } catch (err) {
+          showToast('复制拼图失败：' + (err.message || err));
+        } finally {
+          setCollageBusy(false);
+        }
+      };
+    }
+
+    if ($('col-export-png')) {
+      $('col-export-png').onclick = async () => {
+        if (collageState.busy) return;
+        setCollageBusy(true);
+        try {
+          const { dataUrl } = renderFullResCollageDataURL();
+          const title = getCollageTitle();
+          const res = await api('/api/items/export', {
+            itemId: '',
+            title,
+            pngBase64: dataUrl,
+            saveAs: false,
+          });
+          if (res && res.path) lastExportedPath = res.path;
+          showToast('已导出拼图到 exports：' + (res && res.path ? res.path : ''));
+        } catch (err) {
+          showToast('导出拼图失败：' + (err.message || err));
+        } finally {
+          setCollageBusy(false);
+        }
+      };
+    }
+
+    if ($('col-add-board')) {
+      $('col-add-board').onclick = async () => {
+        if (collageState.busy) return;
+        setCollageBusy(true);
+        setAutoSaveStatus('saving');
+        try {
+          const { dataUrl } = renderFullResCollageDataURL();
+          const title = getCollageTitle();
+          const payload = {
+            name: `${title}.png`,
+            base64: dataUrl,
+          };
+          if (collageState.source === 'board') {
+            let maxRight = -Infinity;
+            let minY = Infinity;
+            for (const rec of collageState.items) {
+              const it = rec.item;
+              const ix = Number.isFinite(it.boardX) ? it.boardX : (Number.isFinite(it.x) ? it.x : 0);
+              const iy = Number.isFinite(it.boardY) ? it.boardY : (Number.isFinite(it.y) ? it.y : 0);
+              const sc = Number.isFinite(it.boardScale) && it.boardScale > 0 ? it.boardScale : 1;
+              const iw = ((it.doc && it.doc.canvas && it.doc.canvas.width) || it.width || 480) * sc;
+              if (ix + iw > maxRight) maxRight = ix + iw;
+              if (iy < minY) minY = iy;
+            }
+            if (Number.isFinite(maxRight) && Number.isFinite(minY)) {
+              payload.boardX = Math.round(maxRight + 72);
+              payload.boardY = Math.round(minY);
+            }
+          } else if (collageState.afterItemID) {
+            payload.afterItemId = collageState.afterItemID;
+          }
+
+          const res = await api('/api/items/upload', payload);
+          const addedItem = res && res.addedItem;
+          const ws = await api('/api/workspace');
+          await applyWorkspace(ws, true);
+          setAutoSaveStatus('saved');
+          closeCollageModal();
+
+          if (addedItem) {
+            if (viewMode === 'focus' && collageState.source === 'slide') {
+              await enterFocusMode(addedItem.id);
+              showToast(`已生成「${title}」并加入项目`);
+            } else if (board) {
+              board.selected.clear();
+              board.selected.add(`item:${addedItem.id}`);
+              board._notifySelection();
+              showToast(`已生成「${title}」加入画布（双击可继续标注）`);
+            }
+          }
+        } catch (err) {
+          setAutoSaveStatus('saved');
+          showToast('生成拼图失败：' + (err.message || err));
+        } finally {
+          setCollageBusy(false);
+        }
+      };
+    }
     $('btn-stickers-board').onclick = () => openStickerModal('library');
     $('btn-stickers-focus').onclick = () => openStickerModal('library');
 

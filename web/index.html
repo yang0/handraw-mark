@@ -18,7 +18,7 @@
           <div class="brand-wordmark">
             <div class="brand-name-row">
               <span class="brand-name">手绘图注</span>
-              <span class="brand-ver" id="brand-ver" data-no-i18n role="button" tabindex="0" title="点击查看运行日志与环境信息，方便反馈问题">v1.1.10</span>
+              <span class="brand-ver" id="brand-ver" data-no-i18n role="button" tabindex="0" title="点击查看运行日志与环境信息，方便反馈问题">v1.1.11</span>
             </div>
             <svg class="brand-swoosh" width="66" height="6" viewBox="0 0 66 6" fill="none">
               <path d="M2 4.3C18 1.5 46 1.2 64 3.4" stroke="#B74227" stroke-width="2" stroke-linecap="round"/>
@@ -248,6 +248,14 @@
           <button class="sel-btn" id="sel-wrap-section" title="用组织区域框把选中元素框选归类 (F)">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><rect x="3" y="5" width="18" height="16" rx="3" fill="#DCFCE7" stroke="#1F7A4D" stroke-width="1.85" stroke-dasharray="3.5 2.5"/><rect x="5" y="2.5" width="8" height="4.5" rx="2" fill="#1F7A4D"/></svg>
             <span>框选组织</span>
+          </button>
+          <button class="sel-btn" id="sel-collage" style="display:none;" title="将选中的多张图片拼成横图、竖图或宫格拼图">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+              <rect x="3" y="4" width="8" height="16" rx="2" fill="#FCE6DF" stroke="#C94B30" stroke-width="1.8"/>
+              <rect x="13" y="4" width="8" height="7" rx="2" fill="#FEF3C7" stroke="#D97706" stroke-width="1.8"/>
+              <rect x="13" y="13" width="8" height="7" rx="2" fill="#DBEAFE" stroke="#2563EB" stroke-width="1.8"/>
+            </svg>
+            <span>拼图</span>
           </button>
           <button class="sel-btn" id="sel-group" title="组合选中元素 (Ctrl+G)">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><rect x="3" y="3" width="8" height="8" rx="2" fill="#FEF3C7" stroke="#D97706" stroke-width="1.85"/><rect x="13" y="13" width="8" height="8" rx="2" fill="#FCE6DF" stroke="#C94B30" stroke-width="1.85"/><path d="M11 7h4a2 2 0 0 1 2 2v4M7 11v4a2 2 0 0 0 2 2h4" stroke="#7C3AED" stroke-width="1.8" stroke-linecap="round"/></svg>
@@ -1384,7 +1392,7 @@
       <div class="upd-ver-row">
         <div class="upd-ver-box">
           <span class="upd-ver-lbl">当前版本</span>
-          <strong class="upd-ver-num" id="upd-cur-ver" data-no-i18n>v1.1.10</strong>
+          <strong class="upd-ver-num" id="upd-cur-ver" data-no-i18n>v1.1.11</strong>
         </div>
         <span class="upd-ver-arrow">→</span>
         <div class="upd-ver-box latest">
@@ -1474,6 +1482,117 @@
     </div>
   </div>
 
+  <!-- Multi-Image Collage / Stitch Studio Modal -->
+  <div class="modal-backdrop" id="collage-modal">
+    <div class="modal collage-modal">
+      <div class="modal-head">
+        <div class="bar-group">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+            <rect x="3" y="4" width="8" height="16" rx="2" fill="#FCE6DF" stroke="#C94B30" stroke-width="1.85"/>
+            <rect x="13" y="4" width="8" height="7" rx="2" fill="#FEF3C7" stroke="#D97706" stroke-width="1.85"/>
+            <rect x="13" y="13" width="8" height="7" rx="2" fill="#DBEAFE" stroke="#2563EB" stroke-width="1.85"/>
+          </svg>
+          <h3>多图拼图</h3>
+          <span class="collage-meta-pill" id="col-meta-pill" data-no-i18n>-</span>
+        </div>
+        <button class="btn" id="col-close" type="button">关闭</button>
+      </div>
+
+      <div class="collage-body">
+        <div class="collage-stage-col">
+          <div class="collage-preview-stage" id="col-preview-stage">
+            <canvas id="col-preview-canvas"></canvas>
+            <div class="collage-loading" id="col-loading" style="display:none;">正在准备图片…</div>
+          </div>
+          <div class="collage-order-wrap">
+            <div class="collage-order-hdr">
+              <span>拼接顺序</span>
+              <span class="collage-order-hint">拖拽缩略图或点击左右箭头调整</span>
+            </div>
+            <div class="collage-order-strip" id="col-order-strip"></div>
+          </div>
+        </div>
+
+        <div class="collage-controls">
+          <div class="collage-ctrl-group">
+            <label class="collage-ctrl-label">拼接方向</label>
+            <div class="collage-seg" id="col-mode-seg">
+              <button class="collage-seg-btn active" type="button" data-mode="horizontal" title="从左到右横向拼接">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><rect x="3" y="5" width="7.5" height="14" rx="1.8" stroke="currentColor" stroke-width="2"/><rect x="13.5" y="5" width="7.5" height="14" rx="1.8" stroke="currentColor" stroke-width="2"/></svg>
+                <span>横拼</span>
+              </button>
+              <button class="collage-seg-btn" type="button" data-mode="vertical" title="从上到下纵向拼接">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><rect x="5" y="3" width="14" height="7.5" rx="1.8" stroke="currentColor" stroke-width="2"/><rect x="5" y="13.5" width="14" height="7.5" rx="1.8" stroke="currentColor" stroke-width="2"/></svg>
+                <span>竖拼</span>
+              </button>
+              <button class="collage-seg-btn" type="button" data-mode="grid" title="多行多列宫格拼图">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5" stroke="currentColor" stroke-width="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5" stroke="currentColor" stroke-width="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5" stroke="currentColor" stroke-width="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5" stroke="currentColor" stroke-width="2"/></svg>
+                <span>宫格</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="collage-ctrl-group" id="col-grid-cols-group" style="display:none;">
+            <label class="collage-ctrl-label">宫格列数</label>
+            <div class="collage-seg" id="col-cols-seg">
+              <button class="collage-seg-btn active" type="button" data-cols="2">2 列</button>
+              <button class="collage-seg-btn" type="button" data-cols="3">3 列</button>
+              <button class="collage-seg-btn" type="button" data-cols="4">4 列</button>
+            </div>
+          </div>
+
+          <div class="collage-ctrl-group">
+            <label class="collage-ctrl-label">尺寸对齐</label>
+            <div class="collage-seg" id="col-fit-seg">
+              <button class="collage-seg-btn active" type="button" data-fit="normalize" id="col-fit-norm" title="统一整齐对齐，横竖严丝合缝无拼缝">自适应对齐</button>
+              <button class="collage-seg-btn" type="button" data-fit="justify" id="col-fit-justify" style="display:none;" title="按行等高铺满，完整保留画面不裁切">完整不裁</button>
+              <button class="collage-seg-btn" type="button" data-fit="original" title="保留各自原始像素大小，居中排版">原尺寸</button>
+            </div>
+          </div>
+
+          <div class="collage-ctrl-group">
+            <label class="collage-ctrl-label">图片间距</label>
+            <div class="collage-seg" id="col-gap-seg">
+              <button class="collage-seg-btn" type="button" data-gap="0">无</button>
+              <button class="collage-seg-btn active" type="button" data-gap="12">紧凑</button>
+              <button class="collage-seg-btn" type="button" data-gap="24">舒展</button>
+            </div>
+          </div>
+
+          <div class="collage-ctrl-group">
+            <label class="collage-ctrl-label">画布底色</label>
+            <div class="collage-swatches" id="col-bg-swatches">
+              <button class="collage-swatch active" type="button" data-bg="#FFFDF9" title="手绘纸白 (#FFFDF9)" style="background:#FFFDF9;"></button>
+              <button class="collage-swatch" type="button" data-bg="#FFFFFF" title="纯白 (#FFFFFF)" style="background:#FFFFFF;"></button>
+              <button class="collage-swatch" type="button" data-bg="#1C1917" title="深炭黑 (#1C1917)" style="background:#1C1917;"></button>
+              <button class="collage-swatch collage-swatch-trans" type="button" data-bg="transparent" title="透明背景"></button>
+            </div>
+          </div>
+
+          <div class="collage-ctrl-group">
+            <label class="collage-ctrl-label">画面细节</label>
+            <div class="collage-checks">
+              <label class="collage-check"><input type="checkbox" id="col-opt-ann" checked><span>包含已有手绘标注</span></label>
+              <label class="collage-check"><input type="checkbox" id="col-opt-pad" checked><span>外边距留白</span></label>
+              <label class="collage-check"><input type="checkbox" id="col-opt-round" checked><span>图片微圆角</span></label>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <div class="bar-group">
+          <button class="btn btn-outline" id="col-export-png" type="button" title="直接导出高清 PNG 到当前项目 exports 目录">导出 PNG</button>
+          <button class="btn btn-outline" id="col-copy-clip" type="button" title="不新增画布卡片，直接复制高清拼图到剪贴板">仅复制到剪贴板</button>
+        </div>
+        <div class="modal-footer-right">
+          <button class="btn" id="col-cancel" type="button">取消</button>
+          <button class="btn btn-primary" id="col-add-board" type="button" title="保留原图，在画布旁生成一张全新拼图卡，双击可继续跨图标注">生成拼图加入画布</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div class="ctx-menu" id="ctx-menu"></div>
   <div class="card-clip-bar" id="card-clip-bar" style="display:none;">
     <span class="card-clip-dot" id="card-clip-dot"></span>
@@ -1490,6 +1609,7 @@
   <script src="/js/editor.js"></script>
   <script src="/js/gif_timeline.js"></script>
   <script src="/js/mp4_muxer.js"></script>
+  <script src="/js/collage.js"></script>
   <script src="/js/app.js"></script>
 </body>
 </html>

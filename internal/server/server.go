@@ -1244,6 +1244,7 @@ func (s *Server) handleExportItem(w http.ResponseWriter, r *http.Request) {
 	}
 	var req struct {
 		ItemID           string              `json:"itemId"`
+		Title            string              `json:"title,omitempty"`
 		Doc              schema.Document     `json:"doc"`
 		PNGBase64        string              `json:"pngBase64"`
 		MP4Base64        string              `json:"mp4Base64,omitempty"`
@@ -1431,7 +1432,16 @@ func (s *Server) handleExportItem(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	outPath, err := s.projects.SaveItemExportPNG(req.ItemID, req.Doc, pngBytes, customPath)
+	var outPath string
+	if strings.TrimSpace(req.ItemID) == "" {
+		title := strings.TrimSpace(req.Title)
+		if title == "" {
+			title = strings.TrimSpace(req.Doc.Canvas.Title)
+		}
+		outPath, err = s.projects.SaveStandaloneExportPNG(title, pngBytes, customPath)
+	} else {
+		outPath, err = s.projects.SaveItemExportPNG(req.ItemID, req.Doc, pngBytes, customPath)
+	}
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]any{"error": err.Error()})
 		return

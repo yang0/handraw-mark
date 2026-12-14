@@ -3207,6 +3207,291 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
   user-select: text;
 }
 
+/* Multi-Image Collage / Stitch Studio Modal */
+.collage-modal {
+  width: 900px;
+  max-width: 94vw;
+}
+.collage-meta-pill {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11.5px;
+  color: var(--ink-muted);
+  background: var(--bg-soft);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 2px 9px;
+}
+.collage-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 268px;
+  gap: 16px;
+  align-items: start;
+}
+.collage-stage-col {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.collage-preview-stage {
+  position: relative;
+  height: 390px;
+  border-radius: 12px;
+  border: 1px solid var(--line-strong);
+  background-color: #EFEAE0;
+  background-image:
+    linear-gradient(45deg, rgba(30, 27, 24, 0.045) 25%, transparent 25%),
+    linear-gradient(-45deg, rgba(30, 27, 24, 0.045) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, rgba(30, 27, 24, 0.045) 75%),
+    linear-gradient(-45deg, transparent 75%, rgba(30, 27, 24, 0.045) 75%);
+  background-size: 16px 16px;
+  background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+  overflow: hidden;
+}
+.collage-preview-stage canvas {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  border-radius: 6px;
+  box-shadow: 0 8px 24px rgba(30, 27, 24, 0.14);
+}
+.collage-loading {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 253, 249, 0.78);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+  backdrop-filter: blur(2px);
+}
+.collage-order-wrap {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 8px 10px;
+}
+.collage-order-hdr {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 6px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.collage-order-hint {
+  font-weight: 400;
+  color: var(--ink-muted);
+}
+.collage-order-strip {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+.collage-thumb {
+  position: relative;
+  flex: 0 0 auto;
+  width: 78px;
+  border-radius: 8px;
+  border: 1.5px solid var(--line-strong);
+  background: #FFFDF9;
+  padding: 3px;
+  cursor: grab;
+  transition: transform 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
+  user-select: none;
+}
+.collage-thumb:hover {
+  border-color: var(--accent);
+  box-shadow: 0 3px 10px rgba(183, 66, 39, 0.14);
+}
+.collage-thumb.dragging {
+  opacity: 0.45;
+  transform: scale(0.96);
+}
+.collage-thumb.drag-over {
+  border-color: #2563EB;
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.25);
+}
+.collage-thumb-img {
+  width: 100%;
+  height: 48px;
+  object-fit: cover;
+  border-radius: 5px;
+  display: block;
+  background: var(--bg-soft);
+}
+.collage-thumb-badge {
+  position: absolute;
+  top: 5px;
+  left: 5px;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: rgba(30, 27, 24, 0.78);
+  color: #FFFDF9;
+  font-size: 10px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.collage-thumb-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 3px;
+  gap: 2px;
+}
+.collage-thumb-btn {
+  appearance: none;
+  border: 1px solid var(--line);
+  background: var(--bg-soft);
+  color: var(--ink);
+  border-radius: 5px;
+  width: 24px;
+  height: 18px;
+  font-size: 11px;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.collage-thumb-btn:hover:not(:disabled) {
+  background: #FCE6DF;
+  border-color: rgba(183, 66, 39, 0.4);
+  color: var(--accent);
+}
+.collage-thumb-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.collage-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px;
+}
+.collage-ctrl-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.collage-ctrl-label {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--ink-muted);
+  margin: 0;
+}
+.collage-seg {
+  display: flex;
+  gap: 4px;
+  padding: 3px;
+  background: var(--bg-soft);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+.collage-seg-btn {
+  flex: 1 1 0;
+  min-width: 0;
+  appearance: none;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink-muted);
+  border-radius: 6px;
+  padding: 6px 4px;
+  font-size: 11.5px;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  white-space: nowrap;
+  transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+}
+.collage-seg-btn:hover {
+  color: var(--ink);
+}
+.collage-seg-btn.active {
+  background: #FFFDF9;
+  color: var(--accent);
+  border-color: rgba(183, 66, 39, 0.35);
+  box-shadow: 0 1px 4px rgba(30, 27, 24, 0.08);
+}
+.collage-swatches {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.collage-swatch {
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  border: 1.5px solid var(--line-strong);
+  cursor: pointer;
+  padding: 0;
+  transition: transform 0.12s ease, box-shadow 0.12s ease, border-color 0.12s ease;
+}
+.collage-swatch:hover {
+  transform: scale(1.08);
+}
+.collage-swatch.active {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px rgba(183, 66, 39, 0.25);
+}
+.collage-swatch-trans {
+  background-color: #FFFFFF;
+  background-image:
+    linear-gradient(45deg, #D6D3D1 25%, transparent 25%),
+    linear-gradient(-45deg, #D6D3D1 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #D6D3D1 75%),
+    linear-gradient(-45deg, transparent 75%, #D6D3D1 75%);
+  background-size: 10px 10px;
+  background-position: 0 0, 0 5px, 5px -5px, -5px 0;
+}
+.collage-checks {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.collage-check {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12.5px;
+  color: var(--ink);
+  cursor: pointer;
+  user-select: none;
+}
+.collage-check input {
+  accent-color: var(--accent);
+  width: 14px;
+  height: 14px;
+  margin: 0;
+}
+@media (max-width: 760px) {
+  .collage-body {
+    grid-template-columns: 1fr;
+  }
+  .collage-preview-stage {
+    height: 280px;
+  }
+}
+
 /* Multi-select & cross-project Copy/Cut/Paste cards */
 .artboard.is-cut,
 .sticky-note.is-cut,

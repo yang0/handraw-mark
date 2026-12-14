@@ -1165,6 +1165,35 @@ func (m *Manager) SaveItemExportPNG(itemID string, doc schema.Document, rendered
 	return outPath, nil
 }
 
+// SaveStandaloneExportPNG writes a standalone PNG (such as a multi-image collage) directly
+// into customPath or the active project's exports/ folder without overwriting existing files.
+func (m *Manager) SaveStandaloneExportPNG(title string, pngBytes []byte, customPath string) (string, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.active == nil {
+		return "", errors.New("no active project")
+	}
+	outPath := strings.TrimSpace(customPath)
+	if outPath == "" {
+		exportsDir := filepath.Join(m.active.Dir, "exports")
+		_ = os.MkdirAll(exportsDir, 0o755)
+		fname := sanitizeFileName(title)
+		if fname == "" {
+			fname = "collage"
+		}
+		outPath = UniqueExportPNGPath(exportsDir, fname)
+	} else if !strings.EqualFold(filepath.Ext(outPath), ".png") {
+		outPath += ".png"
+	}
+	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
+		return "", err
+	}
+	if err := os.WriteFile(outPath, pngBytes, 0o644); err != nil {
+		return "", err
+	}
+	return outPath, nil
+}
+
 func nextBoardSlot(items []ProjectItem, w, h float64) (float64, float64) {
 	if len(items) == 0 {
 		return 60, 60
