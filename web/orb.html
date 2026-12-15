@@ -466,7 +466,10 @@
       es.onmessage = (ev) => {
         try {
           const msg = JSON.parse(ev.data);
-          if (msg.type === 'language_changed' && msg.payload && msg.payload.language) {
+          if (msg.type === 'server_shutdown') {
+            es.close();
+            return;
+          } else if (msg.type === 'language_changed' && msg.payload && msg.payload.language) {
             if (window.I18N) {
               window.I18N.setLanguage(msg.payload.language, { persist: false }).then(() => renderProject(curProject));
             }

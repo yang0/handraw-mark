@@ -4185,7 +4185,7 @@
     items: [],        // ordered array of prepared entries
     mode: 'horizontal', // 'horizontal' | 'vertical' | 'grid'
     columns: 2,
-    fit: 'normalize', // 'normalize' | 'original'
+    fit: 'normalize', // 'normalize' | 'justify' | 'original'
     gap: 12,
     bg: '#FFFDF9',
     includeAnnotations: true,
@@ -6377,7 +6377,10 @@
     es.onmessage = async (ev) => {
       try {
         const msg = JSON.parse(ev.data);
-        if (msg.type === 'project_changed' || msg.type === 'item_added') {
+        if (msg.type === 'server_shutdown') {
+          es.close();
+          return;
+        } else if (msg.type === 'project_changed' || msg.type === 'item_added') {
           const fresh = await api('/api/workspace');
           await applyWorkspace(fresh, true);
           setAutoSaveStatus('saved');

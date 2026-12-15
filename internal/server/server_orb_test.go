@@ -2,18 +2,21 @@ package server
 
 import (
 	"bytes"
+	"context"
 	"encoding/base64"
 	"encoding/json"
 	"image"
 	"image/color"
 	"image/gif"
 	"image/png"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/yang0/handraw-mark/internal/capture"
 	"github.com/yang0/handraw-mark/internal/project"
@@ -418,5 +421,57 @@ func TestUploadItemSupportsAfterItemID(t *testing.T) {
 	}
 	if items[0].ID != first.ID || items[1].Title != "粘贴独立图片" || items[2].ID != third.ID {
 		t.Fatalf("unexpected slide order after upload with afterItemId: %q, %q, %q", items[0].Title, items[1].Title, items[2].Title)
+	}
+}
+
+func TestShutdownClosesSSEClientsQuickly(t *testing.T) {
+	mgr, err := project.NewManager(filepath.Join(t.TempDir(), "projects"))
+	if err != nil {
+		t.Fatalf("NewManager: %v", err)
+	}
+	srv := New(web.FS, mgr)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	addr, err := srv.Listen(ctx, 0)
+	if err != nil {
+		t.Fatalf("Listen: %v", err)
+	}
+
+	resp, err := http.Get(addr + "/api/events")
+	if err != nil {
+		t.Fatalf("GET /api/events: %v", err)
+	}
+	defer resp.Body.Close()
+
+	readDone := make(chan string, 1)
+	go func() {
+		raw, _ := io.ReadAll(resp.Body)
+		readDone <- string(raw)
+	}()
+
+	// Give handleEvents a moment to flush the initial connected frame.
+	time.Sleep(40 * time.Millisecond)
+
+	start := time.Now()
+	shutCtx, shutCancel := context.WithTimeout(context.Background(), 1500*time.Millisecond)
+	defer shutCancel()
+	if err := srv.Shutdown(shutCtx); err != nil {
+		t.Fatalf("Shutdown returned error: %v", err)
+	}
+
+	select {
+	case body := <-readDone:
+		if !strings.Contains(body, `"type":"connected"`) {
+			t.Fatalf("expected connected SSE frame, got %q", body)
+		}
+		if !strings.Contains(body, `"type":"server_shutdown"`) {
+			t.Fatalf("expected server_shutdown SSE frame, got %q", body)
+		}
+	case <-time.After(1500 * time.Millisecond):
+		t.Fatalf("SSE reader did not terminate after Shutdown")
+	}
+
+	if elapsed := time.Since(start); elapsed > 1200*time.Millisecond {
+		t.Fatalf("expected Shutdown to finish promptly instead of blocking for %v", elapsed)
 	}
 }

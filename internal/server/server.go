@@ -121,6 +121,8 @@ type Server struct {
 	recentDrops map[string]time.Time
 
 	shuttingDown          bool
+	stopCh                chan struct{}
+	stopOnce              sync.Once
 	onReleaseInstanceLock func()
 
 	mux     *http.ServeMux
@@ -135,16 +137,35 @@ func (s *Server) SetReleaseInstanceLock(fn func()) {
 	s.mu.Unlock()
 }
 
-// MarkShuttingDown marks the server as exiting and releases any single-instance lock.
+// MarkShuttingDown marks the server as exiting, terminates SSE event streams,
+// and releases any single-instance lock.
 func (s *Server) MarkShuttingDown() {
 	s.mu.Lock()
 	s.shuttingDown = true
 	release := s.onReleaseInstanceLock
 	s.onReleaseInstanceLock = nil
 	s.mu.Unlock()
+	s.stopOnce.Do(func() {
+		if s.stopCh != nil {
+			close(s.stopCh)
+		}
+	})
 	if release != nil {
 		release()
 	}
+}
+
+// Shutdown marks the server shutting down and gracefully stops the HTTP server within ctx.
+func (s *Server) Shutdown(ctx context.Context) error {
+	s.MarkShuttingDown()
+	if s.httpSrv == nil {
+		return nil
+	}
+	err := s.httpSrv.Shutdown(ctx)
+	if err != nil {
+		_ = s.httpSrv.Close()
+	}
+	return err
 }
 
 func New(webFS fs.FS, mgr *project.Manager) *Server {
@@ -161,6 +182,7 @@ func New(webFS fs.FS, mgr *project.Manager) *Server {
 		projects:    mgr,
 		clients:     make(map[chan string]struct{}),
 		recentDrops: make(map[string]time.Time),
+		stopCh:      make(chan struct{}),
 	}
 	s.mux = http.NewServeMux()
 	s.registerRoutes()
@@ -431,6 +453,10 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 	for {
 		select {
 		case <-ctx.Done():
+			return
+		case <-s.stopCh:
+			_, _ = fmt.Fprintf(w, "data: {\"type\":\"server_shutdown\"}\n\n")
+			flusher.Flush()
 			return
 		case <-ticker.C:
 			_, _ = fmt.Fprintf(w, ": ping\n\n")

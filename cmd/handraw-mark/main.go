@@ -35,7 +35,7 @@ import (
 	"github.com/yang0/handraw-mark/web"
 )
 
-var Version = "1.1.11"
+var Version = "1.1.12"
 
 type multiFlag []string
 
@@ -178,8 +178,14 @@ func runGUI(args []string, orbOnly bool) {
 		releaseLock()
 	})
 	if err := desktop.Run(Version, srv, addr, orbOnly); err != nil {
+		shutCtx, shutCancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
+		_ = srv.Shutdown(shutCtx)
+		shutCancel()
 		log.Fatalf("桌面界面异常：%v", err)
 	}
+	shutCtx, shutCancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
+	_ = srv.Shutdown(shutCtx)
+	shutCancel()
 }
 
 func runWeb(args []string) {

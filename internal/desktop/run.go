@@ -41,11 +41,14 @@ type wailsHost struct {
 	orbWin     *application.WebviewWindow
 	snipWin    *application.WebviewWindow
 	tray       *application.SystemTray
-	hotkeys    *multiHotkeyManager
-	quitting   atomic.Bool
-	orbVisible atomic.Bool
-	snipLock   sync.Mutex
-	gif        atomic.Pointer[gifRecording]
+	hotkeys         *multiHotkeyManager
+	quitting        atomic.Bool
+	quitOnce        sync.Once
+	orbMenuOpen     atomic.Bool
+	orbVisible      atomic.Bool
+	snipLock        sync.Mutex
+	gif             atomic.Pointer[gifRecording]
+	saveBoundsForce func()
 }
 
 func (h *wailsHost) windowTitle(appName string) string {
@@ -207,7 +210,7 @@ func (h *wailsHost) StartFileDrag(paths []string) (bool, error) {
 }
 
 func (h *wailsHost) restoreOrbTopmostLocked() {
-	if !h.orbVisible.Load() || h.gif.Load() != nil {
+	if h.quitting.Load() || !h.orbVisible.Load() || h.gif.Load() != nil {
 		return
 	}
 	if h.orbWin == nil {
@@ -221,7 +224,13 @@ func (h *wailsHost) restoreOrbTopmostLocked() {
 }
 
 func (h *wailsHost) ShowMain(focusItemID string) {
+	if h.quitting.Load() {
+		return
+	}
 	application.InvokeSync(func() {
+		if h.quitting.Load() {
+			return
+		}
 		if h.mainWin != nil {
 			if h.mainWin.IsMinimised() {
 				h.mainWin.UnMinimise()
@@ -232,7 +241,7 @@ func (h *wailsHost) ShowMain(focusItemID string) {
 		}
 		h.restoreOrbTopmostLocked()
 	})
-	if focusItemID != "" {
+	if focusItemID != "" && !h.quitting.Load() {
 		h.srv.Emit("focus_item", map[string]any{"itemId": focusItemID})
 	}
 }
@@ -247,12 +256,92 @@ func (h *wailsHost) IsOrbVisible() bool {
 }
 
 func (h *wailsHost) Quit() {
+	h.requestQuit("host_quit")
+}
+
+func (h *wailsHost) requestQuit(source string) {
 	h.quitting.Store(true)
+	h.quitOnce.Do(func() {
+		go h.performQuit(source)
+	})
+}
+
+func (h *wailsHost) performQuit(source string) {
+	applog.Infof("APP", "开始优雅退出流程 source=%s", source)
+	h.abortGIFOnShutdown()
+	if h.hotkeys != nil {
+		h.hotkeys.Stop()
+	}
+
+	var windowsToClose []*application.WebviewWindow
 	if h.app != nil {
-		application.InvokeAsync(func() {
-			h.app.Quit()
+		application.InvokeSync(func() {
+			if h.saveBoundsForce != nil && h.mainWin != nil {
+				h.saveBoundsForce()
+			}
+			if rec := h.gif.Swap(nil); rec != nil && rec.window != nil {
+				hwnd := uintptr(rec.window.NativeWindow())
+				rec.window.Hide()
+				hideNativeWindow(hwnd)
+				windowsToClose = append(windowsToClose, rec.window)
+			}
+			if w := h.snipWin; w != nil {
+				h.snipWin = nil
+				hwnd := uintptr(w.NativeWindow())
+				w.Hide()
+				hideNativeWindow(hwnd)
+				windowsToClose = append(windowsToClose, w)
+			}
+			if w := h.orbWin; w != nil {
+				h.orbWin = nil
+				hwnd := uintptr(w.NativeWindow())
+				w.Hide()
+				hideNativeWindow(hwnd)
+				windowsToClose = append(windowsToClose, w)
+			}
+			if w := h.mainWin; w != nil {
+				h.mainWin = nil
+				hwnd := uintptr(w.NativeWindow())
+				w.Hide()
+				hideNativeWindow(hwnd)
+				windowsToClose = append(windowsToClose, w)
+			}
 		})
 	}
+
+	// Close every WebviewWindow while the Wails message loop & windows map are still live
+	// so WebView2's ShuttingDown() + WM_CLOSE + DestroyWindow complete before App.cleanup().
+	for _, w := range windowsToClose {
+		h.closeWindowAndWait(w, 1200*time.Millisecond)
+	}
+
+	if h.srv != nil {
+		h.srv.MarkShuttingDown()
+	}
+
+	if h.app != nil {
+		applog.Infof("APP", "所有窗口已释放，请求退出主消息循环")
+		h.app.Quit()
+	}
+}
+
+func (h *wailsHost) closeWindowAndWait(w *application.WebviewWindow, timeout time.Duration) {
+	if w == nil || h.app == nil {
+		return
+	}
+	id := w.ID()
+	name := w.Name()
+	w.Close()
+	deadline := time.Now().Add(timeout)
+	for time.Now().Before(deadline) {
+		if _, exists := h.app.Window.GetByID(id); !exists {
+			applog.Infof("APP", "窗口已安全关闭 name=%s id=%d", name, id)
+			return
+		}
+		time.Sleep(15 * time.Millisecond)
+	}
+	applog.Warnf("APP", "等待窗口关闭超时，移除引用继续退出 name=%s id=%d", name, id)
+	h.app.Window.Remove(id)
 }
 
 func (h *wailsHost) createOrbWindowLocked() {
@@ -300,7 +389,7 @@ func (h *wailsHost) createOrbWindowLocked() {
 		}
 	})
 	h.orbWin.OnWindowEvent(events.Common.WindowDidMove, func(*application.WindowEvent) {
-		if h.orbWin == nil || !h.orbVisible.Load() {
+		if h.quitting.Load() || h.orbWin == nil || !h.orbVisible.Load() {
 			return
 		}
 		x, y := h.orbWin.Position()
@@ -311,8 +400,14 @@ func (h *wailsHost) createOrbWindowLocked() {
 }
 
 func (h *wailsHost) hideOrbInternal() {
+	if h.quitting.Load() {
+		return
+	}
 	var x, y int
 	application.InvokeSync(func() {
+		if h.quitting.Load() {
+			return
+		}
 		if h.orbWin != nil {
 			x, y = h.orbWin.Position()
 			hwnd := uintptr(h.orbWin.NativeWindow())
@@ -328,8 +423,14 @@ func (h *wailsHost) hideOrbInternal() {
 }
 
 func (h *wailsHost) showOrbInternal() {
+	if h.quitting.Load() {
+		return
+	}
 	var x, y int
 	application.InvokeSync(func() {
+		if h.quitting.Load() {
+			return
+		}
 		h.orbVisible.Store(true)
 		h.restoreOrbTopmostLocked()
 		if h.orbWin != nil {
@@ -353,8 +454,11 @@ func (h *wailsHost) HideOrb() {
 }
 
 func (h *wailsHost) StartOrbDrag() {
+	if h.quitting.Load() {
+		return
+	}
 	application.InvokeSync(func() {
-		if h.orbWin == nil {
+		if h.quitting.Load() || h.orbWin == nil {
 			return
 		}
 		hwnd := uintptr(h.orbWin.NativeWindow())
@@ -363,13 +467,18 @@ func (h *wailsHost) StartOrbDrag() {
 }
 
 func (h *wailsHost) ShowOrbMenu() {
+	if h.quitting.Load() || !h.orbMenuOpen.CompareAndSwap(false, true) {
+		return
+	}
+	defer h.orbMenuOpen.Store(false)
+
 	var cmd int
 	lang := i18n.DefaultLang
 	if h.srv != nil && h.srv.Projects() != nil {
 		lang = h.srv.Projects().Language()
 	}
 	application.InvokeSync(func() {
-		if h.orbWin == nil {
+		if h.quitting.Load() || h.orbWin == nil {
 			return
 		}
 		hwnd := uintptr(h.orbWin.NativeWindow())
@@ -396,12 +505,14 @@ func (h *wailsHost) ShowOrbMenu() {
 	case orbCmdHideOrb:
 		h.HideOrb()
 	case orbCmdQuit:
-		h.quitting.Store(true)
-		h.app.Quit()
+		h.requestQuit("orb_menu")
 	}
 }
 
 func (h *wailsHost) StartSnip(mode string) error {
+	if h.quitting.Load() {
+		return errors.New("程序正在退出")
+	}
 	h.snipLock.Lock()
 	defer h.snipLock.Unlock()
 	if h.cleanupStaleGIF() != nil {
@@ -594,16 +705,21 @@ func (h *wailsHost) rebuildTrayMenu(lang string) {
 	})
 	menu.AddSeparator()
 	menu.Add(ns.TrayQuit).OnClick(func(*application.Context) {
-		h.quitting.Store(true)
-		h.app.Quit()
+		h.requestQuit("tray_menu")
 	})
 	h.tray.SetTooltip(h.windowTitle(ns.AppName))
 	h.tray.SetMenu(menu)
 }
 
 func (h *wailsHost) SetLanguage(lang string) {
+	if h.quitting.Load() {
+		return
+	}
 	ns := i18n.Get(lang)
 	application.InvokeSync(func() {
+		if h.quitting.Load() {
+			return
+		}
 		if h.mainWin != nil {
 			h.mainWin.SetTitle(h.windowTitle(ns.AppName))
 		}
@@ -612,8 +728,11 @@ func (h *wailsHost) SetLanguage(lang string) {
 }
 
 func (h *wailsHost) SetFullscreen(fullscreen bool) {
+	if h.quitting.Load() {
+		return
+	}
 	application.InvokeSync(func() {
-		if h.mainWin == nil {
+		if h.quitting.Load() || h.mainWin == nil {
 			return
 		}
 		if fullscreen {
@@ -703,9 +822,16 @@ func Run(version string, srv *server.Server, addr string, startOrbOnly bool) err
 		OnShutdown: func() {
 			h.quitting.Store(true)
 			h.abortGIFOnShutdown()
-			h.hotkeys.Stop()
+			if h.hotkeys != nil {
+				h.hotkeys.Stop()
+			}
+			if h.srv != nil {
+				h.srv.MarkShuttingDown()
+			}
+			applog.Infof("APP", "Wails OnShutdown 清理完成")
 		},
-		ErrorHandler: func(err error) { log.Println("手绘图注:", err) },
+		ErrorHandler:   func(err error) { applog.Errorf("WAILS", "ErrorHandler: %v (quitting=%v)", err, h.quitting.Load()) },
+		WarningHandler: func(msg string) { applog.Warnf("WAILS", "WarningHandler: %s (quitting=%v)", msg, h.quitting.Load()) },
 	})
 
 	h.app.Event.RegisterApplicationEventHook(events.Mac.ApplicationShouldHandleReopen, func(e *application.ApplicationEvent) {
@@ -782,13 +908,23 @@ func Run(version string, srv *server.Server, addr string, startOrbOnly bool) err
 			})
 		}
 	}
+	h.saveBoundsForce = saveMainWindowBounds
 	h.mainWin.OnWindowEvent(events.Common.WindowDidResize, func(*application.WindowEvent) {
+		if h.quitting.Load() {
+			return
+		}
 		saveMainWindowBounds()
 	})
 	h.mainWin.OnWindowEvent(events.Common.WindowDidMove, func(*application.WindowEvent) {
+		if h.quitting.Load() {
+			return
+		}
 		saveMainWindowBounds()
 	})
 	h.mainWin.OnWindowEvent(events.Common.WindowFilesDropped, func(e *application.WindowEvent) {
+		if h.quitting.Load() {
+			return
+		}
 		files := e.Context().DroppedFiles()
 		if len(files) > 0 {
 			srv.HandleDroppedFiles(files, "main")
@@ -796,10 +932,10 @@ func Run(version string, srv *server.Server, addr string, startOrbOnly bool) err
 	})
 	// Closing main window hides it to tray while keeping the floating orb active!
 	h.mainWin.RegisterHook(events.Common.WindowClosing, func(e *application.WindowEvent) {
-		saveMainWindowBounds()
 		if h.quitting.Load() {
 			return
 		}
+		saveMainWindowBounds()
 		h.mainWin.Hide()
 		e.Cancel()
 	})
@@ -837,5 +973,7 @@ func Run(version string, srv *server.Server, addr string, startOrbOnly bool) err
 		h.orbWin.Show()
 	}
 
-	return h.app.Run()
+	err := h.app.Run()
+	applog.Infof("APP", "主消息循环结束 err=%v", err)
+	return err
 }

@@ -7,6 +7,7 @@ import (
 	"runtime"
 	"strings"
 	"sync"
+	"time"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -172,8 +173,12 @@ func (m *multiHotkeyManager) stopLocked() {
 		m.tid = 0
 	}
 	if m.done != nil {
-		<-m.done
+		done := m.done
 		m.done = nil
+		select {
+		case <-done:
+		case <-time.After(1500 * time.Millisecond):
+		}
 	}
 }
 
