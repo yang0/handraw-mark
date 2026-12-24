@@ -6,13 +6,18 @@ import (
 	"encoding/binary"
 	"fmt"
 	"os/exec"
+	"runtime"
+	"sync"
 	"syscall"
 	"time"
 	"unicode/utf16"
 	"unsafe"
+
+	"github.com/yang0/handraw-mark/internal/applog"
 )
 
 const (
+	cfDIB         = 8
 	cfUnicodeText = 13
 	cfHDrop       = 15
 	gmemMoveable  = 0x0002
@@ -20,16 +25,18 @@ const (
 )
 
 var (
-	modUser32Clip       = syscall.NewLazyDLL("user32.dll")
-	modKernel32Clip     = syscall.NewLazyDLL("kernel32.dll")
-	procOpenClipboard   = modUser32Clip.NewProc("OpenClipboard")
-	procCloseClipboard  = modUser32Clip.NewProc("CloseClipboard")
-	procEmptyClipboard  = modUser32Clip.NewProc("EmptyClipboard")
-	procSetClipData     = modUser32Clip.NewProc("SetClipboardData")
-	procGlobalAlloc     = modKernel32Clip.NewProc("GlobalAlloc")
-	procGlobalLock      = modKernel32Clip.NewProc("GlobalLock")
-	procGlobalUnlock    = modKernel32Clip.NewProc("GlobalUnlock")
-	procGlobalFree      = modKernel32Clip.NewProc("GlobalFree")
+	clipboardMu                  sync.Mutex
+	modUser32Clip                = syscall.NewLazyDLL("user32.dll")
+	modKernel32Clip              = syscall.NewLazyDLL("kernel32.dll")
+	procOpenClipboard            = modUser32Clip.NewProc("OpenClipboard")
+	procCloseClipboard           = modUser32Clip.NewProc("CloseClipboard")
+	procEmptyClipboard           = modUser32Clip.NewProc("EmptyClipboard")
+	procSetClipData              = modUser32Clip.NewProc("SetClipboardData")
+	procRegisterClipboardFormatW = modUser32Clip.NewProc("RegisterClipboardFormatW")
+	procGlobalAlloc              = modKernel32Clip.NewProc("GlobalAlloc")
+	procGlobalLock               = modKernel32Clip.NewProc("GlobalLock")
+	procGlobalUnlock             = modKernel32Clip.NewProc("GlobalUnlock")
+	procGlobalFree               = modKernel32Clip.NewProc("GlobalFree")
 )
 
 func hideCmdWindow(cmd *exec.Cmd) {
@@ -77,43 +84,126 @@ func setClipboardTextWindows(text string) error {
 	return setClipboardBytesWindows(cfUnicodeText, buf, "CF_UNICODETEXT")
 }
 
+// setClipboardPNGWindows writes an image natively to the Windows clipboard using Win32 APIs
+// (both registered "PNG" format and standard 24-bit bottom-up CF_DIB) in a single atomic
+// OpenClipboard/CloseClipboard transaction on a locked OS thread. This eliminates PowerShell
+// cold-start latency (~0.5-2s) and .NET WinForms OLE flush failures.
+func setClipboardPNGWindows(imgBytes []byte) error {
+	start := time.Now()
+	dib, pngOut, w, h, err := buildDIBFromPNG(imgBytes)
+	if err != nil {
+		applog.Errorf("CLIP", "prepare image clipboard failed: %v", err)
+		return fmt.Errorf("clipboard copy failed: %w", err)
+	}
+
+	entries := make([]clipboardEntry, 0, 2)
+	if pngName, pErr := syscall.UTF16PtrFromString("PNG"); pErr == nil {
+		if cfPNG, _, _ := procRegisterClipboardFormatW.Call(uintptr(unsafe.Pointer(pngName))); cfPNG != 0 {
+			entries = append(entries, clipboardEntry{format: cfPNG, data: pngOut, label: "PNG"})
+		}
+	}
+	entries = append(entries, clipboardEntry{format: cfDIB, data: dib, label: "CF_DIB"})
+
+	if err := setClipboardEntriesWindows(entries); err != nil {
+		applog.Errorf("CLIP", "native Win32 image copy failed (%dx%d, %dms): %v", w, h, time.Since(start).Milliseconds(), err)
+		return fmt.Errorf("clipboard copy failed: %w", err)
+	}
+	applog.Infof("CLIP", "native Win32 image copied %dx%d (png=%dB dib=%dB) in %dms", w, h, len(pngOut), len(dib), time.Since(start).Milliseconds())
+	return nil
+}
+
+type clipboardEntry struct {
+	format uintptr
+	data   []byte
+	label  string
+}
+
 func setClipboardBytesWindows(format uintptr, payload []byte, label string) error {
-	hMem, _, allocErr := procGlobalAlloc.Call(gmemMoveable|gmemZeroInit, uintptr(len(payload)))
-	if hMem == 0 {
-		return fmt.Errorf("GlobalAlloc failed: %w", allocErr)
+	return setClipboardEntriesWindows([]clipboardEntry{{format: format, data: payload, label: label}})
+}
+
+func setClipboardEntriesWindows(entries []clipboardEntry) error {
+	if len(entries) == 0 {
+		return nil
 	}
-	ptr, _, lockErr := procGlobalLock.Call(hMem)
-	if ptr == 0 {
-		_, _, _ = procGlobalFree.Call(hMem)
-		return fmt.Errorf("GlobalLock failed: %w", lockErr)
+
+	// Pre-allocate and populate all HGLOBAL buffers before opening the system clipboard
+	// so the clipboard lock is held for microseconds rather than milliseconds.
+	handles := make([]uintptr, len(entries))
+	transferred := make([]bool, len(entries))
+	freeUntransferred := func() {
+		for i, h := range handles {
+			if h != 0 && !transferred[i] {
+				_, _, _ = procGlobalFree.Call(h)
+				handles[i] = 0
+			}
+		}
 	}
-	dst := unsafe.Slice((*byte)(unsafe.Pointer(ptr)), len(payload))
-	copy(dst, payload)
-	_, _, _ = procGlobalUnlock.Call(hMem)
+
+	for i, ent := range entries {
+		if len(ent.data) == 0 {
+			freeUntransferred()
+			return fmt.Errorf("empty payload for %s", ent.label)
+		}
+		hMem, _, allocErr := procGlobalAlloc.Call(gmemMoveable|gmemZeroInit, uintptr(len(ent.data)))
+		if hMem == 0 {
+			freeUntransferred()
+			return fmt.Errorf("GlobalAlloc(%s) failed: %w", ent.label, allocErr)
+		}
+		ptr, _, lockErr := procGlobalLock.Call(hMem)
+		if ptr == 0 {
+			_, _, _ = procGlobalFree.Call(hMem)
+			freeUntransferred()
+			return fmt.Errorf("GlobalLock(%s) failed: %w", ent.label, lockErr)
+		}
+		dst := unsafe.Slice((*byte)(unsafe.Pointer(ptr)), len(ent.data))
+		copy(dst, ent.data)
+		_, _, _ = procGlobalUnlock.Call(hMem)
+		handles[i] = hMem
+	}
+
+	clipboardMu.Lock()
+	defer clipboardMu.Unlock()
+
+	// Win32 clipboard ownership is thread-affine; pin this goroutine to one OS thread
+	// across OpenClipboard -> EmptyClipboard -> SetClipboardData -> CloseClipboard.
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
 
 	opened := false
 	var openErr error
-	for i := 0; i < 12; i++ {
+	for i := 0; i < 25; i++ {
 		r, _, err := procOpenClipboard.Call(0)
 		if r != 0 {
 			opened = true
 			break
 		}
 		openErr = err
-		time.Sleep(40 * time.Millisecond)
+		wait := time.Duration(10+i*2) * time.Millisecond
+		if wait > 40*time.Millisecond {
+			wait = 40 * time.Millisecond
+		}
+		time.Sleep(wait)
 	}
 	if !opened {
-		_, _, _ = procGlobalFree.Call(hMem)
+		freeUntransferred()
 		return fmt.Errorf("OpenClipboard failed: %w", openErr)
 	}
 	defer procCloseClipboard.Call()
 
-	_, _, _ = procEmptyClipboard.Call()
-	r, _, setErr := procSetClipData.Call(format, hMem)
-	if r == 0 {
-		_, _, _ = procGlobalFree.Call(hMem)
-		return fmt.Errorf("SetClipboardData(%s) failed: %w", label, setErr)
+	if r, _, emptyErr := procEmptyClipboard.Call(); r == 0 {
+		freeUntransferred()
+		return fmt.Errorf("EmptyClipboard failed: %w", emptyErr)
 	}
-	// Ownership of hMem transfers to the OS clipboard on success; do not GlobalFree.
+
+	for i, ent := range entries {
+		r, _, setErr := procSetClipData.Call(ent.format, handles[i])
+		if r == 0 {
+			freeUntransferred()
+			return fmt.Errorf("SetClipboardData(%s) failed: %w", ent.label, setErr)
+		}
+		// Ownership of handles[i] transferred to the OS clipboard on success; do not GlobalFree.
+		transferred[i] = true
+	}
 	return nil
 }

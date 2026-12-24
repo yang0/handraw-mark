@@ -475,3 +475,114 @@ func TestShutdownClosesSSEClientsQuickly(t *testing.T) {
 		t.Fatalf("expected Shutdown to finish promptly instead of blocking for %v", elapsed)
 	}
 }
+
+type orderSpyHost struct {
+	nopHost
+	events     []string
+	copiedData []byte
+	copyErr    error
+}
+
+func (h *orderSpyHost) CopyImageBytes(b []byte) error {
+	h.events = append(h.events, "copy")
+	h.copiedData = append([]byte(nil), b...)
+	return h.copyErr
+}
+
+func (h *orderSpyHost) CloseSnip() {
+	h.events = append(h.events, "close_snip")
+}
+
+func TestSnipCommitCopyCopiesBeforeClosingOverlay(t *testing.T) {
+	mgr, err := project.NewManager(filepath.Join(t.TempDir(), "projects"))
+	if err != nil {
+		t.Fatalf("NewManager: %v", err)
+	}
+	srv := New(web.FS, mgr)
+	spy := &orderSpyHost{}
+	srv.SetHost(spy)
+
+	pngBytes := makeTinyPNG(t)
+	srv.SetSnipSession(&SnipSession{
+		Mode:   "region",
+		Shot:   &capture.DesktopShot{PNG: pngBytes, Width: 16, Height: 16},
+		Width:  16,
+		Height: 16,
+	})
+
+	// 1. Copy error must return 500 without closing overlay or clearing session so user can retry.
+	spy.copyErr = http.ErrAbortHandler
+	body := `{"x":0,"y":0,"w":12,"h":12,"action":"copy"}`
+	req := httptest.NewRequest(http.MethodPost, "/api/snip/commit", strings.NewReader(body))
+	rec := httptest.NewRecorder()
+	srv.handleSnipCommit(rec, req)
+	if rec.Code != http.StatusInternalServerError {
+		t.Fatalf("expected 500 on copy error, got %d body=%s", rec.Code, rec.Body.String())
+	}
+	if len(spy.events) != 1 || spy.events[0] != "copy" {
+		t.Fatalf("expected only [copy] when copy fails, got %v", spy.events)
+	}
+
+	// 2. Retry succeeds with annotatedPngBase64: copies annotated PNG before CloseSnip.
+	spy.copyErr = nil
+	spy.events = nil
+	annotatedPNG := makeTinyPNG(t)
+	copyPayload, _ := json.Marshal(map[string]any{
+		"x":                  0,
+		"y":                  0,
+		"w":                  12,
+		"h":                  12,
+		"action":             "copy",
+		"annotatedPngBase64": "data:image/png;base64," + base64.StdEncoding.EncodeToString(annotatedPNG),
+	})
+	req = httptest.NewRequest(http.MethodPost, "/api/snip/commit", bytes.NewReader(copyPayload))
+	rec = httptest.NewRecorder()
+	srv.handleSnipCommit(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200 on copy retry, got %d body=%s", rec.Code, rec.Body.String())
+	}
+	if len(spy.events) != 2 || spy.events[0] != "copy" || spy.events[1] != "close_snip" {
+		t.Fatalf("expected [copy close_snip], got %v", spy.events)
+	}
+	if !bytes.Equal(spy.copiedData, annotatedPNG) {
+		t.Fatalf("expected annotatedPngBase64 bytes copied verbatim")
+	}
+
+	// 3. Adding to project with quick overlay annotations preserves them as editable vector annotations.
+	srv.SetSnipSession(&SnipSession{
+		Mode:   "region",
+		Shot:   &capture.DesktopShot{PNG: pngBytes, Width: 16, Height: 16},
+		Width:  16,
+		Height: 16,
+	})
+	addPayload, _ := json.Marshal(map[string]any{
+		"x":      0,
+		"y":      0,
+		"w":      12,
+		"h":      12,
+		"title":  "QuickAnnotated",
+		"action": "add",
+		"annotations": []map[string]any{
+			{
+				"id":    "snip-a-1",
+				"type":  "rect",
+				"rect":  map[string]any{"x": 2, "y": 2, "w": 8, "h": 6},
+				"color": "#C93B2B",
+			},
+		},
+	})
+	req = httptest.NewRequest(http.MethodPost, "/api/snip/commit", bytes.NewReader(addPayload))
+	rec = httptest.NewRecorder()
+	srv.handleSnipCommit(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200 on annotated snip add, got %d body=%s", rec.Code, rec.Body.String())
+	}
+	items := mgr.Active().Items
+	if len(items) == 0 {
+		t.Fatalf("expected item added to project")
+	}
+	last := items[len(items)-1]
+	if len(last.Doc.Annotations) != 1 || last.Doc.Annotations[0].Type != "rect" {
+		t.Fatalf("expected 1 preserved vector annotation on added item, got %#v", last.Doc)
+	}
+}

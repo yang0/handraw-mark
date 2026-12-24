@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <title>handraw-mark-snip</title>
+  <link rel="stylesheet" href="/css/fonts.css">
   <style>
     * { box-sizing: border-box; user-select: none; }
     html, body {
@@ -42,18 +43,115 @@
     .toolbar {
       position: fixed;
       display: none;
-      align-items: center;
+      flex-direction: column;
+      align-items: stretch;
       gap: 6px;
       background: #FFFDF9;
-      padding: 6px 8px;
-      border-radius: 10px;
-      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.34);
-      border: 1px solid rgba(30, 27, 24, 0.14);
+      padding: 7px 9px;
+      border-radius: 12px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.36);
+      border: 1px solid rgba(30, 27, 24, 0.16);
       z-index: 30;
     }
 
     .toolbar.open { display: flex; }
-    .toolbar [hidden] { display: none; }
+    .toolbar [hidden] { display: none !important; }
+
+    .tb-row {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: nowrap;
+    }
+
+    .anno-row {
+      padding-bottom: 6px;
+      border-bottom: 1px dashed rgba(30, 27, 24, 0.14);
+    }
+
+    .tb-sep {
+      width: 1px;
+      height: 18px;
+      background: rgba(30, 27, 24, 0.14);
+      margin: 0 3px;
+      flex-shrink: 0;
+    }
+
+    .tool-btn {
+      appearance: none;
+      width: 30px;
+      height: 28px;
+      padding: 0;
+      border-radius: 7px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: #2B2622;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+    }
+    .tool-btn:hover:not(:disabled) {
+      background: #F1ECE2;
+      border-color: rgba(30, 27, 24, 0.12);
+    }
+    .tool-btn.active {
+      background: #FBE9E4;
+      border-color: #C93B2B;
+      color: #B74227;
+    }
+    .tool-btn:disabled {
+      opacity: 0.34;
+      cursor: default;
+    }
+
+    .swatch-group, .size-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 0 2px;
+    }
+    .swatch {
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      border: 2px solid #FFFDF9;
+      box-shadow: 0 0 0 1px rgba(30, 27, 24, 0.22);
+      cursor: pointer;
+      padding: 0;
+      transition: transform 0.12s ease, box-shadow 0.12s ease;
+    }
+    .swatch:hover { transform: scale(1.12); }
+    .swatch.active {
+      box-shadow: 0 0 0 2px #1E1B18;
+      transform: scale(1.12);
+    }
+
+    .size-btn {
+      appearance: none;
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      border: 1px solid transparent;
+      background: transparent;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      padding: 0;
+    }
+    .size-btn:hover { background: #F1ECE2; }
+    .size-btn.active {
+      background: #EFEAE0;
+      border-color: rgba(30, 27, 24, 0.25);
+    }
+    .size-dot {
+      display: block;
+      border-radius: 50%;
+      background: #2B2622;
+    }
 
     .tbtn {
       appearance: none;
@@ -76,26 +174,117 @@
       font-weight: 600;
     }
     .tbtn-primary:hover { background: #99331B; }
+
+    .inline-text-input {
+      position: fixed;
+      display: none;
+      z-index: 40;
+      min-width: 110px;
+      min-height: 36px;
+      max-width: 520px;
+      padding: 5px 9px;
+      margin: 0;
+      border: 2px dashed #C93B2B;
+      border-radius: 8px;
+      background: rgba(255, 253, 249, 0.94);
+      color: #C93B2B;
+      font-family: "VirgilLatin", "ZCOOLKuaiLe", "Segoe Print", "Microsoft YaHei", cursive, sans-serif;
+      font-size: 20px;
+      line-height: 1.35;
+      outline: none;
+      resize: none;
+      overflow: hidden;
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.26);
+      user-select: text;
+    }
   </style>
 </head>
 <body>
   <canvas id="c"></canvas>
   <div class="hint-pill" id="hint">移动鼠标自动吸附窗口 · 单击截取窗口 · 拖拽框选区域 · Esc 取消</div>
+
+  <textarea id="inline-text" class="inline-text-input" style="display:none" rows="1" placeholder="输入文字，Enter 确认…"></textarea>
+
   <div class="toolbar" id="toolbar">
-    <button class="tbtn tbtn-primary" id="act-edit">✎ 加入项目并标注</button>
-    <button class="tbtn" id="act-scroll">📜 滚动截长图</button>
-    <button class="tbtn" id="act-add">✓ 加入当前项目 (Enter)</button>
-    <button class="tbtn" id="act-copy">📋 仅复制</button>
-    <button class="tbtn tbtn-primary" id="act-gif" hidden></button>
-    <button class="tbtn" id="act-cancel">✕ 取消</button>
+    <div class="tb-row anno-row" id="anno-bar">
+      <button class="tool-btn" data-tool="rect" title="手绘方框">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="14" rx="2.5"/></svg>
+      </button>
+      <button class="tool-btn" data-tool="ellipse" title="手绘椭圆">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="12" rx="8.5" ry="6.5"/></svg>
+      </button>
+      <button class="tool-btn" data-tool="arrow" title="手绘箭头">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="19" x2="18.5" y2="5.5"/><polyline points="10 5 19 5 19 14"/></svg>
+      </button>
+      <button class="tool-btn" data-tool="pen" title="自由画笔">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+      </button>
+      <button class="tool-btn" data-tool="text" title="手绘文字">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="5 7 5 5 19 5 19 7"/><line x1="12" y1="5" x2="12" y2="19"/><line x1="9" y1="19" x2="15" y2="19"/></svg>
+      </button>
+      <button class="tool-btn" data-tool="redact" title="马赛克打码">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="7" y="7" width="4" height="4" fill="currentColor" stroke="none"/><rect x="13" y="7" width="4" height="4" fill="currentColor" opacity="0.45" stroke="none"/><rect x="7" y="13" width="4" height="4" fill="currentColor" opacity="0.45" stroke="none"/><rect x="13" y="13" width="4" height="4" fill="currentColor" stroke="none"/></svg>
+      </button>
+      <button class="tool-btn" data-tool="badge" title="步骤序号">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8.5"/><text x="12" y="15.8" text-anchor="middle" font-size="11" font-weight="700" fill="currentColor" stroke="none">1</text></svg>
+      </button>
+
+      <span class="tb-sep"></span>
+
+      <div class="swatch-group" id="swatch-group">
+        <button class="swatch active" data-color="#C93B2B" style="background:#C93B2B" title="朱砂红"></button>
+        <button class="swatch" data-color="#2463A6" style="background:#2463A6" title="钢笔蓝"></button>
+        <button class="swatch" data-color="#2B7A54" style="background:#2B7A54" title="墨绿"></button>
+        <button class="swatch" data-color="#D97706" style="background:#D97706" title="琥珀橙"></button>
+        <button class="swatch" data-color="#1E1B18" style="background:#1E1B18" title="炭黑"></button>
+      </div>
+
+      <span class="tb-sep"></span>
+
+      <div class="size-group" id="size-group">
+        <button class="size-btn" data-size="3" title="细线条"><span class="size-dot" style="width:5px;height:5px;"></span></button>
+        <button class="size-btn active" data-size="5" title="标准线条"><span class="size-dot" style="width:8px;height:8px;"></span></button>
+        <button class="size-btn" data-size="8" title="粗线条"><span class="size-dot" style="width:11px;height:11px;"></span></button>
+      </div>
+
+      <span class="tb-sep"></span>
+
+      <button class="tool-btn" id="act-undo" title="撤销 (Ctrl+Z)" disabled>
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>
+      </button>
+      <button class="tool-btn" id="act-redo" title="重做 (Ctrl+Y)" disabled>
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg>
+      </button>
+      <button class="tool-btn" id="act-clear-anno" title="清空标注" disabled>
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>
+      </button>
+    </div>
+
+    <div class="tb-row">
+      <button class="tbtn tbtn-primary" id="act-edit">✎ 加入项目并标注</button>
+      <button class="tbtn" id="act-scroll">📜 滚动截长图</button>
+      <button class="tbtn" id="act-add">✓ 加入当前项目 (Enter)</button>
+      <button class="tbtn" id="act-copy">📋 仅复制</button>
+      <button class="tbtn tbtn-primary" id="act-gif" hidden></button>
+      <button class="tbtn" id="act-cancel">✕ 取消</button>
+    </div>
   </div>
 
   <script src="/js/i18n.js"></script>
+  <script src="/vendor/rough.min.js"></script>
+  <script src="/js/renderer.js"></script>
   <script>
     const canvas = document.getElementById('c');
     const ctx = canvas.getContext('2d');
+    const rc = window.rough ? window.rough.canvas(canvas) : null;
     const toolbar = document.getElementById('toolbar');
+    const annoBar = document.getElementById('anno-bar');
     const hint = document.getElementById('hint');
+    const inlineTextEl = document.getElementById('inline-text');
+    const btnUndo = document.getElementById('act-undo');
+    const btnRedo = document.getElementById('act-redo');
+    const btnClearAnno = document.getElementById('act-clear-anno');
+    const btnCopy = document.getElementById('act-copy');
     const params = new URLSearchParams(location.search);
     const startMode = params.get('mode') || 'region';
     function reportOverlayError(msg, detail) {
@@ -109,6 +298,16 @@
     window.addEventListener('unhandledrejection', (e) => reportOverlayError((e && e.reason && e.reason.message) || String((e && e.reason) || 'rejection'), ''));
     const selectionId = params.get('selectionId') || '';
 
+    const TOOL_NAMES = {
+      rect: '手绘方框',
+      ellipse: '手绘椭圆',
+      arrow: '手绘箭头',
+      pen: '自由画笔',
+      text: '手绘文字',
+      redact: '马赛克打码',
+      badge: '步骤序号',
+    };
+
     let meta = null;
     let img = null;
     let hoveredWin = null;
@@ -117,6 +316,55 @@
     let dragStart = null;
     let scaleX = 1, scaleY = 1;
     let gifSubmitting = false;
+    let actionSubmitting = false;
+    let defaultHintText = hint.textContent;
+    let defaultCopyText = btnCopy.textContent;
+
+    // Inline quick-annotation state (coordinates are relative to selection top-left in physical pixels)
+    let activeTool = null; // null | 'rect' | 'ellipse' | 'arrow' | 'pen' | 'text' | 'redact' | 'badge'
+    let activeColor = '#C93B2B';
+    let activeBaseStroke = 5;
+    let annotations = [];
+    let redoStack = [];
+    let drawingAnno = false;
+    let draftAnno = null;
+    let drawOrigin = null; // selection-local { x, y }
+    let seedSeq = 4201;
+    let annoSeq = 1;
+    let cropCanvas = null; // offscreen canvas holding frozen selection pixels for mosaic & export
+    let pendingTextPos = null; // selection-local { x, y } while inlineTextEl is open
+
+    function getDisplayScale() {
+      return Math.max(1, (scaleX + scaleY) / 2);
+    }
+
+    function getPhysicalStrokeWidth() {
+      return Math.round(activeBaseStroke * getDisplayScale() * 10) / 10;
+    }
+
+    function getPhysicalFontSize() {
+      const base = activeBaseStroke <= 3 ? 18 : (activeBaseStroke >= 8 ? 28 : 22);
+      return Math.round(base * getDisplayScale());
+    }
+
+    function nextSeed() {
+      seedSeq += 37;
+      return seedSeq;
+    }
+
+    function nextAnnoId() {
+      return `snip-a-${Date.now()}-${annoSeq++}`;
+    }
+
+    function nextBadgeNumber() {
+      let maxN = 0;
+      for (const a of annotations) {
+        if (a.type === 'badge' && typeof a.number === 'number' && a.number > maxN) {
+          maxN = a.number;
+        }
+      }
+      return maxN + 1;
+    }
 
     function syncScale() {
       if (!meta) return;
@@ -125,6 +373,197 @@
       scaleX = meta.width / vw;
       scaleY = meta.height / vh;
     }
+
+    function syncCropCanvas() {
+      if (!img || !selection || selection.w < 2 || selection.h < 2) {
+        cropCanvas = null;
+        return;
+      }
+      const w = Math.max(1, Math.round(selection.w));
+      const h = Math.max(1, Math.round(selection.h));
+      if (!cropCanvas) cropCanvas = document.createElement('canvas');
+      cropCanvas.width = w;
+      cropCanvas.height = h;
+      const cctx = cropCanvas.getContext('2d');
+      cctx.clearRect(0, 0, w, h);
+      cctx.drawImage(img, selection.x, selection.y, selection.w, selection.h, 0, 0, w, h);
+    }
+
+    function buildOverlayDoc(list) {
+      const w = selection ? Math.max(1, Math.round(selection.w)) : 1;
+      const h = selection ? Math.max(1, Math.round(selection.h)) : 1;
+      return {
+        version: 1,
+        canvas: { width: w, height: h, devicePixelRatio: 1, frame: 'none' },
+        theme: {
+          preset: 'balsamiq-warm',
+          fontFamily: 'hand',
+          defaultColor: activeColor,
+          roughness: 1.5,
+          strokeWidth: getPhysicalStrokeWidth(),
+        },
+        annotations: list || annotations,
+      };
+    }
+
+    function exportAnnotatedPNGDataURL() {
+      if (!selection || !cropCanvas || !window.HandrawRenderer) return '';
+      const out = document.createElement('canvas');
+      window.HandrawRenderer.renderDocument(out, cropCanvas, buildOverlayDoc(annotations), 1);
+      return out.toDataURL('image/png');
+    }
+
+    function updateAnnoUI() {
+      btnUndo.disabled = annotations.length === 0;
+      btnRedo.disabled = redoStack.length === 0;
+      btnClearAnno.disabled = annotations.length === 0;
+
+      document.querySelectorAll('#anno-bar .tool-btn[data-tool]').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.tool === activeTool);
+      });
+      document.querySelectorAll('#swatch-group .swatch').forEach((sw) => {
+        sw.classList.toggle('active', sw.dataset.color === activeColor);
+      });
+      document.querySelectorAll('#size-group .size-btn').forEach((sb) => {
+        sb.classList.toggle('active', Number(sb.dataset.size) === activeBaseStroke);
+      });
+
+      if (startMode !== 'gif' && startMode !== 'scroll') {
+        btnCopy.textContent = annotations.length > 0 ? '📋 复制标注图 (Ctrl+C)' : defaultCopyText;
+        if (activeTool && selection) {
+          const tip = activeTool === 'text'
+            ? '在选区内单击输入文字 · Enter 确认'
+            : (activeTool === 'badge' ? '在选区内单击放置序号' : '在选区内拖拽标注');
+          hint.textContent = `临时标注：${TOOL_NAMES[activeTool] || activeTool} · ${tip} · Ctrl+Z 撤销 · Ctrl+C 复制`;
+        } else if (selection && annotations.length > 0) {
+          hint.textContent = `已添加 ${annotations.length} 处标注 · 点「复制标注图」或按 Ctrl+C 直接复制 · Ctrl+Z 撤销`;
+        } else {
+          hint.textContent = defaultHintText;
+        }
+      }
+      document.body.style.cursor = activeTool === 'text' ? 'text' : 'crosshair';
+    }
+
+    function setActiveTool(tool) {
+      commitInlineText();
+      activeTool = (activeTool === tool) ? null : tool;
+      updateAnnoUI();
+    }
+
+    function clearAnnotations() {
+      cancelInlineText();
+      annotations = [];
+      redoStack = [];
+      draftAnno = null;
+      drawingAnno = false;
+      updateAnnoUI();
+      draw();
+    }
+
+    function undoAnnotation() {
+      if (annotations.length === 0) return;
+      redoStack.push(annotations.pop());
+      updateAnnoUI();
+      draw();
+    }
+
+    function redoAnnotation() {
+      if (redoStack.length === 0) return;
+      annotations.push(redoStack.pop());
+      updateAnnoUI();
+      draw();
+    }
+
+    function resizeInlineTextarea() {
+      inlineTextEl.style.height = 'auto';
+      inlineTextEl.style.width = 'auto';
+      const lines = (inlineTextEl.value || '').split('\n');
+      const maxChars = lines.reduce((m, l) => Math.max(m, l.length), 8);
+      const cssFont = Math.max(15, Math.round(getPhysicalFontSize() / getDisplayScale()));
+      inlineTextEl.style.fontSize = cssFont + 'px';
+      inlineTextEl.style.width = Math.min(520, Math.max(120, Math.round(maxChars * cssFont * 0.95 + 28))) + 'px';
+      inlineTextEl.style.height = Math.max(36, inlineTextEl.scrollHeight + 4) + 'px';
+    }
+
+    function isInlineTextOpen() {
+      return pendingTextPos !== null;
+    }
+
+    function openInlineText(selPt) {
+      if (!selection) return;
+      commitInlineText();
+      syncScale();
+      pendingTextPos = { x: selPt.x, y: selPt.y };
+      const cssX = (selection.x + selPt.x) / scaleX;
+      const cssY = (selection.y + selPt.y) / scaleY;
+      inlineTextEl.value = '';
+      inlineTextEl.style.color = activeColor;
+      inlineTextEl.style.borderColor = activeColor;
+      inlineTextEl.style.display = 'block';
+      resizeInlineTextarea();
+      const left = Math.max(8, Math.min(window.innerWidth - 180, Math.round(cssX - 6)));
+      const top = Math.max(8, Math.min(window.innerHeight - 60, Math.round(cssY - 14)));
+      inlineTextEl.style.left = left + 'px';
+      inlineTextEl.style.top = top + 'px';
+      window.focus();
+      inlineTextEl.focus();
+      requestAnimationFrame(() => {
+        if (isInlineTextOpen()) inlineTextEl.focus();
+      });
+    }
+
+    function cancelInlineText() {
+      pendingTextPos = null;
+      inlineTextEl.value = '';
+      inlineTextEl.style.display = 'none';
+    }
+
+    function commitInlineText() {
+      if (!isInlineTextOpen()) return;
+      const text = inlineTextEl.value.trim();
+      const pos = pendingTextPos;
+      cancelInlineText();
+      if (!text || !selection) return;
+      const fontSize = getPhysicalFontSize();
+      annotations.push({
+        id: nextAnnoId(),
+        type: 'text',
+        color: activeColor,
+        strokeWidth: getPhysicalStrokeWidth(),
+        roughness: 1.4,
+        seed: nextSeed(),
+        label: {
+          text,
+          x: Math.max(0, Math.round(pos.x - 10)),
+          y: Math.max(0, Math.round(pos.y - fontSize * 0.7)),
+          fontSize,
+          fontFamily: 'hand',
+          style: 'halo',
+          align: 'left',
+        },
+      });
+      redoStack = [];
+      updateAnnoUI();
+      draw();
+    }
+
+    inlineTextEl.addEventListener('mousedown', (e) => e.stopPropagation());
+    inlineTextEl.addEventListener('dblclick', (e) => e.stopPropagation());
+    inlineTextEl.addEventListener('contextmenu', (e) => e.stopPropagation());
+    inlineTextEl.addEventListener('input', resizeInlineTextarea);
+    inlineTextEl.addEventListener('keydown', (e) => {
+      e.stopPropagation();
+      if (e.isComposing || e.keyCode === 229) return;
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        cancelInlineText();
+        return;
+      }
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        commitInlineText();
+      }
+    });
 
     window.addEventListener('resize', () => {
       syncScale();
@@ -136,6 +575,8 @@
       if (window.I18N) {
         await window.I18N.init().catch(() => {});
       }
+      defaultHintText = hint.textContent;
+      defaultCopyText = btnCopy.textContent;
       const mRes = await fetch('/api/snip/meta', { cache: 'no-store' });
       if (!mRes.ok) throw new Error('snip meta HTTP ' + mRes.status);
       meta = await mRes.json();
@@ -163,6 +604,7 @@
         hint.dataset.noI18n = '';
         toolbar.dataset.noI18n = '';
         hint.textContent = gifLabels.select || defaultGifLabels.select;
+        annoBar.hidden = true;
         for (const action of ['edit', 'scroll', 'add', 'copy']) {
           document.getElementById('act-' + action).hidden = true;
         }
@@ -173,6 +615,7 @@
       } else if (startMode === 'window') {
         hint.textContent = '按窗口截屏：移动鼠标高亮窗口，单击截取 · 也可拖拽框选 · Esc 取消';
       } else if (startMode === 'scroll') {
+        annoBar.hidden = true;
         hint.textContent = '窗口滚动长截屏（支持微信/浏览器/任意应用）：单击高亮窗口或拖拽框选可滚动区域 · 滚动中按 Esc 随时结束';
         const btnScroll = document.getElementById('act-scroll');
         const btnEdit = document.getElementById('act-edit');
@@ -194,6 +637,9 @@
         btnGif.textContent = '🎬 ' + meta.gifLabels.record;
         btnGif.hidden = false;
       }
+      defaultHintText = hint.textContent;
+      defaultCopyText = btnCopy.textContent;
+      updateAnnoUI();
       draw();
     }
 
@@ -204,6 +650,19 @@
       return {
         x: Math.max(0, Math.min(meta.width, Math.round(e.clientX * meta.width / vw))),
         y: Math.max(0, Math.min(meta.height, Math.round(e.clientY * meta.height / vh))),
+      };
+    }
+
+    function isInsideSelection(pt) {
+      return !!selection &&
+        pt.x >= selection.x && pt.x <= selection.x + selection.w &&
+        pt.y >= selection.y && pt.y <= selection.y + selection.h;
+    }
+
+    function toSelPt(pt) {
+      return {
+        x: Math.max(0, Math.min(selection.w, pt.x - selection.x)),
+        y: Math.max(0, Math.min(selection.h, pt.y - selection.y)),
       };
     }
 
@@ -243,12 +702,25 @@
 
       const r = activeRect();
       if (r && r.w > 2 && r.h > 2) {
-        // Reveal crisp bright area inside selection/window
+        // Reveal crisp bright area inside selection/window + render quick annotations clipped to selection
         ctx.save();
         ctx.beginPath();
         ctx.rect(r.x, r.y, r.w, r.h);
         ctx.clip();
         ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+        if (selection && window.HandrawRenderer && rc && (annotations.length > 0 || draftAnno)) {
+          const previewDoc = buildOverlayDoc();
+          ctx.save();
+          ctx.translate(selection.x, selection.y);
+          for (const ann of annotations) {
+            window.HandrawRenderer.renderAnnotation(ctx, rc, cropCanvas, previewDoc, ann);
+          }
+          if (draftAnno) {
+            window.HandrawRenderer.renderAnnotation(ctx, rc, cropCanvas, previewDoc, draftAnno);
+          }
+          ctx.restore();
+        }
         ctx.restore();
 
         // Vermilion selection frame
@@ -260,7 +732,8 @@
         ctx.restore();
 
         // Dimension & title badge
-        const badgeText = `${r.title ? r.title.slice(0, 28) + ' · ' : ''}${Math.round(r.w)} × ${Math.round(r.h)}`;
+        const annoSuffix = selection && annotations.length > 0 ? ` · ${annotations.length} 标注` : '';
+        const badgeText = `${r.title ? r.title.slice(0, 28) + ' · ' : ''}${Math.round(r.w)} × ${Math.round(r.h)}${annoSuffix}`;
         ctx.save();
         const fontSize = Math.round(13 * scaleX);
         ctx.font = `600 ${fontSize}px "Microsoft YaHei", sans-serif`;
@@ -285,14 +758,110 @@
       syncScale();
       toolbar.classList.add('open');
       const cssX = selection.x / scaleX;
-      const cssY = (selection.y + selection.h) / scaleY + 10;
-      const tbW = toolbar.offsetWidth || 340;
-      const tbH = toolbar.offsetHeight || 42;
+      const cssBottom = (selection.y + selection.h) / scaleY + 10;
+      const cssTop = selection.y / scaleY;
+      const tbW = toolbar.offsetWidth || 540;
+      const tbH = toolbar.offsetHeight || 82;
       const left = Math.max(12, Math.min(window.innerWidth - tbW - 12, cssX + (selection.w / scaleX) - tbW));
-      const top = cssY + tbH < window.innerHeight - 10 ? cssY : Math.max(12, selection.y / scaleY - tbH - 10);
+      let top;
+      if (cssBottom + tbH < window.innerHeight - 10) {
+        top = cssBottom;
+      } else if (cssTop - tbH - 10 > 54) {
+        top = cssTop - tbH - 10;
+      } else {
+        // Full-screen or tall selection: dock cleanly inside bottom-right without covering top hint pill
+        top = Math.max(58, window.innerHeight - tbH - 16);
+      }
       toolbar.style.left = Math.round(left) + 'px';
       toolbar.style.top = Math.round(top) + 'px';
     }
+
+    function makeDraftAnnotation(tool, startPt, curPt) {
+      const sw = getPhysicalStrokeWidth();
+      const x = Math.min(startPt.x, curPt.x);
+      const y = Math.min(startPt.y, curPt.y);
+      const w = Math.abs(curPt.x - startPt.x);
+      const h = Math.abs(curPt.y - startPt.y);
+      const seed = draftAnno ? draftAnno.seed : nextSeed();
+      if (tool === 'rect' || tool === 'ellipse') {
+        return {
+          id: nextAnnoId(),
+          type: tool,
+          rect: { x, y, w, h },
+          color: activeColor,
+          strokeWidth: sw,
+          roughness: 1.5,
+          seed,
+        };
+      }
+      if (tool === 'redact') {
+        return {
+          id: nextAnnoId(),
+          type: 'redact',
+          redactStyle: 'mosaic',
+          rect: { x, y, w, h },
+          color: activeColor,
+          strokeWidth: sw,
+          roughness: 1.2,
+          seed,
+        };
+      }
+      if (tool === 'arrow') {
+        const dx = curPt.x - startPt.x;
+        const dy = curPt.y - startPt.y;
+        const len = Math.hypot(dx, dy);
+        // Gentle natural curve offset perpendicular to shaft
+        const bend = Math.min(28 * getDisplayScale(), len * 0.12);
+        const nx = len > 1 ? -dy / len : 0;
+        const ny = len > 1 ? dx / len : 0;
+        return {
+          id: nextAnnoId(),
+          type: 'arrow',
+          arrow: {
+            style: len > 40 ? 'curved' : 'straight',
+            from: { x: startPt.x, y: startPt.y },
+            to: { x: curPt.x, y: curPt.y },
+            control: { x: (startPt.x + curPt.x) / 2 + nx * bend, y: (startPt.y + curPt.y) / 2 + ny * bend },
+            head: 'sketch-filled',
+          },
+          color: activeColor,
+          strokeWidth: sw,
+          roughness: 1.4,
+          seed,
+        };
+      }
+      return null;
+    }
+
+    // Bind quick-annotation toolbar controls
+    document.querySelectorAll('#anno-bar .tool-btn[data-tool]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        setActiveTool(btn.dataset.tool);
+      });
+    });
+    document.querySelectorAll('#swatch-group .swatch').forEach((sw) => {
+      sw.addEventListener('click', (e) => {
+        e.stopPropagation();
+        activeColor = sw.dataset.color;
+        if (isInlineTextOpen()) {
+          inlineTextEl.style.color = activeColor;
+          inlineTextEl.style.borderColor = activeColor;
+        }
+        updateAnnoUI();
+      });
+    });
+    document.querySelectorAll('#size-group .size-btn').forEach((sb) => {
+      sb.addEventListener('click', (e) => {
+        e.stopPropagation();
+        activeBaseStroke = Number(sb.dataset.size) || 5;
+        if (isInlineTextOpen()) resizeInlineTextarea();
+        updateAnnoUI();
+      });
+    });
+    btnUndo.addEventListener('click', (e) => { e.stopPropagation(); commitInlineText(); undoAnnotation(); });
+    btnRedo.addEventListener('click', (e) => { e.stopPropagation(); commitInlineText(); redoAnnotation(); });
+    btnClearAnno.addEventListener('click', (e) => { e.stopPropagation(); clearAnnotations(); });
 
     canvas.addEventListener('mousedown', (e) => {
       if (e.button === 2) {
@@ -300,16 +869,97 @@
         return;
       }
       if (e.button !== 0) return;
+
+      const hadTextOpen = isInlineTextOpen();
+      if (hadTextOpen) {
+        commitInlineText();
+        if (activeTool === 'text') return;
+      }
+
       const pt = toImgPt(e);
+
+      // Quick-annotation mode: while a drawing tool is active, clicks outside the selection
+      // are ignored instead of accidentally wiping existing annotations.
+      if (selection && activeTool) {
+        if (!isInsideSelection(pt)) {
+          return;
+        }
+        const sp = toSelPt(pt);
+        if (activeTool === 'text') {
+          e.preventDefault();
+          openInlineText(sp);
+          return;
+        }
+        if (activeTool === 'badge') {
+          const radius = Math.round((activeBaseStroke <= 3 ? 15 : (activeBaseStroke >= 8 ? 22 : 18)) * getDisplayScale());
+          annotations.push({
+            id: nextAnnoId(),
+            type: 'badge',
+            center: { x: sp.x, y: sp.y },
+            radius,
+            number: nextBadgeNumber(),
+            color: activeColor,
+            strokeWidth: getPhysicalStrokeWidth(),
+            roughness: 1.2,
+            seed: nextSeed(),
+          });
+          redoStack = [];
+          updateAnnoUI();
+          draw();
+          return;
+        }
+        drawingAnno = true;
+        drawOrigin = sp;
+        if (activeTool === 'pen') {
+          draftAnno = {
+            id: nextAnnoId(),
+            type: 'pen',
+            points: [{ x: sp.x, y: sp.y }],
+            color: activeColor,
+            strokeWidth: getPhysicalStrokeWidth(),
+            roughness: 1.2,
+            seed: nextSeed(),
+          };
+        } else {
+          draftAnno = makeDraftAnnotation(activeTool, sp, sp);
+        }
+        draw();
+        return;
+      }
+
+      // Otherwise start a fresh region/window selection
       dragging = true;
       dragStart = pt;
       selection = null;
+      cropCanvas = null;
+      activeTool = null;
+      annotations = [];
+      redoStack = [];
+      draftAnno = null;
+      drawingAnno = false;
       toolbar.classList.remove('open');
+      updateAnnoUI();
     });
 
     window.addEventListener('mousemove', (e) => {
       if (!meta) return;
       const pt = toImgPt(e);
+
+      if (drawingAnno && selection && draftAnno) {
+        const sp = toSelPt(pt);
+        if (activeTool === 'pen') {
+          const pts = draftAnno.points;
+          const prev = pts[pts.length - 1];
+          if (!prev || Math.hypot(sp.x - prev.x, sp.y - prev.y) >= 2.5) {
+            pts.push({ x: sp.x, y: sp.y });
+          }
+        } else {
+          draftAnno = makeDraftAnnotation(activeTool, drawOrigin, sp);
+        }
+        draw();
+        return;
+      }
+
       if (dragging && dragStart) {
         const dx = pt.x - dragStart.x;
         const dy = pt.y - dragStart.y;
@@ -333,6 +983,29 @@
     });
 
     window.addEventListener('mouseup', (e) => {
+      if (drawingAnno) {
+        drawingAnno = false;
+        const fin = draftAnno;
+        draftAnno = null;
+        if (fin) {
+          let valid = false;
+          if (fin.type === 'pen') {
+            valid = Array.isArray(fin.points) && fin.points.length >= 2;
+          } else if (fin.type === 'arrow' && fin.arrow) {
+            valid = Math.hypot(fin.arrow.to.x - fin.arrow.from.x, fin.arrow.to.y - fin.arrow.from.y) >= 10;
+          } else if (fin.rect) {
+            valid = fin.rect.w >= 6 && fin.rect.h >= 6;
+          }
+          if (valid) {
+            annotations.push(fin);
+            redoStack = [];
+            updateAnnoUI();
+          }
+        }
+        draw();
+        return;
+      }
+
       if (!dragging) return;
       dragging = false;
       const pt = toImgPt(e);
@@ -348,40 +1021,75 @@
             title: w.title,
             windowHandle: w.handle,
           };
+          syncCropCanvas();
           draw();
           positionToolbar();
         }
       } else {
+        syncCropCanvas();
         positionToolbar();
       }
     });
 
     canvas.addEventListener('dblclick', () => {
-      if (selection) commit(startMode === 'gif' ? 'gif' : startMode === 'scroll' ? 'scroll' : (meta && meta.silentAdd ? 'add' : 'edit'));
+      if (selection && !activeTool && !isInlineTextOpen()) {
+        commit(startMode === 'gif' ? 'gif' : startMode === 'scroll' ? 'scroll' : (meta && meta.silentAdd ? 'add' : 'edit'));
+      }
     });
     canvas.addEventListener('contextmenu', (e) => { e.preventDefault(); cancel(); });
 
     async function commit(action) {
       if (!selection) return;
-      if (action === 'gif' && gifSubmitting) return;
-      if (action === 'gif') gifSubmitting = true;
+      commitInlineText();
+      if (action === 'gif') {
+        if (gifSubmitting) return;
+        gifSubmitting = true;
+      } else {
+        if (actionSubmitting) return;
+        actionSubmitting = true;
+      }
       toolbar.classList.remove('open');
+
+      const payload = {
+        x: selection.x,
+        y: selection.y,
+        w: selection.w,
+        h: selection.h,
+        title: selection.title || '',
+        windowHandle: annotations.length > 0 ? 0 : (selection.windowHandle || 0),
+        action,
+        selectionId,
+      };
+      if (annotations.length > 0) {
+        if (action === 'copy') {
+          if (!cropCanvas) syncCropCanvas();
+          const dataUrl = exportAnnotatedPNGDataURL();
+          if (dataUrl) payload.annotatedPngBase64 = dataUrl;
+        } else if (action === 'add' || action === 'edit') {
+          payload.annotations = annotations;
+        }
+      }
+
       const request = fetch('/api/snip/commit', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          x: selection.x,
-          y: selection.y,
-          w: selection.w,
-          h: selection.h,
-          title: selection.title || '',
-          windowHandle: selection.windowHandle || 0,
-          action,
-          selectionId,
-        }),
+        body: JSON.stringify(payload),
       });
       if (action !== 'gif') {
-        await request;
+        try {
+          const result = await request;
+          if (result.ok) return;
+          const data = await result.json().catch(() => ({}));
+          throw new Error(data.error || ('HTTP ' + result.status));
+        } catch (err) {
+          actionSubmitting = false;
+          const detail = String((err && err.message) || err || '');
+          hint.textContent = action === 'copy'
+            ? (detail ? `复制失败：${detail}（请重试）` : '复制失败，请重试')
+            : (detail ? `截屏处理失败：${detail}` : '截屏处理失败，请重试');
+          reportOverlayError(`snip-commit-${action}`, detail);
+          positionToolbar();
+        }
         return;
       }
       try {
@@ -405,6 +1113,7 @@
     }
 
     async function cancel() {
+      cancelInlineText();
       const query = (startMode === 'gif' && selectionId) ? '?' + new URLSearchParams({ selectionId }) : '';
       await fetch('/api/snip/cancel' + query, { method: 'POST' });
     }
@@ -417,8 +1126,28 @@
     document.getElementById('act-cancel').onclick = cancel;
 
     window.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') { e.preventDefault(); cancel(); }
-      if (e.key === 'Enter' && selection) { e.preventDefault(); commit(startMode === 'gif' ? 'gif' : startMode === 'scroll' ? 'scroll' : 'add'); }
+      if (isInlineTextOpen()) return;
+      if (e.key === 'Escape') { e.preventDefault(); cancel(); return; }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        if (e.shiftKey) redoAnnotation();
+        else undoAnnotation();
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
+        e.preventDefault();
+        redoAnnotation();
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c' && selection && startMode !== 'gif') {
+        e.preventDefault();
+        commit('copy');
+        return;
+      }
+      if (e.key === 'Enter' && selection) {
+        e.preventDefault();
+        commit(startMode === 'gif' ? 'gif' : startMode === 'scroll' ? 'scroll' : 'add');
+      }
     });
 
     init().catch((err) => {

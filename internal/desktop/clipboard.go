@@ -2,6 +2,7 @@ package desktop
 
 import (
 	"bytes"
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"image"
@@ -21,6 +22,123 @@ import (
 	"github.com/yang0/handraw-mark/internal/i18n"
 	"github.com/yang0/handraw-mark/internal/server"
 )
+
+func isPNGBytes(b []byte) bool {
+	return len(b) >= 8 && string(b[:8]) == "\x89PNG\r\n\x1a\n"
+}
+
+// buildDIBFromPNG decodes image bytes into a bottom-up 24-bit BI_RGB CF_DIB payload
+// (compositing any transparent pixels onto white for legacy apps) alongside clean PNG bytes
+// for modern apps reading the registered "PNG" clipboard format.
+func buildDIBFromPNG(imgBytes []byte) (dib []byte, pngOut []byte, width, height int, err error) {
+	if len(imgBytes) == 0 {
+		return nil, nil, 0, 0, errors.New("empty image bytes")
+	}
+	img, _, err := image.Decode(bytes.NewReader(imgBytes))
+	if err != nil {
+		return nil, nil, 0, 0, fmt.Errorf("decode image for clipboard: %w", err)
+	}
+	bounds := img.Bounds()
+	w, h := bounds.Dx(), bounds.Dy()
+	if w <= 0 || h <= 0 {
+		return nil, nil, 0, 0, fmt.Errorf("invalid image dimensions %dx%d", w, h)
+	}
+
+	if isPNGBytes(imgBytes) {
+		pngOut = imgBytes
+	} else {
+		var buf bytes.Buffer
+		if err := png.Encode(&buf, img); err != nil {
+			return nil, nil, 0, 0, fmt.Errorf("encode png for clipboard: %w", err)
+		}
+		pngOut = buf.Bytes()
+	}
+
+	const headerSize = 40 // BITMAPINFOHEADER
+	stride := (w*3 + 3) &^ 3
+	pixelBytes := stride * h
+	dib = make([]byte, headerSize+pixelBytes)
+	binary.LittleEndian.PutUint32(dib[0:4], headerSize)
+	binary.LittleEndian.PutUint32(dib[4:8], uint32(int32(w)))
+	binary.LittleEndian.PutUint32(dib[8:12], uint32(int32(h))) // positive = bottom-up
+	binary.LittleEndian.PutUint16(dib[12:14], 1)               // biPlanes
+	binary.LittleEndian.PutUint16(dib[14:16], 24)              // biBitCount
+	binary.LittleEndian.PutUint32(dib[16:20], 0)               // BI_RGB
+	binary.LittleEndian.PutUint32(dib[20:24], uint32(pixelBytes))
+
+	switch src := img.(type) {
+	case *image.RGBA:
+		for y := 0; y < h; y++ {
+			srcOff := src.PixOffset(bounds.Min.X, bounds.Min.Y+y)
+			dstOff := headerSize + (h-1-y)*stride
+			for x := 0; x < w; x++ {
+				si := srcOff + x*4
+				r, g, b, a := src.Pix[si], src.Pix[si+1], src.Pix[si+2], src.Pix[si+3]
+				if a < 255 {
+					inv := 255 - a
+					if int(r)+int(inv) > 255 {
+						r = 255
+					} else {
+						r += inv
+					}
+					if int(g)+int(inv) > 255 {
+						g = 255
+					} else {
+						g += inv
+					}
+					if int(b)+int(inv) > 255 {
+						b = 255
+					} else {
+						b += inv
+					}
+				}
+				di := dstOff + x*3
+				dib[di] = b
+				dib[di+1] = g
+				dib[di+2] = r
+			}
+		}
+	case *image.NRGBA:
+		for y := 0; y < h; y++ {
+			srcOff := src.PixOffset(bounds.Min.X, bounds.Min.Y+y)
+			dstOff := headerSize + (h-1-y)*stride
+			for x := 0; x < w; x++ {
+				si := srcOff + x*4
+				r, g, b, a := src.Pix[si], src.Pix[si+1], src.Pix[si+2], src.Pix[si+3]
+				if a < 255 {
+					aa := uint32(a)
+					inv := 255 - aa
+					r = uint8((uint32(r)*aa + 255*inv + 127) / 255)
+					g = uint8((uint32(g)*aa + 255*inv + 127) / 255)
+					b = uint8((uint32(b)*aa + 255*inv + 127) / 255)
+				}
+				di := dstOff + x*3
+				dib[di] = b
+				dib[di+1] = g
+				dib[di+2] = r
+			}
+		}
+	default:
+		for y := 0; y < h; y++ {
+			dstOff := headerSize + (h-1-y)*stride
+			for x := 0; x < w; x++ {
+				r16, g16, b16, a16 := img.At(bounds.Min.X+x, bounds.Min.Y+y).RGBA()
+				if a16 < 0xffff {
+					inv := 0xffff - a16
+					r16 = min(0xffff, r16+inv)
+					g16 = min(0xffff, g16+inv)
+					b16 = min(0xffff, b16+inv)
+				}
+				di := dstOff + x*3
+				dib[di] = uint8(b16 >> 8)
+				dib[di+1] = uint8(g16 >> 8)
+				dib[di+2] = uint8(r16 >> 8)
+			}
+		}
+	}
+
+	return dib, pngOut, w, h, nil
+}
 
 func isGIFBytes(b []byte) bool {
 	return len(b) >= 6 && (string(b[:6]) == "GIF87a" || string(b[:6]) == "GIF89a")
@@ -86,6 +204,10 @@ func CopyImageBytes(imgBytes []byte) error {
 	if isGIFBytes(imgBytes) {
 		return copyGIFBytes(imgBytes)
 	}
+	if runtime.GOOS == "windows" {
+		return setClipboardPNGWindows(imgBytes)
+	}
+
 	tmp, err := os.CreateTemp("", "handraw-mark-clip-*.png")
 	if err != nil {
 		return err
@@ -100,18 +222,6 @@ func CopyImageBytes(imgBytes []byte) error {
 	defer os.Remove(tmpPath)
 
 	switch runtime.GOOS {
-	case "windows":
-		escaped := strings.ReplaceAll(tmpPath, "'", "''")
-		script := fmt.Sprintf(
-			"Add-Type -AssemblyName System.Windows.Forms; Add-Type -AssemblyName System.Drawing; $img=[System.Drawing.Image]::FromFile('%s'); $data = New-Object System.Windows.Forms.DataObject; $data.SetImage($img); [System.Windows.Forms.Clipboard]::SetDataObject($data, $true, 10, 80); $img.Dispose()",
-			escaped,
-		)
-		cmd := exec.Command("powershell.exe", "-NoProfile", "-NonInteractive", "-STA", "-WindowStyle", "Hidden", "-Command", script)
-		hideCmdWindow(cmd)
-		if out, err := cmd.CombinedOutput(); err != nil {
-			return fmt.Errorf("clipboard copy failed: %v (%s)", err, strings.TrimSpace(string(out)))
-		}
-		return nil
 	case "darwin":
 		script := fmt.Sprintf(`set the clipboard to (read (POSIX file "%s") as «class PNGf»)`, tmpPath)
 		cmd := exec.Command("osascript", "-e", script)

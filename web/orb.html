@@ -486,6 +486,12 @@
             } else {
               renderProject(curProject);
             }
+          } else if (msg.type === 'clipboard_copied' && msg.payload) {
+            if (msg.payload.ok) {
+              flashStatus('ok', '✓ 已复制到剪贴板', '可直接 Ctrl+V 粘贴');
+            } else {
+              flashStatus('err', '复制失败', String(msg.payload.error || '').slice(0, 18));
+            }
           } else if (msg.type === 'scroll_capture_progress' && msg.payload) {
             if (msg.payload.status === 'running') {
               orb.classList.remove('flash-ok', 'flash-err');

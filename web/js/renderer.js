@@ -699,9 +699,11 @@
       return;
     }
 
-    if (bgImage && bgImage.naturalWidth > 0) {
-      const scaleX = bgImage.naturalWidth / (doc.canvas.width || bgImage.naturalWidth);
-      const scaleY = bgImage.naturalHeight / (doc.canvas.height || bgImage.naturalHeight);
+    const bgW = bgImage ? (bgImage.naturalWidth || bgImage.width || 0) : 0;
+    const bgH = bgImage ? (bgImage.naturalHeight || bgImage.height || 0) : 0;
+    if (bgW > 0 && bgH > 0) {
+      const scaleX = bgW / (doc.canvas.width || bgW);
+      const scaleY = bgH / (doc.canvas.height || bgH);
       const block = style === 'blur' ? 8 : 12;
       const smallW = Math.max(2, Math.round(rect.w / block));
       const smallH = Math.max(2, Math.round(rect.h / block));

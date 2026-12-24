@@ -17,6 +17,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/yang0/handraw-mark/internal/applog"
 	"github.com/yang0/handraw-mark/internal/capture"
 	"github.com/yang0/handraw-mark/internal/i18n"
 	"github.com/yang0/handraw-mark/internal/project"
@@ -1726,6 +1727,7 @@ func (s *Server) handleClipboard(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := host.CopyImageBytes(pngData); err != nil {
+		applog.Errorf("CLIP", "POST /api/clipboard png copy failed: %v", err)
 		writeJSON(w, http.StatusInternalServerError, map[string]any{"error": err.Error()})
 		return
 	}
@@ -1912,14 +1914,16 @@ func (s *Server) handleSnipCommit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req struct {
-		X            int     `json:"x"`
-		Y            int     `json:"y"`
-		W            int     `json:"w"`
-		H            int     `json:"h"`
-		Title        string  `json:"title"`
-		Action       string  `json:"action"` // add | edit | copy
-		SelectionID  string  `json:"selectionId,omitempty"`
-		WindowHandle uintptr `json:"windowHandle,omitempty"`
+		X                  int                 `json:"x"`
+		Y                  int                 `json:"y"`
+		W                  int                 `json:"w"`
+		H                  int                 `json:"h"`
+		Title              string              `json:"title"`
+		Action             string              `json:"action"` // add | edit | copy
+		SelectionID        string              `json:"selectionId,omitempty"`
+		WindowHandle       uintptr             `json:"windowHandle,omitempty"`
+		AnnotatedPNGBase64 string              `json:"annotatedPngBase64,omitempty"`
+		Annotations        []schema.Annotation `json:"annotations,omitempty"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
@@ -2022,9 +2026,48 @@ func (s *Server) handleSnipCommit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if req.Action == "copy" {
+		var copyBytes []byte
+		if strings.TrimSpace(req.AnnotatedPNGBase64) != "" {
+			decoded, decErr := decodeDataURLOrBase64(req.AnnotatedPNGBase64)
+			if decErr != nil {
+				writeJSON(w, http.StatusBadRequest, map[string]any{"error": decErr.Error()})
+				return
+			}
+			copyBytes = decoded
+		} else {
+			if req.WindowHandle != 0 {
+				if wRes, wErr := capture.CaptureWindow(targets.WindowInfo{Handle: req.WindowHandle, Title: req.Title}); wErr == nil && len(wRes.PNG) > 0 {
+					copyBytes = wRes.PNG
+				}
+			}
+			if len(copyBytes) == 0 {
+				var cropErr error
+				copyBytes, cropErr = capture.CropPNG(sess.Shot.PNG, req.X, req.Y, req.W, req.H)
+				if cropErr != nil {
+					writeJSON(w, http.StatusBadRequest, map[string]any{"error": cropErr.Error()})
+					return
+				}
+			}
+		}
+		// Copy to OS clipboard BEFORE closing the snip overlay so the moment the overlay
+		// disappears, the image is guaranteed to already be in the clipboard for immediate Ctrl+V.
+		if err := host.CopyImageBytes(copyBytes); err != nil {
+			applog.Errorf("CLIP", "snip copy failed: %v", err)
+			s.Emit("clipboard_copied", map[string]any{"source": "snip", "ok": false, "error": err.Error()})
+			writeJSON(w, http.StatusInternalServerError, map[string]any{"error": err.Error()})
+			return
+		}
+		host.CloseSnip()
+		s.SetSnipSession(nil)
+		s.Emit("clipboard_copied", map[string]any{"source": "snip", "ok": true})
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "copied": true})
+		return
+	}
+
 	var cropped []byte
 	var err error
-	if req.WindowHandle != 0 {
+	if req.WindowHandle != 0 && len(req.Annotations) == 0 {
 		// Try crisp PrintWindow first for clean window isolation; fall back to desktop crop.
 		if wRes, wErr := capture.CaptureWindow(targets.WindowInfo{Handle: req.WindowHandle, Title: req.Title}); wErr == nil && len(wRes.PNG) > 0 {
 			cropped = wRes.PNG
@@ -2041,24 +2084,32 @@ func (s *Server) handleSnipCommit(w http.ResponseWriter, r *http.Request) {
 	host.CloseSnip()
 	s.SetSnipSession(nil)
 
-	if req.Action == "copy" {
-		if err := host.CopyImageBytes(cropped); err != nil {
-			writeJSON(w, http.StatusInternalServerError, map[string]any{"error": err.Error()})
-			return
-		}
-		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "copied": true})
-		return
-	}
-
 	title := strings.TrimSpace(req.Title)
 	if title == "" {
 		title = "截屏 " + time.Now().Format("15-04-05")
 	}
-	item, err := s.projects.AddImageBytes(title, cropped, schema.SourceMeta{
+	srcMeta := schema.SourceMeta{
 		Kind:        "window",
 		WindowTitle: title,
 		CapturedAt:  time.Now().Format(time.RFC3339),
-	}, nil, nil)
+	}
+	var overrideDoc *schema.Document
+	if len(req.Annotations) > 0 && req.W > 0 && req.H > 0 {
+		overrideDoc = &schema.Document{
+			Version: schema.CurrentVersion,
+			Canvas: schema.CanvasSpec{
+				Width:            req.W,
+				Height:           req.H,
+				DevicePixelRatio: 1,
+				Frame:            "none",
+				Title:            title,
+			},
+			Source:      srcMeta,
+			Theme:       schema.DefaultTheme("balsamiq-warm"),
+			Annotations: req.Annotations,
+		}
+	}
+	item, err := s.projects.AddImageBytes(title, cropped, srcMeta, nil, overrideDoc)
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]any{"error": err.Error()})
 		return

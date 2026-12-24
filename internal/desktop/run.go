@@ -630,6 +630,11 @@ func (h *wailsHost) StartSnip(mode string) error {
 		hwnd := uintptr(window.NativeWindow())
 		showNativeTopmostWindow(hwnd)
 		bringNativeWindowToFront(hwnd)
+		window.OnWindowEvent(events.Windows.WebViewNavigationCompleted, func(*application.WindowEvent) {
+			if h.snipWin == window && !h.quitting.Load() {
+				window.Focus()
+			}
+		})
 		if mode == "gif" {
 			window.RegisterHook(events.Common.WindowClosing, func(e *application.WindowEvent) {
 				if h.snipWin == window && !h.quitting.Load() {

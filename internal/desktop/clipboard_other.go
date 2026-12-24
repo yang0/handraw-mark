@@ -16,3 +16,7 @@ func setClipboardFileDropWindows(_ []string) error {
 func setClipboardTextWindows(_ string) error {
 	return errors.New("windows only")
 }
+
+func setClipboardPNGWindows(_ []byte) error {
+	return errors.New("windows only")
+}
